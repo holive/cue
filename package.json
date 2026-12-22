@@ -2,10 +2,16 @@
   "name": "cue",
   "version": "0.1.0",
   "private": true,
-  "description": "A silent conversation assistant, currently a scripted browser demo",
-  "engines": { "node": ">=20" },
+  "description": "Private conversation assistant with offline demo and local transcription",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.mjs",
     "test": "node --check public/app.js && node --check public/data.js && node --test"
-  }
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "type": "module"
 }

@@ -93,3 +93,8 @@ dialog{width:min(480px,92vw);border:none;border-radius:20px;padding:25px;color:v
 @media(max-width:905px){.focus .session{padding:24px 0 20px}.focus .hero{padding:25px 27px;min-height:300px}.art{right:1%}}
 @media(max-width:600px){.focus .hero{padding:23px 20px;min-height:0;gap:20px}.focus .hero h3,.hero h3{font-size:1.68rem;max-width:100%;margin:24px 0 10px}.hero:not(.plain) h3{min-height:0}.focus .hero p,.hero p{max-width:none;font-size:1rem}.art{top:-9px;right:12px;width:88px;height:82px}.focus .session{padding:20px 0 16px}#choices{gap:7px}#choices button{font-size:.84rem;padding:0 10px;min-height:36px}#choices i{display:none}#steer{margin-top:18px}.prompthead{margin-bottom:9px}#command{gap:3px}#command button{padding:0 11px}.controls button{min-height:40px}.hero .action button:not(.mark) i{display:inline-flex}#base{max-width:61%}.focus .hero.plain h3{margin-top:16px}}
 @media(max-width:360px){.hero .action button:not(.mark) i{display:none}}
+#connection{margin:-8px 0 18px;color:#426458;font-size:.92rem}
+#live{background:#d8efe3;color:#184e3b;font-weight:700}
+#live:disabled{opacity:1;cursor:default}
+#suggestion,#feed,#content,#direction{overflow-wrap:anywhere}
+#content select{max-width:60%}

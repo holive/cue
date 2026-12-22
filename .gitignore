@@ -19,3 +19,9 @@ transcripts/
 *.pcm
 *.gguf
 *.bin
+auth.json
+*.key
+*.aiff
+*.flac
+*.ogg
+*.opus

@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Speech } from '../audio.mjs';
+import { Microphone } from '../public/mic.js';
+
+test('silence, short pauses, overlap and cancellation', async()=>{
+  const results=[], sizes=[];
+  const speech=new Speech('pt',s=>results.push(s),assert.fail,async pcm=>{
+    sizes.push(pcm.length/3200);
+    return ['A reunião','Até sexta-feira.', 'sexta-feira com o time','late'][sizes.length-1];
+  });
+  const push=(count,value=0)=>{while(count--) speech.push(Buffer.alloc(3200,value))};
+  push(500); push(6,10); push(7); push(8,10);
+  assert.equal(sizes.length,0);
+  push(10); push(250,10); push(10);
+  await new Promise(setImmediate);
+  assert.deepEqual(sizes,[34,240,35]);
+  assert.deepEqual(results,['A reunião','Até sexta-feira.','com o time']);
+  push(5,10);push(10);speech.reset();
+  await new Promise(setImmediate);
+  assert.equal(results.length,3);
+  assert.equal(speech.frames.length,0);
+});
+
+test('permission denied and permission granted after End',async t=>{
+  let stops=0, error;
+  class Context {
+    audioWorklet={addModule:async()=>{}};
+    async resume(){}
+    async close(){}
+  }
+  const devices={getUserMedia:async()=>{throw new DOMException('','NotAllowedError')}};
+  Object.defineProperty(globalThis,'AudioContext',{value:Context,configurable:true});
+  globalThis.navigator ??= {};
+  Object.defineProperty(navigator,'mediaDevices',{value:devices,configurable:true});
+  t.after(()=>{delete globalThis.AudioContext;delete navigator.mediaDevices});
+  const mic=new Microphone();
+  await mic.start(null,e=>error=e);
+  assert.match(error,/blocked/);
+  devices.getUserMedia=async()=>{mic.stop();return {getTracks:()=>[{stop:()=>stops++}]}};
+  await mic.start(null,assert.fail);
+  assert.equal(stops,1);
+});
+
+test('slow recognizer merges a burst of short clips without ending Live',async()=>{
+  const jobs=[],results=[],status=[];
+  const speech=new Speech('en',text=>results.push(text),assert.fail,
+    pcm=>new Promise(resolve=>jobs.push({resolve,size:pcm.length/3200})),s=>status.push(s));
+  function phrase(){
+    for(let i=0;i<15;i++)speech.push(Buffer.alloc(3200,i<5?9:0));
+  }
+  for(let i=0;i<10;i++)phrase();
+  assert.equal(jobs.length,1);
+  assert.match(status.at(-1),/Catching up/);
+  jobs[0].resolve('first');
+  await new Promise(setImmediate);
+  assert.equal(jobs[1].size,135);
+  jobs[1].resolve('remaining');
+  await new Promise(setImmediate);
+  assert.deepEqual(results,['first','remaining']);
+  assert.equal(status.at(-1),'');
+  for(let i=0;i<100;i++)phrase();
+  assert.ok(status.some(s=>s.includes('gap')));
+  assert.ok(speech.queue.reduce((sum,c)=>sum+c.pcm.length,0)<=120*32000);
+  speech.reset();
+});

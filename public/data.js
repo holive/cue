@@ -32,7 +32,7 @@ const topics=[
   ['Send a brief written recap','Separate decisions from open questions and include the next review date.','This gives everyone a chance to correct misunderstandings before work starts.']
  ]
 ];
-const lines=[
+export const lines=[
  [225,0,'We keep losing time between teams. I’d like to try a different approach.',0],
  [235,1,'What would a good outcome look like?',0],
  [243,0,'Everyone would know what to do next without asking around.',0],
@@ -58,3 +58,4 @@ const bases=[
 const referenceIndex=[4,0,1,2,3,4];
 const modes=['Ask a question','Check assumptions','Explore options'];
 const labels=['Ask next','Check this','Consider this'];
+export { topics, bases, referenceIndex, modes, labels };

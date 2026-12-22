@@ -1,3 +1,6 @@
+import { Microphone } from './mic.js';
+let live=null;
+import { topics, lines, bases, referenceIndex, modes, labels } from "./data.js";
 const $=id=>document.getElementById(id);
 const paths={
  book:'<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1zm0 0v14"/>',
@@ -31,11 +34,12 @@ const topic=()=>lines[idx][3];
 const key=(n,t=topic())=>[t,n].join('-');
 const unpack=id=>id.split('-').map(Number);
 const tip=id=>{const [t,n]=unpack(id);return topics[t][n]};
-const title=id=>tip(id)[0];
+const title=id=>live?live.cards.get(id).title:tip(id)[0];
 function bookmark(id){
- return '<button class="bare square mark" data-save="'+id+'" aria-label="'+(marks.has(id)?'Unsave':'Save')+' · '+title(id)+'" aria-pressed="'+marks.has(id)+'">'+icon('save')+'</button>';
+ return '<button class="bare square mark" data-save="'+id+'" aria-label="'+(marks.has(id)?'Unsave':'Save')+' · '+escapeText(title(id))+'" aria-pressed="'+marks.has(id)+'">'+icon('save')+'</button>';
 }
 function row(id){
+ if(live)return '<article class="row"><button class="open" data-open="'+id+'"><strong>'+escapeText(title(id))+'</strong><span class="copy">'+escapeText(live.cards.get(id).body)+'</span></button>'+bookmark(id)+'</article>';
  const [t,n]=unpack(id),type=['ask','alert','bulb'][n];
  return '<article class="row"><div class="ico '+type+'">'+icon(type)+'</div><button class="open" data-open="'+id+'"><strong>'+title(id)+'</strong><span class="copy">'+tip(id)[1]+'</span></button>'+bookmark(id)+'</article>';
 }
@@ -70,22 +74,31 @@ function matchNote(){
  return result;
 }
 function renderMain(){
- const q=key(mode),a=tip(q),note=matchNote();
+
  $('base').innerHTML=icon('book')+'<span>'+escapeText(bases[base].name)+'</span>'+icon('down');
  $('base').setAttribute('aria-label','Knowledge base · '+bases[base].name);
+ if(live)renderLive();
+ else {
+ const q=key(mode),a=tip(q),note=matchNote();
  $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><div class="eyebrow">'+icon(['ask','alert','bulb'][mode])+labels[mode]+'</div><h3>'+a[0]+'</h3><p>'+a[1]+'</p></div>'+(showArt?waves[mode]:'')+'<div class="action"><button data-open="'+q+'">'+icon('info')+'Why?</button><button data-alt="'+q+'">'+icon('split')+'Alternatives</button>'+bookmark(q)+'</div></article>'+
  (base?'<button class="reference" id="ref">'+icon('book')+'<span><strong>'+escapeText(bases[base].name)+'</strong> '+(note?escapeText(note.slice(0,220))+(note.length>220?'…':''):'No matching note for this topic.')+'</span></button>':'');
  if(base)$('ref').onclick=showSource;
+ }
  $('choices').innerHTML=modes.map((m,i)=>'<button data-mode="'+i+'" aria-pressed="'+(i===mode)+'">'+icon(['ask','alert','split'][i])+m+'</button>').join('');
  $('direction').hidden=!direction;
- $('direction').textContent=direction?'Demo direction · '+direction+(base?' · Searching notes by keyword':' · Select a knowledge base to search notes'):'';
+ $('direction').textContent=live?direction:direction?'Demo direction · '+direction+(base?' · Searching notes by keyword':' · Select a knowledge base to search notes'):'';
  $('clear').hidden=!direction&&!mode;
- $('others').innerHTML=showNotes?'<h3 class="smallhead">Other suggestions</h3>'+modes.map((_,i)=>i===mode?'':row(key(i))).join(''):'';
+ $('others').innerHTML=!live&&showNotes?'<h3 class="smallhead">Other suggestions</h3>'+modes.map((_,i)=>i===mode?'':row(key(i))).join(''):'';
 }
 function renderFeed(){
  let feed=$('feed'),talk=tab==='talk';
  $('talk').setAttribute('aria-pressed',talk);$('saved').setAttribute('aria-pressed',!talk);
- $('count').textContent=marks.size;$('playback').hidden=!talk;
+ $('count').textContent=marks.size;$('playback').hidden=!talk||live?.input==='live';
+ if(live&&talk){
+  feed.innerHTML=live.transcript.map(([s,text])=>'<div class="line"><div class="words"><time>'+time(s)+'</time><p>'+escapeText(text)+'</p></div></div>').join('');
+  feed.scrollTop=feed.scrollHeight;
+  return;
+ }
  if(talk){
   feed.innerHTML=lines.slice(0,idx+1).map(([s,me,line],i)=>'<div class="line '+(i===idx?'latest':'')+'"><span class="avatar '+(me?'':'client')+'">'+(me?'Y':'A')+'</span><div class="words"><div class="author"><b>'+(me?'You':'Alex')+'</b><time>'+time(s)+'</time></div><p>'+line.replace(/\*([^*]+)\*/g,i===idx?'<mark>$1</mark>':'$1')+'</p></div></div>').join('');
   feed.scrollTop=feed.scrollHeight;
@@ -95,13 +108,18 @@ function renderFeed(){
  }
 }
 function setControls(){
- document.body.classList.toggle('paused',!running||ended||$('modal').open);
+ document.body.classList.toggle('paused',!running||ended||(!live&&$('modal').open));
  document.body.classList.toggle('focus',focusMode&&!ended);
  $('focus').innerHTML=focusMode?icon('reduce')+'Exit focus':icon('focus')+'Focus mode';
  $('focus').setAttribute('aria-pressed',focusMode);
- $('pause').innerHTML=running?icon('pause')+'Pause':icon('play')+(idx===lines.length-1?'Replay':'Resume');
+ $('pause').innerHTML=running?icon('pause')+'Pause':icon('play')+(!live&&idx===lines.length-1?'Replay':'Resume');
  $('time').textContent=time(seconds);$('speed').textContent=String(rate)+'×';
- $('prev').disabled=idx===0;$('next').disabled=idx===lines.length-1;
+ $('prev').disabled=idx===0;$('next').disabled=live ? live.complete||!running : idx===lines.length-1;
+ if(live) {
+   $('pause').disabled=!live.ready;
+   $('live').textContent=live.input==='live'?(running?(live.active?'Mic on':'Starting…'):'Mic off'):'Replay';
+   $('connection').textContent=[live.status,live.audio,live.gap,live.busy?'Thinking…':live.outcome,live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':'',live.tokens?live.tokens+' tokens':''].filter(Boolean).join(' · ');
+ }
  $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
 }
 function change(i,reset=true){
@@ -112,11 +130,11 @@ function change(i,reset=true){
  if(tab==='talk')renderFeed();setControls()
 }
 function renderAll(){setControls();renderMain();renderFeed()}
-function togglePause(){if(ended)return;if(!running&&idx===lines.length-1)change(0);running=!running;setControls()}
+function togglePause(){if(ended)return;if(live)return pauseLive();if(!running&&idx===lines.length-1)change(0);running=!running;setControls()}
 $('pause').onclick=togglePause;
 $('focus').onclick=()=>{focusMode=!focusMode;setControls();if(!focusMode)renderFeed()};
 $('prev').onclick=()=>change(idx-1);
-$('next').onclick=()=>change(idx+1);
+$('next').onclick=()=>live?send({type:'next'}):change(idx+1);
 $('talk').onclick=()=>{tab='talk';renderFeed()};
 $('saved').onclick=()=>{tab='saved';renderFeed()};
 $('speed').onclick=()=>{const rates=[1,1.5,2,0.5];rate=rates[(rates.indexOf(rate)+1)%rates.length];setControls()};
@@ -130,6 +148,11 @@ $('close').onclick=closeModal;
 $('modal').onclose=()=>{stopMic();setControls()};
 $('modal').onclick=e=>{if(e.target===$('modal')){let r=$('modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}};
 function detail(id,alt=false){
+ if(live){
+  const c=live.cards.get(id);
+  modal(alt?'Alternatives':'Why this suggestion?', '<h3>'+escapeText(c.title)+'</h3><p>'+escapeText(c.body)+'</p>'+(alt?'<ul>'+c.alternatives.map(a=>'<li>'+escapeText(a)+'</li>').join('')+'</ul>':'<p>'+escapeText(c.why)+'</p><p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c))+'<button data-'+(alt?'open':'alt')+'="'+id+'">'+(alt?'Why?':'Alternatives')+'</button>'+bookmark(id));
+  return;
+ }
  const [t,n]=unpack(id),a=topics[t];
  modal(alt?'Alternatives':'Why this suggestion?', '<h3>'+title(id)+'</h3>'+(alt?'<ul>'+a.map((item,i)=>i===n?'':'<li><strong>'+item[0]+'</strong> '+item[1]+'</li>').join('')+'</ul>':'<p>'+tip(id)[2]+'</p>')+'<div class="action">'+(alt?'<button data-open="'+id+'">Why?</button>':'<button data-alt="'+id+'">Alternatives</button>')+bookmark(id)+'</div>');
 }
@@ -143,12 +166,13 @@ document.addEventListener('click',e=>{
  }
  if(open!==undefined)detail(open);
  if(alt!==undefined)detail(alt,true);
- if(b.dataset.mode!==undefined){mode=Number(b.dataset.mode);renderMain()}
+ if(b.dataset.mode!==undefined){mode=Number(b.dataset.mode);steer();renderMain()}
 });
-$('clear').onclick=()=>{mode=0;direction='';$('instruction').value='';renderMain()};
+$('clear').onclick=()=>{mode=0;direction='';steer();$('instruction').value='';renderMain()};
 $('command').onsubmit=e=>{
  e.preventDefault();direction=$('instruction').value.trim();
- if(direction){
+ if(live)steer();
+ else if(direction){
  const query=words(direction);
  const hits=[['ask','question','questions','clarify'],['check','risk','risks','assumption','assumptions','challenge','verify','validate'],['alternatives','explore','ideas','options','other','alternative']].map(terms=>terms.filter(t=>query.includes(t)).length);
  if(Math.max(...hits)>0)mode=hits.indexOf(Math.max(...hits));
@@ -160,8 +184,8 @@ function showSource(){
  $('switch').onclick=chooseBase
 }
 function chooseBase(){
- modal('Knowledge base','<p>Choose one set of notes. The demo matches keywords locally. Suggestions are scripted.</p>'+bases.map((b,i)=>'<button class="sourceChoice" data-source="'+i+'">'+icon('book')+'<span>'+escapeText(b.name)+'<small>'+(i?(b.example?'Example notes':'Session notes'):'Conversation only')+'</small></span>'+(i===base?icon('check'):'')+'</button>').join('')+'<button id="addBase" class="dark">Add notes</button>');
- document.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{base=Number(b.dataset.source);renderMain();closeModal()});
+ modal('Knowledge base','<p>Choose one set of notes. '+(live?'Matching passages can inform advice.':'The demo matches keywords locally. Suggestions are scripted.')+'</p>'+bases.map((b,i)=>'<button class="sourceChoice" data-source="'+i+'">'+icon('book')+'<span>'+escapeText(b.name)+'<small>'+(i?(b.folder?'Local folder':b.example?'Example notes':'Session notes'):'Conversation only')+'</small></span>'+(i===base?icon('check'):'')+'</button>').join('')+'<button id="addBase" class="dark">Add notes</button>');
+ document.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{base=Number(b.dataset.source);sourceChanged();renderMain();closeModal()});
  $('addBase').onclick=addNotes
 }
 $('base').onclick=chooseBase;
@@ -175,7 +199,7 @@ function addNotes(){
  $('noteForm').onsubmit=e=>{
   e.preventDefault();const name=$('noteTitle').value.trim(),body=$('noteBody').value.trim();
   if(!name||!body||bases.some(b=>b.name.toLowerCase()===name.toLowerCase())){$('error').textContent='Add notes and a unique name.';return}
-  base=bases.push({name,body})-1;renderMain();closeModal()
+  base=bases.push({name,body})-1;sourceChanged();renderMain();closeModal()
  }
 }
 $('config').onclick=()=>{
@@ -189,6 +213,7 @@ $('demo').onclick=()=>{
  $('again').onclick=restart
 };
 $('end').onclick=()=>{
+ if(live)return finishLive('Session ended.');
  modal('End this demo?','<p>Review saved suggestions or return to this point in the conversation.</p><button class="dark" id="finish">End and review</button><button class="bare" id="cancel">Cancel</button>');
  $('cancel').onclick=closeModal;$('finish').onclick=()=>{ended=true;running=false;closeModal();$('work').hidden=true;$('summary').hidden=false;setControls();renderSummary()}
 };
@@ -214,6 +239,15 @@ renderAll();
 let prior=performance.now();
 setInterval(()=>{
  const now=performance.now(),dt=Math.min((now-prior)/1000,.5);prior=now;
+ if(live){
+  if(running&&live.ready)seconds+=dt;
+  if(live.due && live.lastSecond!==Math.floor(seconds)){
+   live.lastSecond=Math.floor(seconds);
+   setControls();
+  }
+  $('time').textContent=time(seconds);
+  return;
+ }
  if(!running||ended||$('modal').open||document.hidden)return;
  seconds+=dt*rate;
  if(idx+1<lines.length&&seconds>=lines[idx+1][0])change(idx+1,false);
@@ -286,3 +320,136 @@ $('mic').onclick=()=>{
 };
 window.addEventListener('pagehide',stopMic);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ctx){stopMic();closeModal()}});
+
+function reference({note}){
+ return note?'<p class="reference">'+icon('book')+'<span>'+escapeText(note.name)+' · line '+note.line+' — '+escapeText(note.text)+'</span></p>':'';
+}
+function renderLive(){
+ const id=live.current,c=live.cards.get(id);
+ $('suggestion').innerHTML='<article class="hero '+(showArt?'':'plain')+'"><div><div class="eyebrow">'+icon(['ask','alert','bulb'][mode])+modes[mode]+'</div><h3>'+escapeText(c?.title||(running?'Listening for context':'Paused'))+'</h3><p>'+escapeText(c?.body||'Exit focus to see the transcript.')+'</p></div>'+(showArt?waves[mode]:'')+(c?'<div class="action"><button data-open="'+id+'">Why?</button><button data-alt="'+id+'">Alternatives</button>'+bookmark(id)+'</div>':'')+'</article>'+(c?reference(c):live.previous?'<button class="reference" data-open="'+live.previous+'">'+icon('info')+'Review previous suggestion</button>':'');
+}
+
+$('live').onclick=()=>{
+ modal('Start a session','<label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><label class="setting">Use Codex advice<input type="checkbox" id="advice"></label><p>Audio stays on this Mac. Advice sends recent text, conversation memory, directions and matching note excerpts to OpenAI using your ChatGPT sign-in. Usage limits apply. End clears this session.</p><button id="begin" class="dark">Start</button>');
+ $('begin').onclick=()=>startLive($('input').value,$('language').value,$('advice').checked);
+};
+
+function send(event){
+ if(live?.ws.readyState===WebSocket.OPEN)live.ws.send(JSON.stringify(event));
+}
+function clearCard(speech=false){
+ if(speech){
+  if(!live.current)return;
+  live.previous=live.current;
+ }else{
+  live.due=0;
+  live.outcome='';
+  live.previous=null;
+  if($('modal').open&&$('content').querySelector('[data-save]'))closeModal();
+ }
+ live.current=null;
+ for(const id of live.cards.keys()){
+  if(id!==live.previous&&!marks.has(id)&&!$('content').querySelector('[data-save="'+id+'"]'))live.cards.delete(id);
+ }
+ renderMain();
+}
+function updateControl(event){
+ if(!live)return;
+ clearCard();
+ send({...event,version:++live.version});
+}
+function steer(){updateControl({type:'steer',mode:modes[mode],direction})}
+function sourceChanged(){
+ const {folder,name,body}=bases[base];
+ updateControl({type:'source',folder,name,body});
+}
+
+function startLive(input,language,advice){
+ closeModal();
+ const ws=new WebSocket('ws://'+location.host+'/session');
+ const session=live={input,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
+ for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
+ $('connection').hidden=$('work').hidden=false;
+ $('live').disabled=true;
+ $('base').disabled=true;
+ running=focusMode=true;ended=false;tab='talk';mode=seconds=base=0;marks.clear();
+ $('instruction').value=direction='';
+ renderAll();
+ ws.onopen=()=>{if(live===session)send({type:'start',input,language,advice})};
+ ws.onclose=()=>{if(live===session)finishLive('Local connection closed.')};
+ ws.onmessage=e=>{
+  if(live!==session)return;
+  const msg=JSON.parse(e.data);
+  switch(msg.type){
+   case 'started':
+    for(const folder of msg.folders)bases.push({name:'Local · '+folder,folder});
+    live.ready=true;$('base').disabled=false;
+    if(live.status==='Connecting…')live.status='Checking Codex…';
+    if(input==='live')listen();
+    else {
+     send({type:'next'});
+     live.timer=setInterval(()=>{if(live===session&&running&&!session.complete)send({type:'next'})},8000);
+    }
+    break;
+   case 'complete':live.complete=true;break;
+   case 'final':
+    live.transcript.push([seconds,msg.text]);
+    if(live.transcript.length>150)live.transcript.shift();
+    renderFeed();break;
+   case 'clear':clearCard(msg.speech);break;
+   case 'queued':live.due=Date.now()+msg.wait;break;
+   case 'quiet':live.outcome=msg.duplicate?'Already suggested':'No suggestion this time';break;
+   case 'rejected':live.outcome='Reply failed evidence or format checks';break;
+   case 'thinking':live.due=0;live.outcome='';live.busy=true;break;
+   case 'idle':live.busy=false;break;
+   case 'usage':live.tokens+=msg.tokens;break;
+   case 'gap':live.gap=msg.text;break;
+   case 'audio':live.audio=running?msg.text:'';break;
+   case 'status':live.status=msg.text;break;
+   case 'error':return finishLive(msg.text);
+   case 'advice':
+    if(!running||msg.version!==live.version)return;
+    live.previous=null;
+    live.current='card'+(++live.sequence);
+    live.cards.set(live.current,msg.card);
+    renderMain();break;
+  }
+  setControls();
+ };
+}
+async function listen(){
+ const session=live;
+ const ok=await session.mic.start(buffer=>{
+  if(session.ws.bufferedAmount>320000)return finishLive('Local connection fell behind.');
+  if(session.ws.readyState===WebSocket.OPEN)session.ws.send(buffer);
+ },finishLive);
+ if(ok&&live===session){live.active=true;setControls()}
+}
+function pauseLive(){
+ if(!live.ready)return;
+ running=!running;
+ updateControl({type:running?'resume':'pause'});
+ if(live.input==='live'){
+  live.audio='';live.active=false;
+  if(running)listen();else live.mic.stop();
+ }
+ setControls();
+}
+function finishLive(message){
+ if(!live)return;
+ clearInterval(live.timer);
+ live.mic.stop();
+ send({type:'end'});
+ live.ws.close();
+ live=null;running=false;ended=true;marks.clear();
+ for(const id of ['work','connection','live'])$(id).hidden=true;
+ for(const id of ['feed','suggestion','content','direction','base'])$(id).replaceChildren();
+ bases.splice(3);
+ $('instruction').value=direction='';
+ closeModal();setControls();
+ $('summary').hidden=false;
+ $('summary').innerHTML='<h2>'+escapeText(message)+'</h2><button class="dark" id="newSession">New session</button> <button id="backDemo">Back to Demo</button>';
+ $('newSession').onclick=()=>{ $('live').hidden=false; $('live').onclick() };
+ $('backDemo').onclick=()=>location.reload();
+}
+window.addEventListener('pagehide',()=>finishLive('Session ended.'));

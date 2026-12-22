@@ -13,9 +13,10 @@
 </header>
 <main class="wrap">
  <div class="session">
-  <div class="title"><h1>Conversation</h1><button class="demo" id="demo"><span class="dot"></span>Demo<i data-i="info"></i></button></div>
+  <div class="title"><h1>Conversation</h1><button class="demo" id="demo"><span class="dot"></span>Demo<i data-i="info"></i></button><button id="live" class="demo">Live</button></div>
   <div class="controls"><div id="wave" aria-hidden="true"></div><time id="time">04:18</time><button id="pause"></button><button id="end" class="dark"><i data-i="stop"></i>End</button></div>
  </div>
+ <div id="connection" role="status" hidden></div>
  <div id="work">
   <section id="coach">
    <div class="sectionHead"><button class="bare" id="base" title="Switch knowledge base"></button><button class="bare" id="focus"></button></div>
@@ -38,5 +39,5 @@
 </main>
 <dialog id="modal"><div class="modalHead"><h2 id="modalTitle"></h2><button id="close" class="bare square" aria-label="Close"><i data-i="close"></i></button></div><div id="content"></div></dialog>
 <div id="toast" role="status"></div>
-<script src="data.js"></script><script src="app.js"></script>
+<link rel="modulepreload" href="data.js"><script type="module" src="app.js"></script>
 </html>
