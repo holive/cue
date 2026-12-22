@@ -1,0 +1,288 @@
+const $=id=>document.getElementById(id);
+const paths={
+ book:'<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1zm0 0v14"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',
+ check:'<path d="M4 12l5 5L20 6"/>',
+
+ mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>',
+ settings:'<path d="M9.6 3.6 10 2h4l.5 1.6 2.6 1.5 1.7-.3 2.1 3.6-1.2 1.3v4.6l1.2 1.3-2.1 3.6-1.7-.3-2.6 1.5L14 22h-4l-.4-1.6-2.7-1.5-1.7.3-2.1-3.6 1.2-1.3V9.7L3.1 8.4l2.1-3.6 1.7.3z"/><circle cx="12" cy="12" r="3.4"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/>',
+ pause:'<path d="M8 5v14M16 5v14" stroke-width="3.5"/>',play:'<path d="m7 4 12 8-12 8z" fill="currentColor"/>',stop:'<rect x="5.3" y="5.3" width="13.4" height="13.4" rx="2" fill="currentColor"/>',
+ spark:'<path d="M10 4Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v6m-3-3h6M4 3v3M2.5 4.5h3"/>',
+ talk:'<path d="M21 11a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-5A9 9 0 1 1 21 11Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.6"/>',
+ ask:'<path d="M21 11a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-5A9 9 0 1 1 21 11Z"/><path d="M9.6 8.5a2.5 2.5 0 1 1 3.7 2.2Q12 11.5 12 12.5M12 15.4v.2"/>',
+ save:'<path d="M5.5 21V5q0-2 2-2h9q2 0 2 2v16L12 17z"/>',
+ focus:'<path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4M3 15v4q0 2 2 2h4m6 0h4q2 0 2-2v-4"/><circle cx="12" cy="12" r="3"/>',
+ reduce:'<path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/>',
+ alert:'<path d="M10.4 4a1.8 1.8 0 0 1 3.2 0l8.1 14a1.8 1.8 0 0 1-1.6 2.7H3.9A1.8 1.8 0 0 1 2.3 18zM12 9v5m0 3v.1"/>',
+ bulb:'<path d="M9 17c0-3-4-4-4-8a7 7 0 0 1 14 0c0 4-4 5-4 8zM10 20h4m-3 2h2"/>',
+ split:'<path d="M5 19V8m0 8c0-6 13-1 13-8"/><circle cx="18" cy="5" r="2.5"/><circle cx="5" cy="5" r="2.5"/><circle cx="5" cy="20" r="1.8"/>',
+ close:'<path d="m6 6 12 12M6 18 18 6"/>',next:'<path d="m5 5 10 7-10 7zM19 5v14" fill="currentColor"/>',prev:'<path d="m19 5-10 7 10 7zM5 5v14" fill="currentColor"/>'
+};
+const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+paths[k]+'</svg>';
+const icon=k=>'<i>'+svg(k)+'</i>';
+document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=svg(el.dataset.i));
+$('wave').innerHTML=[5,10,18,9,24,30,16,8,22,15,26,12,20,31,18,11,20,9,6,13,6].map((h,i)=>'<b style="height:'+h+'px;animation-delay:-'+(i*0.29%1.5)+'s"></b>').join('');
+let idx=4,seconds=258,running=true,ended=false,focusMode=true,tab='talk',rate=1,marks=new Set(),showArt=true,showNotes=true,toastTimer;
+let base=0,mode=0,direction='';
+const escapeText=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const time=s=>[Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,'0')).join(':');
+const topic=()=>lines[idx][3];
+const key=(n,t=topic())=>[t,n].join('-');
+const unpack=id=>id.split('-').map(Number);
+const tip=id=>{const [t,n]=unpack(id);return topics[t][n]};
+const title=id=>tip(id)[0];
+function bookmark(id){
+ return '<button class="bare square mark" data-save="'+id+'" aria-label="'+(marks.has(id)?'Unsave':'Save')+' · '+title(id)+'" aria-pressed="'+marks.has(id)+'">'+icon('save')+'</button>';
+}
+function row(id){
+ const [t,n]=unpack(id),type=['ask','alert','bulb'][n];
+ return '<article class="row"><div class="ico '+type+'">'+icon(type)+'</div><button class="open" data-open="'+id+'"><strong>'+title(id)+'</strong><span class="copy">'+tip(id)[1]+'</span></button>'+bookmark(id)+'</article>';
+}
+function notify(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').style.opacity=1;toastTimer=setTimeout(()=>$('toast').style.opacity=0,1800)}
+function ribbon(){
+ let svg='<svg class="art" viewBox="0 0 320 290" aria-hidden="true" fill="none">';
+ for(let j=0;j<38;j++){
+  const phase=j/37,a=phase*Math.PI*2;
+  let d='';
+  for(let i=0;i<=180;i++){
+   const x=i/180,theta=x*2*Math.PI;
+   const scale=Math.sin(Math.PI*x)**1.08;
+   const y=148+scale*(75*Math.sin(theta*1.14+phase*3.5+mode*.6)+31*Math.cos(theta*2.12-a*.25)-33*Math.sin(a+.6));
+   d+=(i?' L':'M')+(x*319).toFixed(2)+' '+y.toFixed(1);
+  }
+  svg+='<path d="'+d+'" stroke="hsl('+(164-phase*18)+' 48% '+(31+phase*14)+'%)" stroke-width="1.15" opacity="'+(.34+Math.sin(phase*Math.PI)*.45)+'"/>';
+ }
+ return svg+'</svg>'
+}
+const waves=modes.map((_,i)=>{mode=i;return ribbon()});mode=0;
+const words=s=>(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(x=>!['the','and','are','for','have','what','about','from','was','who','can','will','you','our','would','should','this','that','could','with','your','how','ask','all'].includes(x));
+function matchNote(){
+ if(!base)return '';
+ let b=bases[base],notes=b.body.split(/\n+/).map(v=>v.trim()).filter(Boolean);
+ if(!direction&&b.example)return notes[referenceIndex[topic()]];
+ const query=words(direction||[lines[idx][2],...topics[topic()].map(a=>a[0])].join(' '));
+ let best=0,result='';
+ for(let note of notes){
+  const tokens=new Set(words(note)),score=query.filter(w=>tokens.has(w)).length;
+  if(score>best){best=score;result=note}
+ }
+ return result;
+}
+function renderMain(){
+ const q=key(mode),a=tip(q),note=matchNote();
+ $('base').innerHTML=icon('book')+'<span>'+escapeText(bases[base].name)+'</span>'+icon('down');
+ $('base').setAttribute('aria-label','Knowledge base · '+bases[base].name);
+ $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><div class="eyebrow">'+icon(['ask','alert','bulb'][mode])+labels[mode]+'</div><h3>'+a[0]+'</h3><p>'+a[1]+'</p></div>'+(showArt?waves[mode]:'')+'<div class="action"><button data-open="'+q+'">'+icon('info')+'Why?</button><button data-alt="'+q+'">'+icon('split')+'Alternatives</button>'+bookmark(q)+'</div></article>'+
+ (base?'<button class="reference" id="ref">'+icon('book')+'<span><strong>'+escapeText(bases[base].name)+'</strong> '+(note?escapeText(note.slice(0,220))+(note.length>220?'…':''):'No matching note for this topic.')+'</span></button>':'');
+ if(base)$('ref').onclick=showSource;
+ $('choices').innerHTML=modes.map((m,i)=>'<button data-mode="'+i+'" aria-pressed="'+(i===mode)+'">'+icon(['ask','alert','split'][i])+m+'</button>').join('');
+ $('direction').hidden=!direction;
+ $('direction').textContent=direction?'Demo direction · '+direction+(base?' · Searching notes by keyword':' · Select a knowledge base to search notes'):'';
+ $('clear').hidden=!direction&&!mode;
+ $('others').innerHTML=showNotes?'<h3 class="smallhead">Other suggestions</h3>'+modes.map((_,i)=>i===mode?'':row(key(i))).join(''):'';
+}
+function renderFeed(){
+ let feed=$('feed'),talk=tab==='talk';
+ $('talk').setAttribute('aria-pressed',talk);$('saved').setAttribute('aria-pressed',!talk);
+ $('count').textContent=marks.size;$('playback').hidden=!talk;
+ if(talk){
+  feed.innerHTML=lines.slice(0,idx+1).map(([s,me,line],i)=>'<div class="line '+(i===idx?'latest':'')+'"><span class="avatar '+(me?'':'client')+'">'+(me?'Y':'A')+'</span><div class="words"><div class="author"><b>'+(me?'You':'Alex')+'</b><time>'+time(s)+'</time></div><p>'+line.replace(/\*([^*]+)\*/g,i===idx?'<mark>$1</mark>':'$1')+'</p></div></div>').join('');
+  feed.scrollTop=feed.scrollHeight;
+ }else{
+  feed.innerHTML=marks.size?[...marks].reverse().map(row).join(''):'<div class="empty"><h3>No saved suggestions yet</h3>Bookmark a suggestion to revisit it here.</div>';
+  feed.scrollTop=0
+ }
+}
+function setControls(){
+ document.body.classList.toggle('paused',!running||ended||$('modal').open);
+ document.body.classList.toggle('focus',focusMode&&!ended);
+ $('focus').innerHTML=focusMode?icon('reduce')+'Exit focus':icon('focus')+'Focus mode';
+ $('focus').setAttribute('aria-pressed',focusMode);
+ $('pause').innerHTML=running?icon('pause')+'Pause':icon('play')+(idx===lines.length-1?'Replay':'Resume');
+ $('time').textContent=time(seconds);$('speed').textContent=String(rate)+'×';
+ $('prev').disabled=idx===0;$('next').disabled=idx===lines.length-1;
+ $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
+}
+function change(i,reset=true){
+ if(i<0||i>=lines.length)return;
+ const was=topic();idx=i;if(reset)seconds=lines[idx][0];
+ if(idx===lines.length-1){running=false;notify('End of demo')}
+ if(was!==topic()||base)renderMain();
+ if(tab==='talk')renderFeed();setControls()
+}
+function renderAll(){setControls();renderMain();renderFeed()}
+function togglePause(){if(ended)return;if(!running&&idx===lines.length-1)change(0);running=!running;setControls()}
+$('pause').onclick=togglePause;
+$('focus').onclick=()=>{focusMode=!focusMode;setControls();if(!focusMode)renderFeed()};
+$('prev').onclick=()=>change(idx-1);
+$('next').onclick=()=>change(idx+1);
+$('talk').onclick=()=>{tab='talk';renderFeed()};
+$('saved').onclick=()=>{tab='saved';renderFeed()};
+$('speed').onclick=()=>{const rates=[1,1.5,2,0.5];rate=rates[(rates.indexOf(rate)+1)%rates.length];setControls()};
+function modal(name,content){
+ $('modalTitle').textContent=name;$('content').innerHTML=content;
+ if(!$('modal').open)$('modal').showModal();setControls()
+}
+$('modal').setAttribute('aria-labelledby','modalTitle');
+const closeModal=()=>$('modal').close();
+$('close').onclick=closeModal;
+$('modal').onclose=()=>{stopMic();setControls()};
+$('modal').onclick=e=>{if(e.target===$('modal')){let r=$('modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}};
+function detail(id,alt=false){
+ const [t,n]=unpack(id),a=topics[t];
+ modal(alt?'Alternatives':'Why this suggestion?', '<h3>'+title(id)+'</h3>'+(alt?'<ul>'+a.map((item,i)=>i===n?'':'<li><strong>'+item[0]+'</strong> '+item[1]+'</li>').join('')+'</ul>':'<p>'+tip(id)[2]+'</p>')+'<div class="action">'+(alt?'<button data-open="'+id+'">Why?</button>':'<button data-alt="'+id+'">Alternatives</button>')+bookmark(id)+'</div>');
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const {save,open,alt}=b.dataset;
+ if(save!==undefined){
+  if(marks.has(save))marks.delete(save);else marks.add(save);
+  document.querySelectorAll('[data-save="'+save+'"]').forEach(m=>{m.setAttribute('aria-pressed',marks.has(save));m.setAttribute('aria-label',(marks.has(save)?'Unsave':'Save')+' · '+title(save))});
+  $('count').textContent=marks.size;if(tab==='saved')renderFeed();
+  if(ended)renderSummary();if(!$('modal').open)notify(marks.has(save)?'Suggestion saved':'Bookmark removed');
+ }
+ if(open!==undefined)detail(open);
+ if(alt!==undefined)detail(alt,true);
+ if(b.dataset.mode!==undefined){mode=Number(b.dataset.mode);renderMain()}
+});
+$('clear').onclick=()=>{mode=0;direction='';$('instruction').value='';renderMain()};
+$('command').onsubmit=e=>{
+ e.preventDefault();direction=$('instruction').value.trim();
+ if(direction){
+ const query=words(direction);
+ const hits=[['ask','question','questions','clarify'],['check','risk','risks','assumption','assumptions','challenge','verify','validate'],['alternatives','explore','ideas','options','other','alternative']].map(terms=>terms.filter(t=>query.includes(t)).length);
+ if(Math.max(...hits)>0)mode=hits.indexOf(Math.max(...hits));
+ }
+ $('instruction').value='';renderMain()
+};
+function showSource(){
+ modal(bases[base].name,'<p class="sourceText">'+escapeText(bases[base].body)+'</p><button id="switch" class="dark">Switch knowledge base</button>');
+ $('switch').onclick=chooseBase
+}
+function chooseBase(){
+ modal('Knowledge base','<p>Choose one set of notes. The demo matches keywords locally. Suggestions are scripted.</p>'+bases.map((b,i)=>'<button class="sourceChoice" data-source="'+i+'">'+icon('book')+'<span>'+escapeText(b.name)+'<small>'+(i?(b.example?'Example notes':'Session notes'):'Conversation only')+'</small></span>'+(i===base?icon('check'):'')+'</button>').join('')+'<button id="addBase" class="dark">Add notes</button>');
+ document.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{base=Number(b.dataset.source);renderMain();closeModal()});
+ $('addBase').onclick=addNotes
+}
+$('base').onclick=chooseBase;
+function addNotes(){
+ modal('Add notes','<p>Paste notes or choose a text file. Notes stay in this tab until you reload. Use one fact per line.</p><form id="noteForm"><label>Name<input required maxlength="45" id="noteTitle" placeholder="My notes"></label><label>Notes<textarea required rows="6" maxlength="100000" id="noteBody"></textarea></label><input type="file" id="file" accept=".txt,.md,text/plain,text/markdown"><div id="error" role="alert"></div><button type="submit" class="dark">Use these notes</button></form>');
+ $('file').onchange=async e=>{
+  const f=e.target.files[0],body=$('noteBody'),name=$('noteTitle'),err=$('error');if(!f)return;
+  if(f.size>100000||!(/\.(txt|md)$/i.test(f.name))){err.textContent='Choose a .txt or .md file under 100 KB.';return}
+  try{body.value=await f.text();if(!name.value)name.value=f.name.slice(0,45);err.textContent=''}catch{err.textContent='Could not read the file.'}
+ };
+ $('noteForm').onsubmit=e=>{
+  e.preventDefault();const name=$('noteTitle').value.trim(),body=$('noteBody').value.trim();
+  if(!name||!body||bases.some(b=>b.name.toLowerCase()===name.toLowerCase())){$('error').textContent='Add notes and a unique name.';return}
+  base=bases.push({name,body})-1;renderMain();closeModal()
+ }
+}
+$('config').onclick=()=>{
+ modal('Settings','<label class="setting">Show waveform artwork<input type="checkbox" id="artCheck" '+(showArt?'checked':'')+'></label><label class="setting">Other suggestions outside focus mode<input type="checkbox" id="notesCheck" '+(showNotes?'checked':'')+'></label><label class="setting">Demo speed<select id="pace">'+[0.5,1,1.5,2].map(v=>'<option value="'+v+'" '+(v===rate?'selected':'')+'>'+v+'×</option>').join('')+'</select></label><button class="dark" id="ok">Done</button>');
+ $('artCheck').onchange=e=>{showArt=e.target.checked;renderMain()};
+ $('notesCheck').onchange=e=>{showNotes=e.target.checked;renderMain()};
+ $('pace').onchange=e=>{rate=Number(e.target.value);setControls()};$('ok').onclick=closeModal
+};
+$('demo').onclick=()=>{
+ modal('Interactive demo','<p>The conversation and suggestions are scripted. Try a different direction to change the next suggestion, or select a knowledge base to see matching notes.</p><p>Typed directions match keywords for questions, risks and alternatives. No AI is connected. The microphone test is separate.</p><button class="dark" id="again">Play from the beginning</button>');
+ $('again').onclick=restart
+};
+$('end').onclick=()=>{
+ modal('End this demo?','<p>Review saved suggestions or return to this point in the conversation.</p><button class="dark" id="finish">End and review</button><button class="bare" id="cancel">Cancel</button>');
+ $('cancel').onclick=closeModal;$('finish').onclick=()=>{ended=true;running=false;closeModal();$('work').hidden=true;$('summary').hidden=false;setControls();renderSummary()}
+};
+function renderSummary(){
+ $('summary').innerHTML='<h2>Demo ended</h2><p>Bookmarks are available until you reload the page.</p><h3 class="smallhead">Saved suggestions ('+marks.size+')</h3>'+([...marks].map(row).join('')||'<p>No saved suggestions.</p>')+'<button class="dark" id="resume">Back to session</button> <button class="bare" id="restart">Restart</button>';
+ $('restart').onclick=restart;$('resume').onclick=()=>{ended=false;$('work').hidden=false;$('summary').hidden=true;renderAll()}
+}
+function restart(){
+ closeModal();ended=false;idx=0;seconds=lines[0][0];running=true;tab='talk';$('work').hidden=false;$('summary').hidden=true;renderAll()
+}
+document.addEventListener('keydown',e=>{
+ if($('modal').open||ended||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,textarea,select'))return;
+ if(e.key==='Escape'&&focusMode)$('focus').click();
+ if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePause()}
+});
+new ResizeObserver(()=>{
+ if(focusMode||ended||window.innerWidth<=905)return;
+ const h=$('coach').offsetHeight-(showNotes?12:0);
+ $('work').style.setProperty('--pane',Math.max(440,h)+'px');
+ if(tab==='talk')$('feed').scrollTop=$('feed').scrollHeight;
+}).observe($('coach'));
+renderAll();
+let prior=performance.now();
+setInterval(()=>{
+ const now=performance.now(),dt=Math.min((now-prior)/1000,.5);prior=now;
+ if(!running||ended||$('modal').open||document.hidden)return;
+ seconds+=dt*rate;
+ if(idx+1<lines.length&&seconds>=lines[idx+1][0])change(idx+1,false);
+ $('time').textContent=time(seconds)
+},150);
+// Local amplitude and silence experiment. No MediaRecorder or network calls.
+let stream,ctx,frame,request=0,delay=950;
+function pauseDetector(){
+ let start=0,last=0,began=0;
+ return function detect(rms,now,pause){
+  if(rms>.014){
+   if(!began)began=now;
+   if(!start&&now-began>=80)start=began;
+   last=now;
+  }else began=0;
+  let duration=null;
+  if(start&&now-last>pause){duration=last-start;start=0}
+  return {duration,label:start?(now-last>130?'Brief pause…':'Sound detected'):'Waiting for sound'};
+ }
+}
+function stopMic(){
+ request++;
+ if(frame)cancelAnimationFrame(frame);
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ if(ctx)ctx.close().catch(()=>{});
+ stream=ctx=frame=null;
+}
+$('mic').onclick=()=>{
+ modal('Test microphone','<p>Speak, then pause. This test measures volume on your device. No audio is saved, sent or transcribed.</p><div id="meter"><strong id="status">Microphone off</strong><canvas id="signal" width="740" height="144"></canvas><div id="micMsg" role="status">The demo pauses during this test.</div></div><label for="silence" class="setting">Silence between segments <b id="delay"></b></label><input id="silence" type="range" min="350" max="2000" step="50" value="'+delay+'"><button class="dark" id="startMic">Enable microphone</button>');
+ const update=()=>{delay=Number($('silence').value);$('delay').textContent=(delay/1000).toLocaleString('en-US')+' s'};
+ $('silence').oninput=update;update();
+ const canvas=$('signal'),g=canvas.getContext('2d'),bars=Array(74).fill(0);
+ function draw(v){bars.shift();bars.push(v);g.clearRect(0,0,740,144);g.fillStyle='#247759';bars.forEach((amp,i)=>{const h=Math.max(3,amp*138);g.fillRect(10*i+2,72-h/2,6,h)})}
+ draw(0);
+ const btn=$('startMic'),status=$('status'),msg=$('micMsg');
+ function halt(text){stopMic();status.textContent='Microphone off';msg.textContent=text;btn.textContent='Enable microphone';btn.disabled=false;bars.fill(0);draw(0)}
+ btn.onclick=async()=>{
+  if(stream){halt('Test complete. No audio saved.');return}
+  if(!navigator.mediaDevices?.getUserMedia||!(window.AudioContext||window.webkitAudioContext)){halt('Open this page in its own HTTPS tab in a browser that supports microphone access.');return}
+  const token=++request;btn.disabled=true;btn.textContent='Waiting for permission…';msg.textContent='Allow microphone access in your browser to begin.';
+  try{
+   ctx=new (window.AudioContext||window.webkitAudioContext)();
+   await ctx.resume();
+   if(token!==request)return;
+   const source=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+   if(token!==request||!$('modal').open){source.getTracks().forEach(t=>t.stop());return}
+   stream=source;let audio=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();
+   audio.connect(analyser);analyser.fftSize=2048;
+   let data=new Float32Array(analyser.fftSize),count=0,prev=0,detect=pauseDetector();
+   stream.getAudioTracks()[0].onended=()=>{if(token===request)halt('The browser stopped microphone access.')};
+   btn.disabled=false;btn.textContent='Disable microphone';msg.textContent='Speak for a few seconds and pause.';
+   function listen(now){
+    if(token!==request)return;
+    frame=requestAnimationFrame(listen);if(now-prev<33)return;prev=now;
+    analyser.getFloatTimeDomainData(data);
+    let sum=0;for(const v of data)sum+=v*v;
+    const rms=Math.sqrt(sum/data.length);draw(Math.min(1,rms*9));
+    const {duration,label}=detect(rms,now,delay);
+    if(duration!==null){
+     count++;msg.textContent='Segment '+count+' · '+(duration/1000).toFixed(1)+' s of sound detected';
+    }
+    status.textContent=label;
+   }
+   frame=requestAnimationFrame(listen);
+  }catch(err){
+   if(token!==request)return;
+   halt(err.name==='NotAllowedError'?'Microphone blocked. Open this site in a separate tab and allow microphone access in your browser settings.':err.name==='NotFoundError'?'No microphone found. Connect one and try again.':'Microphone unavailable. Check your device and browser permissions.')
+  }
+ }
+};
+window.addEventListener('pagehide',stopMic);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&ctx){stopMic();closeModal()}});
