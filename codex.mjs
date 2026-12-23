@@ -1,4 +1,4 @@
-import { monitorModel, effort, tasks, soloTasks } from './luna.mjs';
+import { monitorModel, lunaEffort, tasks, soloTasks } from './luna.mjs';
 import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
 import { instructions, schema, soloInstructions, soloSchema } from './advice.mjs';
@@ -54,13 +54,18 @@ export class Codex {
     this.write({method:'initialized'});
     await this.checkLogin();
     const {data}=await this.call('model/list',{modelProvider:'openai',limit:100});
+    return this.selectModel(data);
+  }
+
+  selectModel(data){
     this.models=data.filter(x=>!x.hidden).map(x=>x.model);
     const model=process.env.CUE_CODEX_MODEL||'gpt-6.3-astra';
+    const supports=(id,level)=>data.some(m=>!m.hidden && m.model===id &&
+      m.supportedReasoningEfforts?.some(e=>e.reasoningEffort===level));
     for(const id of [model,monitorModel]){
-      const info=data.find(m=>!m.hidden && m.model===id);
-      if(!info?.supportedReasoningEfforts.some(e=>e.reasoningEffort===effort))
-        throw Error('High effort unavailable for '+id);
+      if(!supports(id,'high'))throw Error('High effort unavailable for '+id);
     }
+    this.supportsLow=supports(model,'low');
     return model;
   }
 
@@ -113,13 +118,14 @@ export class Codex {
     return result.decision;
   }
 
-  ask(context,signal,usage){
-    return this.infer(null,context,signal,usage);
+  ask(context,signal,usage,effort){
+    return this.infer(null,context,signal,usage,effort);
   }
 
-  async infer(task,context,signal,usage) {
+  async infer(task,context,signal,usage,replyEffort) {
     const primary=await this.ready();
     const model=task?monitorModel:primary;
+    const effort=task?lunaEffort:(this.supportsLow && replyEffort==='low'?'low':'high');
     const solo=context.control?.profile==='solo';
     const prompt=task??(solo?{instructions:soloInstructions,schema:soloSchema}:{instructions,schema});
     signal.throwIfAborted();

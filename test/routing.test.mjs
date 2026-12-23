@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Codex } from '../codex.mjs';
 import { Session } from '../session.mjs';
 
-function recordingClient(){
+function recordingClient(decisions=[]){
   const client=new Codex(),calls=[];
   client.ready=async()=>'gpt-6.3-astra';
   client.checkLogin=async()=>{};
@@ -12,8 +12,9 @@ function recordingClient(){
     if(method==='thread/start')return {thread:{id:String(calls.length),ephemeral:true},model:params.model,modelProvider:'openai'};
     if(method==='turn/start'){
       const {threadId}=params;
-      const decision=params.outputSchema.properties.decision?.enum[0];
-      const item={type:'agentMessage',text:JSON.stringify(decision?{decision}:{card:null})};
+      const choices=params.outputSchema.properties.decision?.enum;
+      const decision=choices && (decisions.shift()??choices[0]);
+      const item={type:'agentMessage',text:JSON.stringify(decision?{decision}:{facts:[],open:[],card:null})};
       client.message({method:'item/completed',params:{threadId,item}});
       client.message({method:'turn/completed',params:{threadId,turn:{status:'completed'}}});
       return {turn:{id:'test'}};
@@ -22,9 +23,9 @@ function recordingClient(){
   return {client,calls,signal:new AbortController().signal};
 }
 
-test('monitor, answer and review use isolated high-effort turns on the intended models',async()=>{
+test('Luna and unclassified answers use isolated high-effort turns on the intended models',async()=>{
   const {client,calls,signal}=recordingClient();
-  assert.equal(await client.decide('monitor',{},signal),'invite');
+  assert.equal(await client.decide('monitor',{},signal),'invite_low');
   await client.ask({control:{profile:'conversation'}},signal);
   await client.ask({control:{profile:'solo'}},signal);
   assert.equal(await client.decide('review',{},signal),'show');
@@ -105,4 +106,86 @@ test('model inputs omit only empty fields and the exact last title without chang
   assert.deepEqual(monitor,{control:flags,recent,prior:['First'],lastReply,freshCount:0});
   assert.deepEqual(different.memory.prior,['Try again','Different']);
   assert.deepEqual(context,original);
+});
+
+const listed=(model,...efforts)=>({model,supportedReasoningEfforts:efforts.map(reasoningEffort=>({reasoningEffort}))});
+const astra=process.env.CUE_CODEX_MODEL||'gpt-6.3-astra';
+const luna=listed('gpt-6-luna','high');
+
+test('each monitor selects Astra effort in one decision, including Solo follow-ups',async t=>{
+  for(const profile of ['conversation','solo']){
+    const direct=profile==='solo'?'respond':'invite';
+    const {client,calls}=recordingClient(['invite_low',direct+'_high',direct+'_low','wait']);
+    client.selectModel([luna,listed(astra,'low','medium','high','xhigh')]);
+    let finish;
+    const attempts=[];
+    const s=new Session(event=>{
+      if(event.type==='thinking')attempts.push([event.stage,event.effort]);
+      if(event.type==='idle')finish();
+    },{engine:client,delay:0,interval:0});
+    t.after(()=>s.end());
+    s.receive({type:'start',input:'script',advice:true,profile});
+    for(const line of ['What is a retry?','How do we reconcile conflicting writes?','Explique a segunda opção.','Okay.']){
+      await new Promise(resolve=>{finish=resolve;s.final(line)});
+    }
+    await new Promise(resolve=>{finish=resolve;s.receive({type:'reply'})});
+    const turns=calls.filter(c=>c.method==='turn/start').map(c=>c.params);
+    assert.deepEqual(attempts,[
+      ['monitor','high'],['answer','low'],
+      ['monitor','high'],['answer','high'],
+      ['monitor','high'],['answer','low'],
+      ['monitor','high'],['answer','high'] // wait, then manual Reply now
+    ]);
+    assert.deepEqual(turns.map(p=>p.effort),attempts.map(([,level])=>level));
+    assert.deepEqual(calls.filter(c=>c.method==='thread/start').map(c=>c.params.model),
+      attempts.map(([stage])=>stage==='monitor'?'gpt-6-luna':'gpt-6.3-astra'));
+    assert.deepEqual(turns[0].outputSchema.properties.decision.enum,profile==='solo'
+      ?['invite_low','invite_high','respond_low','respond_high','wait','hold','dismiss']
+      :['invite_low','invite_high','wait']);
+    assert.equal(JSON.parse(turns[5].input[0].text).control.requested,profile==='solo');
+    assert.equal(JSON.parse(turns[7].input[0].text).control.requested,true);
+    assert.equal(await client.decide('review',{control:{profile}},new AbortController().signal),'show');
+    const review=calls.filter(c=>c.method==='turn/start').at(-1).params;
+    assert.equal(review.effort,'high');
+    assert.deepEqual(review.outputSchema.properties.decision.enum,profile==='solo'?['show','drop','hold']:['show','drop']);
+  }
+});
+
+test('only advertised low is eligible and high remains required on both models',async()=>{
+  const {client,calls,signal}=recordingClient();
+  client.selectModel([luna,listed(astra,'high','low')]);
+  await client.ask({},signal,undefined,'low');
+  await client.ask({},signal,undefined,'medium');
+  client.selectModel([luna,listed(astra,'high'),{...listed(astra,'low'),hidden:true}]);
+  assert.equal(client.supportsLow,false);
+  await client.ask({},signal,undefined,'low');
+  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['low','high','high']);
+  assert.throws(()=>client.selectModel([luna,listed(astra,'low')]),/High effort unavailable/);
+  assert.throws(()=>client.selectModel([listed(luna.model,'low'),listed(astra,'high')]),/High effort unavailable/);
+});
+
+test('new Conversation speech bypasses a stale low recommendation, retries retain the original effort',async t=>{
+  for(const newer of [false,true]){
+    const attempts=[];
+    let monitors=0,finish;
+    const engine={
+      ready:async()=>'fixture',supportsLow:true,
+      decide:async()=>{
+        monitors++;
+        if(newer)s.final('What if both writes commit at the same time?');
+        return 'invite_low';
+      },
+      ask:async(context,signal,usage,level)=>{
+        attempts.push(level);
+        if(attempts.length===1)throw Object.assign(Error(),{transient:true});
+        return {facts:[],open:[],card:null};
+      }
+    };
+    const s=new Session(e=>{if(e.type==='idle')finish()},{engine,delay:0,backoff:0});
+    t.after(()=>s.end());
+    s.receive({type:'start',input:'script',advice:true});
+    await new Promise(resolve=>{finish=resolve;s.final('What is a retry?')});
+    assert.equal(monitors,1);
+    assert.deepEqual(attempts,newer?['high','high']:['low','low']);
+  }
 });

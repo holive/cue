@@ -1,6 +1,6 @@
 import { checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { monitorModel, effort } from './luna.mjs';
+import { monitorModel, lunaEffort } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
 import { validate } from './advice.mjs';
 import { Speech, isSoundOnly, model } from './audio.mjs';
@@ -167,7 +167,7 @@ export class Session {
       const model=await this.engine.ready();
       if(this.closed || id!==this.connectionId)return;
       this.connected=true;
-      this.send({type:'status',text:model,model,monitor:monitorModel,effort});
+      this.send({type:'status',text:model,model,monitor:monitorModel,lunaEffort,lowAvailable:!!this.engine.supportsLow});
       this.schedule();
     } catch(error) {
       if(this.closed || id!==this.connectionId)return;
@@ -234,17 +234,17 @@ export class Session {
 
   // A single job owns the entire decision → reply → relevance sequence.
   // Retrying a late Luna call must never launch another Astra turn.
-  async stage(job,stage,context){
+  async stage(job,stage,context,effort=lunaEffort){
     const {signal}=job;
     const usage=tokens=>{
       if(!this.closed)this.send({type:'usage',stage,tokens});
     };
     for(;;){
       signal.throwIfAborted();
-      this.send({type:'thinking',stage});
+      this.send({type:'thinking',stage,effort});
       try {
         const result=stage==='answer'
-          ? await this.engine.ask(context,signal,usage)
+          ? await this.engine.ask(context,signal,usage,effort)
           : await this.engine.decide(stage,context,signal,usage);
         signal.throwIfAborted();
         return result;
@@ -287,16 +287,20 @@ export class Session {
     try {
       const solo=this.control.profile==='solo';
       let directed=false;
+      let replyEffort='high'; // Manual replies bypass Luna.
       if(!this.requested){
         const {context}=this.snapshot();
         const freshCount=Math.min(5,this.segments-this.checked);
         this.checked=this.segments;
-        const decision=await this.stage(job,'monitor',{
+        const route=await this.stage(job,'monitor',{
           ...(solo?{freshCount,lastReply:this.memory.lastReply,dismissed:this.memory.dismissed}:{}),
           control:context.control,recent:context.recent.slice(-5),
           prior:context.memory.prior,open:context.memory.open,
           excerpts:context.excerpts.slice(0,2)
         });
+        const [decision,level]=route.split('_');
+        // Conversation can include speech that arrived after Luna's snapshot.
+        if(level==='low' && this.engine.supportsLow && covered===this.revision)replyEffort='low';
         if(solo){
           if(decision==='hold')this.setHolding(true);
           if(decision==='dismiss'){
@@ -324,7 +328,7 @@ export class Session {
       this.checked=this.segments;
       this.requested=false;
       this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
-      const result=await this.stage(job,'answer',snapshot.context);
+      const result=await this.stage(job,'answer',snapshot.context,replyEffort);
       let validated;
       try {
         validated=validate(result,snapshot);
