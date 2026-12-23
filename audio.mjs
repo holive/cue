@@ -53,6 +53,9 @@ export class Speech {
 
   reset() {
     this.job?.abort();
+    this.worker?.close();
+    this.worker=null;
+    this.noise=0.0045;
     this.job=null;
     this.frames=[];
     this.queue=[];
@@ -66,7 +69,11 @@ export class Speech {
     let energy=0;
     for(let i=0;i<3200;i+=2) energy+=(frame.readInt16LE(i)/32768)**2;
     this.frames.push(frame);
-    if(energy/1600 > 0.009**2) {
+    const level=Math.sqrt(energy/1600);
+    const voiced=level>Math.max(0.004,2*this.noise);
+    // Learn only from quiet frames. Freeze the floor during speech.
+    if(!voiced && !this.voice)this.noise+=0.12*(Math.min(level,0.012)-this.noise);
+    if(voiced) {
       this.voice++;
       this.quiet=0;
     } else if(!this.voice) {
@@ -107,17 +114,56 @@ export class Speech {
       const {pcm,overlap}=this.queue.shift();
       this.status(this.queue.length ? "Catching up…" : "Transcribing…");
       try {
-        const raw=await this.recognize(pcm,this.language,job.signal);
+        if(this.recognize===transcribe && !this.worker && existsSync('.local/cue-whisper'))
+          this.worker=resident(this.language);
+        const raw=this.worker ? await this.worker.read(pcm) : await this.recognize(pcm,this.language,job.signal);
         if(job.signal.aborted) return;
         const text=overlap ? dedup(this.previous,raw) : raw;
         this.previous=raw;
         if(text) this.final(text);
       } catch {
-        if(!job.signal.aborted) this.error('Whisper failed. Check whisper-cli and the multilingual model.');
+        if(!job.signal.aborted) this.error(this.worker?'Whisper stopped. Rebuild with sh scripts/build-whisper.sh and restart Live.':'Whisper failed. Check whisper-cli and the multilingual model.');
         return;
       }
     }
     this.job=null;
     this.status('');
   }
+}
+
+// Speech.drain serializes requests. Pause and End release the model.
+export function resident(language) {
+  const child=owned('./.local/cue-whisper',[model,language,process.env.CUE_CPU==='1'?'cpu':'gpu']);
+  let pending,closed=false;
+  function close(){
+    if(closed)return;
+    closed=true;
+    clearTimeout(pending?.timer);
+    pending?.reject(Error('Whisper stopped'));
+    pending=null;
+    if(child.connected)child.disconnect();
+  }
+  child.on('error',close).once('close',close);
+  child.stdin.on('error',close);
+  child.stdout.on('data',chunk=>{
+    if(!pending)return close();
+    const data=pending.data=Buffer.concat([pending.data,chunk]);
+    if(data.length<4)return;
+    const size=data.readUInt32LE();
+    if(size>65536 || data.length>4+size)return close();
+    if(data.length<4+size)return;
+    clearTimeout(pending.timer);
+    pending.resolve(data.toString('utf8',4).trim().replace(/\s+/g,' '));
+    pending=null;
+  });
+  return {close,read(pcm){
+    return new Promise((resolve,reject)=>{
+      if(closed||pending)return reject(Error('Whisper unavailable'));
+      pending={resolve,reject,data:Buffer.alloc(0),timer:setTimeout(close,60000)};
+      const header=Buffer.alloc(4);
+      header.writeUInt32LE(pcm.length);
+      child.stdin.write(header);
+      child.stdin.write(pcm);
+    });
+  }};
 }

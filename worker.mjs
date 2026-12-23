@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { mkdtempSync, rmSync } from 'node:fs';
 
 const [program,...args]=process.argv.slice(2);
-if(!process.send || !['codex','whisper-cli'].includes(program)) throw Error('Expected Cue parent');
+if(!process.send || !['codex','whisper-cli','./.local/cue-whisper'].includes(program)) throw Error('Expected Cue parent');
 const cwd=program==='codex' ? mkdtempSync(join(tmpdir(),'cue-codex-')) : undefined;
 if(cwd)args.splice(1,0,'--log-dir',cwd);
 const child=spawn(program,args,{cwd,stdio:['pipe','pipe','ignore']});

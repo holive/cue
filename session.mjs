@@ -170,14 +170,20 @@ export class Session {
         this.reconnected=true;
         this.send({type:'retry',text:'Codex connection lost. Reconnecting…'});
         this.reconnect=setTimeout(()=>this.connect(),this.services.backoff ?? 3000);
-      } else this.offline();
+      } else this.offline(error);
     }
   }
 
-  offline() {
+  offline(error) {
+    const reason=error?.message;
+    const fix=reason==='Unsupported protocol'?'Unsupported Codex version. Use CLI 0.180.0 or 0.179.0.'
+      :reason==='ChatGPT login required'?'Run codex login and choose ChatGPT.'
+      :reason?.startsWith('High effort unavailable for ')?'High effort unavailable. Check Astra and Luna access.'
+      :error?.transient?'Codex lost connection. Start a new session.'
+      :'Codex request failed. Start a new session.';
     clearTimeout(this.timer);
     this.engine=null;
-    if(!this.closed) this.send({type:'status',failed:true,text:'Replies unavailable. Check ChatGPT login and high effort access for both models. Transcript still active.'});
+    if(!this.closed) this.send({type:'status',failed:true,text:fix+' Transcript still active.'});
   }
 
   select(event) {
@@ -325,7 +331,7 @@ export class Session {
         if(covered===this.revision)this.memory={...this.memory,facts,open,prior};
       }
     } catch(error) {
-      if(!job.signal.aborted)this.offline();
+      if(!job.signal.aborted)this.offline(error);
     } finally {
       this.job=null;
       if(!this.closed)this.send({type:'idle'});

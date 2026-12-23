@@ -64,3 +64,23 @@ test('slow recognizer merges a burst of short clips without ending Live',async()
   assert.ok(speech.queue.reduce((sum,c)=>sum+c.pcm.length,0)<=120*32000);
   speech.reset();
 });
+
+test('quiet rooms allow softer speech and gradual fan noise stays below the threshold',async()=>{
+  const words=[];
+  const speech=new Speech('en',text=>words.push(text),assert.fail,async()=>'soft');
+  function frames(count,amplitude){
+    const frame=Buffer.alloc(3200);
+    for(let i=0;i<3200;i+=2)frame.writeInt16LE(i%4?amplitude:-amplitude,i);
+    while(count--)speech.push(frame);
+  }
+  frames(30,20);
+  frames(5,200);
+  frames(10,20);
+  await new Promise(setImmediate);
+  assert.deepEqual(words,['soft']);
+  speech.reset();
+  for(let i=160;i<=420;i+=10)frames(10,i);
+  frames(15,0);
+  await new Promise(setImmediate);
+  assert.deepEqual(words,['soft']);
+});

@@ -71,3 +71,15 @@ test('temporary review failure only retries Luna and accounts separately for tok
   assert.deepEqual(events.filter(e=>e.type==='usage').map(e=>[e.stage,e.tokens]),
     [['monitor',5],['answer',10],['review',6]]);
 });
+
+test('an unsupported CLI gets a version fix and keeps transcription active',async t=>{
+  const events=[];
+  const engine={ready:async()=>{throw Error('Unsupported protocol')}};
+  const session=new Session(event=>events.push(event),{engine});
+  t.after(()=>session.end());
+  session.receive({type:'start',input:'script',advice:true});
+  await new Promise(setImmediate);
+  assert.match(events.find(e=>e.failed).text,/Unsupported Codex version/);
+  session.final('Still here');
+  assert.equal(events.at(-1).type,'final');
+});
