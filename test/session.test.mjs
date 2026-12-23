@@ -108,8 +108,26 @@ test('malformed evidence and references cannot reach the screen', async()=>{
   }
 });
 
+test('connecting counts toward both the quiet window and the six-second burst cap',async t=>{
+  let now=1000;
+  t.mock.method(Date,'now',()=>now);
+  const {session,events}=fixture(assert.fail);
+  t.after(()=>session.end());
+  delete session.services.delay;
+  session.receive(next);
+  now+=1200;
+  session.receive({type:'keep'});
+  await Promise.resolve();
+  assert.equal(events.at(-1).wait,600);
+  now+=4500;
+  session.receive(next);
+  assert.equal(events.at(-1).wait,300);
+});
+
 test('speech during thinking gets an updated card without a full cooldown', async t=>{
   let release;
+  let now=1000;
+  t.mock.method(Date,'now',()=>now);
   const calls=[];
   const {session,events}=fixture(async context=>{
     calls.push(context);
@@ -122,8 +140,10 @@ test('speech during thinking gets an updated card without a full cooldown', asyn
   session.receive(next);
   await tick();
   assert.ok(events.some(e=>e.type==='thinking'));
+  delete session.services.delay;
   session.receive(next);
   session.receive(next);
+  now+=2000;
   release();
   await tick();
   assert.equal(events.filter(e=>e.type==='advice').length,1);

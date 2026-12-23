@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 
 export const model = process.env.CUE_MODEL || 'models/ggml-medium-q5_0.bin';
 
+const workerError='Whisper stopped. Rebuild with sh scripts/build-whisper.sh and restart Live.';
+
 function wav(pcm) {
   const h = Buffer.alloc(44);
   h.write('RIFF');
@@ -64,6 +66,10 @@ export class Speech {
     this.overlap=false;
   }
 
+  startWorker() {
+    return existsSync('.local/cue-whisper') ? resident(this.language) : null;
+  }
+
   push(frame) {
     if(frame.length!==3200) throw Error();
     let energy=0;
@@ -75,6 +81,10 @@ export class Speech {
     if(!voiced && !this.voice)this.noise+=0.12*(Math.min(level,0.012)-this.noise);
     if(voiced) {
       this.voice++;
+      if(this.voice===2 && this.recognize===transcribe && !this.worker) {
+        try { this.worker=this.startWorker(); }
+        catch { return this.error(workerError); }
+      }
       this.quiet=0;
     } else if(!this.voice) {
       if(this.frames.length> (this.overlap ? 15 : 3)) this.frames.shift();
@@ -114,15 +124,13 @@ export class Speech {
       const {pcm,overlap}=this.queue.shift();
       this.status(this.queue.length ? "Catching up…" : "Transcribing…");
       try {
-        if(this.recognize===transcribe && !this.worker && existsSync('.local/cue-whisper'))
-          this.worker=resident(this.language);
         const raw=this.worker ? await this.worker.read(pcm) : await this.recognize(pcm,this.language,job.signal);
         if(job.signal.aborted) return;
         const text=overlap ? dedup(this.previous,raw) : raw;
         this.previous=raw;
         if(text) this.final(text);
       } catch {
-        if(!job.signal.aborted) this.error(this.worker?'Whisper stopped. Rebuild with sh scripts/build-whisper.sh and restart Live.':'Whisper failed. Check whisper-cli and the multilingual model.');
+        if(!job.signal.aborted) this.error(this.worker?workerError:'Whisper failed. Check whisper-cli and the multilingual model.');
         return;
       }
     }

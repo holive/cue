@@ -76,7 +76,7 @@ export class Session {
         this.invalidate();
         this.audio?.reset();
         this.send({type:event.type});
-        if (!this.paused) this.schedule();
+        if (!this.paused) this.queue();
         break;
       case 'next':
         if (this.paused || this.input === 'live') return;
@@ -199,12 +199,19 @@ export class Session {
     this.send({type:'holding',holding});
   }
 
+  queue() {
+    if(this.paused || !this.recent.length) return;
+    // Count time spent connecting or finishing the previous turn toward this burst.
+    this.queuedAt ??= this.activity;
+    this.lastInput=this.activity;
+    this.schedule();
+  }
+
   schedule() {
     if(!this.connected || !this.engine || this.closed || this.paused || !this.recent.length || this.job) return;
     clearTimeout(this.timer);
     const now=Date.now();
-    this.queuedAt ??= now;
-    const debounce=this.requested?0:Math.min(this.services.delay ?? 1800, this.queuedAt+6000-now);
+    const debounce=this.requested?0:Math.min(this.lastInput+(this.services.delay ?? 1800),this.queuedAt+6000)-now;
     const wait=Math.max(debounce,this.nextTime-now,0);
     this.send({type:'queued',wait});
     this.timer=setTimeout(()=>this.run(),wait);
@@ -301,6 +308,7 @@ export class Session {
       job.signal.throwIfAborted();
       const snapshot=this.snapshot();
       covered=snapshot.revision;
+      this.queuedAt=null; // The answer includes any speech that arrived during monitoring.
       const requested=this.requested||directed;
       snapshot.context.control.requested=requested;
       this.checked=this.segments;
@@ -352,7 +360,7 @@ export class Session {
     this.recent = this.recent.slice(-24);
     this.send({type:'final',text:this.recent.at(-1)});
     this.revision++;
-    this.schedule();
+    this.queue();
   }
 
   invalidate() {
@@ -366,7 +374,7 @@ export class Session {
 
   changed() {
     this.invalidate();
-    this.schedule();
+    this.queue();
   }
 
   end() {
