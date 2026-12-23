@@ -247,7 +247,6 @@ mark{color:#cfe2ff;background:#254574;border-radius:4px;padding:1px 3px;box-deco
 .reply .action button:hover{background:#ffffff10;color:white}
 .reply .action .mark[aria-pressed=true]{background:#1d3354;border-color:#436599;color:#b9d7ff}
 .reply .action .mark,dialog .action .mark{margin-left:auto}
-#content #stats{white-space:pre-line;line-height:1.85;font-size:.93rem;font-variant-numeric:tabular-nums}
 
 /* Dialogs */
 dialog{
@@ -449,10 +448,35 @@ input[type=range]{width:100%}
 .meeting #wave{display:none}
 .meeting #focus{margin-left:auto}
 #replyNow{margin-top:12px}
-#sources{width:100%;min-height:46px}
-#content details{margin-top:12px;border-top:1px solid var(--line)}
-#content summary{cursor:pointer;padding:14px 0;color:var(--blue)}
-#content summary:hover{color:var(--ink)}
+/* Session diagnostics */
+#stats{font-variant-numeric:tabular-nums}
+#sources{width:100%;min-height:46px;border-radius:12px;text-align:left}
+#sources span{margin-left:auto;color:var(--blue);max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stats h3{margin:26px 0 12px}
+#stats .current,#stats dl>div{display:flex;justify-content:space-between;gap:12px}
+#stats .current strong{color:var(--blue)}
+#stats time{color:var(--dim);font-size:.9rem;flex:none}
+#stats p{font-size:.9rem;color:var(--dim);margin-block:4px 16px}
+#stats #sessionIssue{padding:10px 12px;background:#352a19;color:#ffdf9f;border-radius:10px}
+#stats dl,#activity{padding:0;margin:0 0 16px;font-size:.92rem}
+#stats dl>div{padding:5px 0}
+#stats dt{color:var(--dim)}
+#stats dd{margin:0;text-align:right;max-width:60%}
+#stats .totals dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#stats .totals dl>div{flex-direction:column-reverse;justify-content:end;gap:2px}
+#stats .totals dt{font-size:.84rem}
+#stats .totals dd{max-width:none;text-align:left;font-size:1.4rem;font-weight:700;letter-spacing:-.03em}
+#stats details{border-top:1px solid var(--line)}
+#stats summary{cursor:pointer;padding:14px 0;font-weight:700}
+#stats summary::marker{color:var(--dim);font-size:.8rem}
+#stats summary:hover,#stats details[open] summary{color:var(--blue)}
+#activity li{display:flex;gap:14px;margin:6px 0;padding:0}
+@media(max-width:420px){
+ #stats .totals dl>div{justify-content:start}
+ #stats .totals dt{min-height:3em}
+ #sources{padding-inline:10px;gap:6px}
+ #sources i:first-child{display:none}
+}
 
 /* Session setup */
 #home{

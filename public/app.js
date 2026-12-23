@@ -150,7 +150,7 @@ function setControls(){
    $('live').textContent=live.input==='live'?(running?(live.active?'Mic on':'Starting…'):'Mic off'):'Replay';
    $('replyNow').hidden=!live.model;
    $('replyNow').disabled=!running||live.busy||!live.transcript.length;
-   if($('stats'))$('stats').textContent=diagnostics();
+   if($('modal').open && $('stats'))renderDiagnostics();
    $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.input==='solo-demo'?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.model?'':live.status,live.audio,live.gap,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome].filter(Boolean).join(' · ');
  }
  $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
@@ -295,9 +295,9 @@ setInterval(()=>{
  const now=performance.now(),dt=Math.min((now-prior)/1000,.5);prior=now;
  if(live){
   if(running&&live.ready)seconds+=dt;
-  if(live.due && live.lastSecond!==Math.floor(seconds)){
+  if($('modal').open && $('stats') && live.lastSecond!==Math.floor(seconds)){
    live.lastSecond=Math.floor(seconds);
-   setControls();
+   renderDiagnostics();
   }
   $('time').textContent=time(seconds);
   return;
@@ -446,33 +446,90 @@ $('steerToggle').onclick=()=>{
  if(pinned&&live.hasEntries)log.scrollTop=log.scrollHeight;
 };
 
-function diagnostics(){
- const d=live.stats;
- return [
-  live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':'No check scheduled',
-  'Active sessions on this server · '+d.sessions,
-  'Reply model · '+live.status+(live.effort?' · '+live.effort:''),
-  'Monitor · '+(live.monitor?live.monitor+' · '+live.effort:'off'),
-  'Transcript segments · '+d.segments,
-  'Luna checks · '+d.checks+' · kept listening '+d.waits+' times',
-  'Luna relevance reviews · '+d.reviews,
-  'Luna tokens reported · '+(d.lunaTokens||'unavailable'),
-  'Reply attempts · '+d.requests+(live.busy&&live.stage==='answer'?' (one running)':''),
-  'Reply tokens reported · '+(d.replyTokens||'unavailable'),
-  'Replies shown · '+live.sequence,
-  'No new reply · '+d.quiet,
-  'Outdated replies skipped · '+d.stale,
-  'Retries scheduled · '+d.retries,
-  'Total tokens reported · '+(live.tokens||'unavailable'),
-  'Errors · '+d.errors,
-  'Latest issue · '+(d.issue||'none')
- ].join('\n');
+// Keep only event labels and session timestamps, never the underlying speech.
+function activity(label){
+ const list=live.stats.events;
+ list.unshift({at:time(seconds),label});
+ if(list.length>8)list.pop();
 }
-$('diagnostics').onclick=()=>{
- modal('Session','<button id="sources">Knowledge base</button><details><summary>Diagnostics</summary><p id="stats"  class="sourceText"></p><p>Counts cover this session. Incomplete requests may consume usage without reporting tokens.</p></details>');
+
+function sessionState(){
+ if(!running)return 'Paused';
+ if(!live.ready)return 'Connecting…';
+ if(live.offline)return 'Replies unavailable';
+ if(live.busy)return live.stage==='answer'?'Writing a reply…':live.stage==='review'?'Checking the draft against new speech…':'Checking whether to reply…';
+ if(live.holding)return 'Waiting for you to finish';
+ if(live.due)return 'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+' s';
+ if(live.complete)return 'Replay finished';
+ if(live.input!=='live')return 'Playing the script';
+ return live.audio || (live.active?'Listening':'Starting the microphone…');
+}
+
+const numberFormat=new Intl.NumberFormat('en');
+function renderDiagnostics(){
+ const d=live.stats;
+ const duration=ms=>ms==null?'—':(ms/1000).toFixed(1)+' s';
+ const reports=(tokens,count)=>count?numberFormat.format(tokens):'—';
+ const values={
+  state:sessionState(),elapsed:time(seconds),segments:d.segments,shown:live.sequence,
+  last:!live.advice?'Transcript only. Model requests are off.':d.events.length?
+   d.events[0].at+' · '+d.events[0].label:'No decisions yet',issue:d.issue,
+  latency:duration(d.lastLatency),average:duration(d.timed?d.totalLatency/d.timed:null),
+  checks:d.checks,waits:d.waits,reviews:d.reviews,attempts:d.requests,
+  quiet:d.quiet,duplicates:d.duplicates,stale:d.stale,rejected:d.rejected,
+  replyModel:d.model||live.status,monitor:d.monitor||'—',effort:d.effort||'—',
+  replyUsage:reports(d.replyTokens,d.replyReports),monitorUsage:reports(d.lunaTokens,d.lunaReports),
+  total:reports(live.tokens,d.replyReports+d.lunaReports),
+  coverage:(d.replyReports+d.lunaReports)+' of '+(d.requests+d.checks+d.reviews),
+  source:bases[base].name,profile:live.profile==='solo'?'Solo':'Conversation',
+  input:{live:'Microphone',script:'Demo replay',correction:'Friday replay','solo-demo':'Programming replay'}[live.input],
+  capture:live.input==='live'?(live.active?'On':'Off'):d.segments+' / '+(live.total??'—'),
+  audio:time(d.bytes/32000),gaps:d.gaps,retries:d.retries,errors:d.errors,
+  sessions:d.sessions??'—',recent:d.lastSegment==null?'—':time(d.lastSegment)
+ };
+ const panel=$('stats');
+ panel.querySelectorAll('[data-stat]').forEach(node=>{
+  const value=String(values[node.dataset.stat]??'');
+  if(node.textContent!==value)node.textContent=value;
+ });
  $('sources').disabled=!live.ready;
+ $('sessionIssue').hidden=!d.issue;
+ const history=$('activity');
+ if(history.firstEntry!==d.events[0]){
+  history.firstEntry=d.events[0];
+  history.replaceChildren(...d.events.map(({at,label})=>{
+   const li=document.createElement('li'),stamp=document.createElement('time');
+   stamp.textContent=at;
+   li.append(stamp,label);
+   return li;
+  }));
+ }
+ $('activityGroup').hidden=!d.events.length;
+}
+
+// Build the controls once so live updates preserve keyboard focus and expanded sections.
+$('diagnostics').onclick=()=>{
+ const rows=items=>'<dl>'+Object.entries(items).map(([key,label])=>
+  '<div><dt>'+label+'</dt><dd data-stat="'+key+'"></dd></div>').join('')+'</dl>';
+ const group=(title,items,hint='')=>'<details><summary>'+title+'</summary>'+rows(items)+
+  (hint?'<p>'+hint+'</p>':'')+'</details>';
+ const mic=live.input==='live';
+ modal('Session',`<div id="stats">
+  <button id="sources">${icon('book')}Knowledge base <span data-stat="source"></span>${icon('down')}</button>
+  <h3>Diagnostics</h3>
+  <div class="current"><strong data-stat="state"></strong><time data-stat="elapsed"></time></div>
+  <p data-stat="last"></p>
+  <p id="sessionIssue" hidden>Latest issue · <span data-stat="issue"></span></p>
+  <div class="totals">${rows(live.advice?{segments:'Segments',shown:'Replies shown',latency:'Last reply time'}:
+   {segments:'Segments',recent:'Last segment',...(mic?{gaps:'Audio gaps'}:{capture:'Lines played'})})}</div>
+  ${live.advice?group('Reply decisions',{checks:'Luna checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
+   'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
+  ${live.advice?group('Models and usage',{replyModel:'Reply model',monitor:'Monitor',effort:'Reasoning effort',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',total:'Total reported tokens',coverage:'Calls with usage reports'},
+   'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
+  ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
+  <details id="activityGroup"><summary>Recent activity</summary><ol id="activity"></ol></details>
+ </div>`);
  $('sources').onclick=chooseBase;
- $('stats').textContent=diagnostics();
 };
 $('keep').onclick=()=>send({type:'keep'});
 $('replyNow').onclick=()=>{
@@ -526,8 +583,8 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,sessions:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
- const session=live={stats,profile,input,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
+ const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
+ const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
  $('suggestion').setAttribute('role','log');
@@ -566,8 +623,8 @@ function startLive(input,language,advice){
     running=true;live.outcome='';
     if(input==='live')listen();
     renderMain();break;
-   case 'retry':stats.retries++;live.outcome=msg.text;break;
-   case 'superseded':stats.stale++;break;
+   case 'retry':activity('Retry scheduled');stats.retries++;live.outcome=msg.text;break;
+   case 'superseded':activity('New speech overtook the draft');stats.stale++;break;
    case 'holding':live.holding=msg.holding;break;
    case 'started':
     live.total=msg.total;
@@ -586,17 +643,21 @@ function startLive(input,language,advice){
     break;
    case 'complete':live.complete=true;clearInterval(live.timer);break;
    case 'final':
-    stats.segments++;
+    stats.segments++;stats.lastSegment=seconds;
     if(input==='solo-demo')appendScriptLine(msg.text);
     live.transcript.push([seconds,msg.text]);
     if(live.transcript.length>150)live.transcript.shift();
     renderFeed();break;
    case 'clear':resetPending();break;
    case 'queued':live.due=Date.now()+msg.wait;break;
-   case 'quiet':stats.quiet++;live.outcome=msg.duplicate?'Already answered':'No new reply this time';break;
-   case 'rejected':live.outcome='Reply failed evidence or format checks';break;
-   case 'wait':stats.waits++;live.outcome='Listening';break;
+   case 'quiet':
+    if(msg.duplicate)stats.duplicates++;else stats.quiet++;
+    live.outcome=msg.duplicate?'Already answered':'No new reply this time';
+    activity(msg.duplicate?'Skipped a repeated answer':'The reply model had nothing to add');break;
+   case 'rejected':stats.rejected++;activity('Reply failed validation');live.outcome='Reply failed evidence or format checks';break;
+   case 'wait':activity(live.holding?'Replies on hold':'Luna chose to keep listening');stats.waits++;live.outcome='Listening';break;
    case 'thinking':
+    if(!live.busy)stats.started=performance.now();
     live.stage=msg.stage||'answer';
     if(live.stage==='monitor')stats.checks++;
     else if(live.stage==='review')stats.reviews++;
@@ -605,17 +666,25 @@ function startLive(input,language,advice){
    case 'idle':live.busy=false;break;
    case 'usage':
     live.tokens+=msg.tokens;
-    if(!msg.stage||msg.stage==='answer')stats.replyTokens+=msg.tokens;
-    else stats.lunaTokens+=msg.tokens;
+    if(!msg.stage||msg.stage==='answer'){stats.replyReports++;stats.replyTokens+=msg.tokens}
+    else {stats.lunaReports++;stats.lunaTokens+=msg.tokens}
     break;
-   case 'gap':live.gap=msg.text;break;
+   case 'gap':stats.gaps++;live.gap=msg.text;break;
    case 'audio':live.audio=running?msg.text:'';break;
-   case 'status':live.offline=!!msg.failed;live.monitor=msg.monitor;live.effort=msg.effort;live.status=msg.text;live.model=msg.model;renderMain();break;
+   case 'status':
+    if(msg.model)Object.assign(stats,{model:msg.model,effort:msg.effort,monitor:msg.monitor});
+    live.offline=!!msg.failed;live.monitor=msg.monitor;live.effort=msg.effort;live.status=msg.text;live.model=msg.model;renderMain();break;
    case 'error':return finishLive(msg.text);
    case 'advice':
     live.outcome='';
     if(!running||msg.version!==live.version)return;
-    appendReply(msg.card);break;
+    if(stats.started!=null){
+     stats.lastLatency=performance.now()-stats.started;
+     stats.totalLatency+=stats.lastLatency;
+     stats.timed++;
+    }
+    appendReply(msg.card);
+    activity('Reply shown'+(live.stage==='review'?' after a relevance check':''));break;
   }
   if(input==='solo-demo'){
    clearTimeout(session.timer);
@@ -635,7 +704,7 @@ async function listen(){
  const session=live;
  const ok=await session.mic.start(buffer=>{
   if(session.ws.bufferedAmount>320000)return finishLive('Local connection fell behind.');
-  if(session.ws.readyState===WebSocket.OPEN)session.ws.send(buffer);
+  if(session.ws.readyState===WebSocket.OPEN){session.ws.send(buffer);session.stats.bytes+=buffer.byteLength}
  },finishLive);
  if(ok&&live===session){live.active=true;setControls()}
 }
