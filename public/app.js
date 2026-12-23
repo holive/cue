@@ -102,6 +102,7 @@ function matchNote(){
 }
 function renderMain(){
 
+ $('base').hidden=!!live&&!base;
  $('base').innerHTML=icon('book')+'<span>'+escapeText(bases[base].name)+'</span>'+icon('down');
  $('base').setAttribute('aria-label','Knowledge base · '+bases[base].name);
  if(live)renderLive();
@@ -149,7 +150,7 @@ function setControls(){
    $('replyNow').hidden=!live.model;
    $('replyNow').disabled=!running||live.busy||!live.transcript.length;
    if($('stats'))$('stats').textContent=diagnostics();
-   $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.input==='solo-demo'?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.status,live.audio,live.gap,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome,live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':''].filter(Boolean).join(' · ');
+   $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.input==='solo-demo'?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.model?'':live.status,live.audio,live.gap,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome].filter(Boolean).join(' · ');
  }
  $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
 }
@@ -370,7 +371,7 @@ function renderLive(){
  else if(live.status==='Connecting…'||live.status==='Checking Codex…')hint=live.status;
  if(label&&live.profile==='solo')hint='Think aloud, ask a question or read a ticket. You can steer by voice.';
  if(!running)hint='Resume when you’re ready to continue.';
- $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><h3>'+title+'</h3><p>'+hint+'</p></div>'+(showArt?waves[0]:'')+'</article>';
+ $('suggestion').innerHTML='<article class="hero plain"><div><h3>'+title+'</h3><p>'+hint+'</p></div></article>';
 }
 function atLatest(el){
  const last=el.lastElementChild;
@@ -396,7 +397,6 @@ function appendReply(card){
  const entry=document.createElement('article');
  entry.className='reply';
  entry.innerHTML='<div class="byline">'+icon('spark')+'<strong>'+escapeText(author)+'</strong><time>'+time(seconds)+'</time>'+
-  '<span class="newest">Latest</span>'+
   (base?'<span class="sourceName">'+escapeText(bases[base].name)+'</span>':'')+'</div>'+
   '<h3>'+escapeText(card.title)+'</h3><p class="analysis">'+escapeText(card.body)+'</p>'+
   sayLine(card)+reference(card)+suggestionActions(id);
@@ -427,6 +427,7 @@ $('steerToggle').onclick=()=>{
 function diagnostics(){
  const d=live.stats;
  return [
+  live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':'No check scheduled',
   'Active sessions on this server · '+d.sessions,
   'Reply model · '+live.status+(live.effort?' · '+live.effort:''),
   'Monitor · '+(live.monitor?live.monitor+' · '+live.effort:'off'),
@@ -446,18 +447,21 @@ function diagnostics(){
  ].join('\n');
 }
 $('diagnostics').onclick=()=>{
- modal('Session diagnostics','<p id="stats" class="sourceText"></p><p>Counts cover this session. Incomplete requests may consume usage without reporting tokens.</p>');
+ modal('Session','<button id="sources">Knowledge base</button><details><summary>Diagnostics</summary><p id="stats"  class="sourceText"></p><p>Counts cover this session. Incomplete requests may consume usage without reporting tokens.</p></details>');
+ $('sources').disabled=!live.ready;
+ $('sources').onclick=chooseBase;
  $('stats').textContent=diagnostics();
 };
 $('keep').onclick=()=>send({type:'keep'});
 $('replyNow').onclick=()=>{
  if(!live?.model||live.busy||!running)return;
  $('replyNow').disabled=true;
+ $('steerToggle').click();
  send({type:'reply'});
 };
 
 $('live').onclick=()=>{
- modal('Start a session','<label class="setting">Mode<select id="profile"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label><p id="profileHint"></p><label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="solo-demo">Replay demo live</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Luna monitors the discussion and decides when to invite a reply. Both models use high effort. Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
+ modal('Start a session','<label class="setting">Mode<select id="profile"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label><p id="profileHint"></p><label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="solo-demo">Replay demo live</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
  const profile=$('profile');
  profile.onchange=()=>{
   if(profile.value==='conversation'&&$('input').value==='solo-demo')$('input').value='script';

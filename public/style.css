@@ -196,10 +196,7 @@ mark{color:#cfe2ff;background:#254574;border-radius:4px;padding:1px 3px;box-deco
 .reply:last-child{background:linear-gradient(#161e2c,#141922);border-bottom:none}
 .byline{color:var(--dim);gap:8px;font-size:.94rem}
 .byline .sourceName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
-.byline .newest{display:none}
 .reply:last-child .byline{color:var(--blue)}
-.reply:last-child .newest{display:inline-flex;align-items:center;gap:6px;margin-left:6px;color:#accfff}
-.newest::before{content:"";width:6px;height:6px;border-radius:50%;background:#7db3ff}
 .reply h3{margin-block:12px 8px;font-size:1.65rem;line-height:1.22;text-wrap:pretty}
 .reply .analysis{font-size:1.08rem;line-height:1.5;white-space:pre-wrap;color:#c7cfdd}
 .say{margin-block:20px 16px;color:#f3f7ff;font-size:1.16rem;line-height:1.5}
@@ -368,3 +365,8 @@ input[type=range]{width:100%}
  *{transition:none!important}
  #wave b{animation:none}
 }
+
+.meeting #wave{display:none}
+.meeting #focus{margin-left:auto}
+#replyNow,#sources{margin-top:12px}
+#content summary{cursor:pointer;padding:16px 0}

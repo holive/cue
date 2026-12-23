@@ -21,12 +21,21 @@ test('monitor, answer and review use isolated high-effort turns on the intended 
   };
   const signal=new AbortController().signal;
   assert.equal(await client.decide('monitor',{},signal),'invite');
-  await client.ask({},signal);
+  await client.ask({control:{profile:'conversation'}},signal);
+  await client.ask({control:{profile:'solo'}},signal);
   assert.equal(await client.decide('review',{},signal),'show');
   const threads=calls.filter(c=>c.method==='thread/start').map(c=>c.params);
-  assert.deepEqual(threads.map(t=>t.model),['gpt-6-luna','gpt-6.3-astra','gpt-6-luna']);
+  assert.deepEqual(threads.map(t=>t.model),['gpt-6-luna','gpt-6.3-astra','gpt-6.3-astra','gpt-6-luna']);
+  for(const {baseInstructions} of threads.slice(1,3)){
+    assert.match(baseInstructions,/English: follow ASD-STE100/);
+    assert.match(baseInstructions,/20 words.*25 words/);
+    assert.match(baseInstructions,/Brazilian Portuguese: use linguagem simples/);
+    assert.match(baseInstructions,/Keep code identifiers.*exact/);
+    assert.match(baseInstructions,/evidence as an exact substring/);
+  }
+  for(const i of [0,3])assert.doesNotMatch(threads[i].baseInstructions,/ASD-STE100/);
   assert.ok(threads.every(t=>t.ephemeral&&t.isolatedDynamicTools&&!t.dynamicTools.length));
-  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['high','high','high']);
+  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['high','high','high','high']);
   assert.equal(client.threads.size,0);
 });
 

@@ -22,7 +22,7 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). Use `PORT=3100 npm start` for a di
 
 **Start live** defaults to **Solo** for the microphone. Think aloud, describe a problem or read a ticket. Astra responds directly. Ask “What would you do?” or “Go deeper into the second option.” Cue sends the previous reply and its two alternatives for follow-ups within the same source. “Forget that hypothesis” asks it to set aside the idea. It does not delete the transcript.
 
-Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. Continue explaining and ask for input when ready. The mic and Luna monitoring remain active while waiting. **Reply now** also releases the hold. Use Pause or End to stop capture. Voice interpretation depends on transcription and Luna, so there can be delays or misinterpretations. Models are instructed to treat quoted tickets, documents and logs as evidence. Voice steering cannot grant tool access or change settings.
+Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. Continue explaining and ask for input when ready. The mic and Luna monitoring remain active while waiting. **Steer → Reply now** also releases the hold. Use Pause or End to stop capture. Voice interpretation depends on transcription and Luna, so there can be delays or misinterpretations. Models are instructed to treat quoted tickets, documents and logs as evidence. Voice steering cannot grant tool access or change settings.
 
 Choose **Conversation** when others are present. Only explicit controls steer this mode. It includes suggested wording and is the default for the original demo lines and Friday replay. Pick the mode before starting a session.
 
@@ -36,9 +36,11 @@ The programmer reads a duplicate-order ticket, asks for time to check logs, rule
 
 ## Replies and diagnostics
 
-Choose **Start live → Start with Codex**. The model contributes automatically, including during a monologue or when nobody asks a question. The main pane is a chronological log of its replies. It follows new entries unless you scroll up to read earlier ones. Each reply includes the model’s take and reasoning, followed in Conversation by **You could say**. It follows the latest substantive speech in Brazilian Portuguese or English. The interface stays in English. Previous replies remain timestamped history until End, including when you change sources. Choose **Transcript only** for local input without inference. Open **Steer** for optional controls. The three steering buttons change the focus. Reset restores direct replies. **Reply now** requests an immediate fresh response to the available transcript and bypasses the ordinary cooldown. It uses the same privacy, evidence and freshness checks. New speech can still supersede an answer. Silence is allowed for automatic checks.
+Choose **Start live → Start with Codex**. The model contributes automatically, including during a monologue or when nobody asks a question. The main pane is a chronological log of its replies. It follows new entries unless you scroll up to read earlier ones. Each reply includes the model’s take and reasoning, followed in Conversation by **You could say**. It follows the latest substantive speech in Brazilian Portuguese or English. The interface stays in English. Previous replies remain timestamped history until End, including when you change sources. Choose **Transcript only** for local input without inference. Choose **Session → Knowledge base** to switch sources. Open **Steer** for optional controls. The three steering buttons change the focus. Reset restores direct replies. **Steer → Reply now** requests an immediate fresh response to the available transcript and bypasses the ordinary cooldown. It uses the same privacy, evidence and freshness checks. New speech can still supersede an answer. Silence is allowed for automatic checks.
 
-**Diagnostics** shows active sessions for this server. Other counts are local to the tab and reset at End. Attempts include retries. A transient disconnect, timeout or supported server failure gets one automatic retry. Authentication, quota and policy failures don't trigger a turn retry. Missing tokens are unknown. These are operational counts, not a billing or quota statement.
+In Solo and Conversation, Cue asks Astra to follow [ASD-STE100 Simplified Technical English, Issue 9](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf) for English replies. Instructions have a target limit of 20 words. Descriptive sentences have a target limit of 25 words. For Brazilian Portuguese, Cue asks for *linguagem simples* with short sentences, direct word order and familiar words. These instructions cover the title, explanation, **Why?**, **Alternatives** and **You could say**. Code identifiers and transcript quotes must stay exact. Cue checks quotes against the transcript. It does not verify full compliance with the STE dictionary or writing rules.
+
+**Session → Diagnostics** shows active sessions for this server. Other counts are local to the tab and reset at End. Attempts include retries. A transient disconnect, timeout or supported server failure gets one automatic retry. Authentication, quota and policy failures don't trigger a turn retry. Missing tokens are unknown. These are operational counts, not a billing or quota statement.
 
 - One microphone session per server. Another tab can run replay. Separate ports are independent.
 - Cue warns 30 seconds before pausing after 5 minutes without new transcript or controls, or 60 minutes in a hidden tab without explicit controls even with background speech. Keep listening renews both timers. After 15 minutes paused, Cue ends the session. The loopback server exits after 30 minutes without requests or session connections. Run `npm start` again if it has exited.
@@ -62,10 +64,10 @@ Chrome streams mono 16 kHz PCM over loopback. Node buffers in RAM and pipes WAV 
 
 ## Optional advice
 
-Cue checks the installed **Codex CLI 0.179.0** protocol and requires ChatGPT sign-in. The version guard protects the experimental isolated-tool configuration. If needed:
+Cue supports **Codex CLI 0.179.0 and 0.180.0** and requires ChatGPT sign-in. The version guard protects the experimental isolated-tool configuration. If needed:
 
 ```sh
-npm install -g @openai/codex@0.179.0
+npm install -g @openai/codex@0.180.0
 codex --version
 codex login status
 # If needed, choose ChatGPT in the login flow

@@ -38,7 +38,7 @@ export class Codex {
       try {this.message(JSON.parse(line))} catch {fail()}
     });
     const init=await this.call('initialize',{clientInfo:{name:'cue',version:'0.1.0'},capabilities:{experimentalApi:true}});
-    if(!init.userAgent.includes('0.179.0')) throw Error('Unsupported protocol');
+    if(!/\b0\.(179|180)\.0(?:\s|$)/.test(init.userAgent)) throw Error('Unsupported protocol');
     this.write({method:'initialized'});
     await this.checkLogin();
     const {data}=await this.call('model/list',{modelProvider:'openai',limit:100});

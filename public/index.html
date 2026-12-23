@@ -28,7 +28,7 @@
  <div id="monitor" hidden>
   <div id="attention" role="alert" hidden><span id="warning"></span> <button id="keep">Keep listening</button></div>
   <div class="monitorRow"><div id="connection" role="status"></div>
-   <button id="diagnostics" class="bare">Diagnostics</button>
+   <button id="diagnostics" class="bare">Session</button>
   </div>
  </div>
  <div id="work">
@@ -38,12 +38,12 @@
    <div id="liveTools" hidden>
     <button class="bare" id="steerToggle" aria-expanded="false" aria-controls="steer"><i data-i="spark"></i><span>Steer</span></button>
     <button id="latest" hidden>Latest<i data-i="down"></i></button>
-    <button id="replyNow" class="bare" hidden>Reply now</button>
    </div>
    <div id="steer">
     <div class="prompthead"><h2><i data-i="spark"></i>Steer the assistant</h2><button id="clear" class="bare" hidden>Reset</button></div>
     <div id="choices"></div>
     <form id="command"><i data-i="tune"></i><input type="text" id="instruction" maxlength="180" autocomplete="off" placeholder="What should I listen for?" aria-label="Custom direction"><button class="dark" type="submit" id="apply">Apply</button></form>
+    <button id="replyNow" class="bare" hidden>Reply now</button>
     <div id="direction" hidden></div>
    </div>
    <div id="others"></div>
