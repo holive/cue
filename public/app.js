@@ -218,7 +218,12 @@ function showSource(){
 }
 function chooseBase(){
  modal('Knowledge base','<p>Choose one set of notes. '+(live||!$('home').hidden?'Matching passages can inform advice.':'The demo matches keywords locally. Suggestions are scripted.')+'</p>'+bases.map((b,i)=>'<button class="sourceChoice" data-source="'+i+'">'+icon('book')+'<span>'+escapeText(b.name)+'<small>'+(i?(b.folder?'Local folder':b.example?'Example notes':'Session notes'):'Conversation only')+'</small></span>'+(i===base?icon('check'):'')+'</button>').join('')+'<button id="addBase" class="dark">Add notes</button>');
- document.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{base=Number(b.dataset.source);sourceChanged();renderMain();closeModal()});
+ document.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{
+  const next=Number(b.dataset.source);
+  if(next!==base){base=next;sourceChanged()}
+  else if(bases[next].folder)send({type:'source',folder:bases[next].folder});
+  renderMain();closeModal();
+ });
  $('addBase').onclick=addNotes
 }
 $('base').onclick=chooseBase;
@@ -571,7 +576,12 @@ function updateControl(event){
  resetPending();
  send({...event,version:++live.version});
 }
-function steer(){updateControl({type:'steer',mode:modes[mode]??'Direct reply',direction})}
+function steer(){
+ if(!live || (live.mode===mode && live.direction===direction))return;
+ live.mode=mode;
+ live.direction=direction;
+ updateControl({type:'steer',mode:modes[mode]??'Direct reply',direction});
+}
 function sourceChanged(){
  const {folder,name,body}=bases[base];
  updateControl({type:'source',folder,name,body});
@@ -584,7 +594,7 @@ function startLive(input,language,advice){
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
  const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
- const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
+ const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
  $('suggestion').setAttribute('role','log');

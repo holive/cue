@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import WebSocket from 'ws';
 import { createDemoServer } from '../server.mjs';
 import { script, Session } from '../session.mjs';
@@ -194,7 +194,7 @@ test('source switch during Luna review blocks late approval',async t=>{
   session.services.interval=45000;
   session.final(card.evidence);
   await tick();
-  session.receive({type:'source',name:'General',body:''});
+  session.receive({type:'source',name:'Deadline',body:'Trial due Monday.'});
   approve('show');
   await tick();
   assert.equal(events.some(e=>e.type==='advice'),false);
@@ -359,4 +359,90 @@ test('visible ongoing speech requires no periodic confirmation but silence still
   assert.ok(!s.paused);
   await new Promise(r=>setTimeout(r,110));
   assert.ok(s.paused);
+});
+
+test('resume skips settled waits, replies and quiet results but still accepts Reply now and new speech',async t=>{
+  let checks=0,replies=0;
+  const {session,events}=fixture(async()=>++replies===1?answer:{...answer,card:null},
+    async()=>++checks===1?'wait':'invite');
+  t.after(()=>session.end());
+  const resume=async()=>{
+    const queued=events.filter(e=>e.type==='queued').length;
+    session.receive({type:'pause'});
+    session.receive({type:'resume'});
+    await tick();
+    assert.equal(events.filter(e=>e.type==='queued').length,queued);
+  };
+  session.final(card.evidence);
+  await tick();
+  await resume();
+  session.receive({type:'reply'});
+  await tick();
+  assert.equal(events.filter(e=>e.type==='advice').length,1);
+  await resume();
+  session.final('We have more time.');
+  await tick();
+  await resume();
+  assert.deepEqual([checks,replies],[2,2]);
+});
+
+test('identical controls preserve pending work, reply version and memory, changed notes reset them',async t=>{
+  const job=new EventEmitter();
+  const {session,events}=fixture(async(_,signal)=>{
+    job.emit('started',signal);
+    const [result]=await once(job,'result');
+    return result;
+  });
+  t.after(()=>session.end());
+  const steer={type:'steer',mode:'Check assumptions',direction};
+  const source={type:'source',name:'Dates',body:'Only the trial is due Friday.'};
+  session.receive(steer);
+  session.receive(source);
+  session.final(card.evidence);
+  const [signal]=await once(job,'started');
+  session.receive({...steer,version:3});
+  session.receive({...source,version:4});
+  assert.equal(signal.aborted,false);
+  job.emit('result',answer);
+  await tick();
+  assert.equal(events.find(e=>e.type==='advice').version,4);
+  session.receive(source);
+  session.receive(steer);
+  await tick();
+  assert.deepEqual(session.memory.prior,[card.title]);
+  assert.equal(events.filter(e=>e.type==='thinking').length,2);
+  session.receive({...source,body:'The trial is due Monday.'});
+  assert.deepEqual(session.memory.prior,[]);
+  assert.equal(events.at(-1).type,'queued');
+});
+
+test('resume retries interrupted Solo speech as fresh at either stage',async t=>{
+  for(const stage of ['monitor','answer']){
+    const job=new EventEmitter();
+    const counts=[];
+    let first=true;
+    const block=signal=>new Promise((_,reject)=>{
+      first=false;
+      signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+      job.emit('interrupted');
+    });
+    const session=new Session(e=>{if(e.type==='advice')job.emit('finished')},{
+      delay:0,interval:0,engine:{
+        ready:async()=>'fixture',
+        decide:async(_,context,signal)=>{
+          counts.push(context.freshCount);
+          return first&&stage==='monitor'?block(signal):'respond';
+        },
+        ask:async(_,signal)=>first?block(signal):answer
+      }
+    });
+    t.after(()=>session.end());
+    session.receive({...start,profile:'solo'});
+    session.final(card.evidence);
+    await once(job,'interrupted');
+    session.receive({type:'pause'});
+    session.receive({type:'resume'});
+    await once(job,'finished');
+    assert.deepEqual(counts,[1,1]);
+  }
 });

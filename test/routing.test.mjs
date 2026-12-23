@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Codex } from '../codex.mjs';
 import { Session } from '../session.mjs';
 
-test('monitor, answer and review use isolated high-effort turns on the intended models',async()=>{
+function recordingClient(){
   const client=new Codex(),calls=[];
   client.ready=async()=>'gpt-6.3-astra';
   client.checkLogin=async()=>{};
@@ -19,7 +19,11 @@ test('monitor, answer and review use isolated high-effort turns on the intended 
       return {turn:{id:'test'}};
     }
   };
-  const signal=new AbortController().signal;
+  return {client,calls,signal:new AbortController().signal};
+}
+
+test('monitor, answer and review use isolated high-effort turns on the intended models',async()=>{
+  const {client,calls,signal}=recordingClient();
   assert.equal(await client.decide('monitor',{},signal),'invite');
   await client.ask({control:{profile:'conversation'}},signal);
   await client.ask({control:{profile:'solo'}},signal);
@@ -82,4 +86,23 @@ test('an unsupported CLI gets a version fix and keeps transcription active',asyn
   assert.match(events.find(e=>e.failed).text,/Unsupported Codex version/);
   session.final('Still here');
   assert.equal(events.at(-1).type,'final');
+});
+
+test('model inputs omit only empty fields and the exact last title without changing session state',async()=>{
+  const {client,calls,signal}=recordingClient();
+  const control={profile:'solo',mode:'Direct reply',direction:'',requested:false,holding:false};
+  const lastReply={title:'Try again',body:'Retry once.',alternatives:['Wait','Retry'],why:'Timeout'};
+  const memory={prior:['First','Try again'],facts:['Timed out'],open:[],lastReply};
+  const recent=['Espera.','Agora pode continuar.'];
+  const context={control,recent,memory,excerpts:['First note','Second note']};
+  const original=structuredClone(context);
+  await client.ask(context,signal);
+  await client.decide('monitor',{control,recent,prior:memory.prior,lastReply,open:[],excerpts:[],freshCount:0},signal);
+  await client.ask({...context,memory:{...memory,prior:['Try again','Different']}},signal);
+  const [answer,monitor,different]=calls.filter(c=>c.method==='turn/start').map(c=>JSON.parse(c.params.input[0].text));
+  const flags={profile:'solo',mode:'Direct reply',requested:false,holding:false};
+  assert.deepEqual(answer,{control:flags,recent,memory:{prior:['First'],facts:memory.facts,lastReply},excerpts:context.excerpts});
+  assert.deepEqual(monitor,{control:flags,recent,prior:['First'],lastReply,freshCount:0});
+  assert.deepEqual(different.memory.prior,['Try again','Different']);
+  assert.deepEqual(context,original);
 });

@@ -3,6 +3,18 @@ import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
 import { instructions, schema, soloInstructions, soloSchema } from './advice.mjs';
 
+// Compact only at the wire boundary. Keep ordered alternatives, excerpt
+// positions, explicit false flags and freshCount=0 intact.
+function encodeContext(context){
+  return JSON.stringify(context,function(key,value){
+    if(key==='direction' && value==='')return undefined;
+    if(!Array.isArray(value))return value;
+    if(key==='prior' && value.length && value.at(-1)===this.lastReply?.title)
+      value=value.slice(0,-1);
+    return value.length?value:undefined;
+  });
+}
+
 function unavailable(){
   return Object.assign(Error('Codex unavailable'),{transient:true});
 }
@@ -134,7 +146,7 @@ export class Codex {
       };
       signal.addEventListener('abort',interrupt,{once:true});
       timer=setTimeout(interrupt,90000);
-      this.call('turn/start',{threadId,input:[{type:'text',text:JSON.stringify(context)}],
+      this.call('turn/start',{threadId,input:[{type:'text',text:encodeContext(context)}],
         outputSchema:prompt.schema,effort}).then(({turn})=>{
           turnId=turn.id;
           if(signal.aborted) return interrupt();

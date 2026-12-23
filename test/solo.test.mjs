@@ -45,6 +45,9 @@ test('Live defaults to Solo, holds across more speech and supports a spoken foll
   assert.equal(calls[2].memory.dismissed.reply,'Check delivery IDs');
   assert.equal(calls[2].memory.lastReply,undefined);
   s.receive({type:'source',name:'General',body:''});
+  assert.equal(s.memory.dismissed.reply,'Check delivery IDs');
+  assert.equal(s.memory.lastReply.title,'Check delivery IDs');
+  s.receive({type:'source',name:'Orders',body:'Order IDs are unique.'});
   assert.equal(s.memory.dismissed,undefined);
   assert.equal(s.memory.lastReply,undefined);
 });

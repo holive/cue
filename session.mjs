@@ -4,6 +4,7 @@ import { monitorModel, effort } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
 import { validate } from './advice.mjs';
 import { Speech, model } from './audio.mjs';
+import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
 import { lines, modes } from './public/data.js';
 
@@ -15,6 +16,8 @@ export class Session {
     this.send = send;
     this.services = services;
     this.revision = 0;
+    // Pausing invalidates in-flight work but does not make settled input new.
+    this.settled = false;
     this.source = [];
     this.memory = {facts:[],open:[],prior:[]};
     this.nextTime = 0;
@@ -55,6 +58,7 @@ export class Session {
       case 'reply':
         if(!this.engine || this.paused || !this.recent.length || this.job || this.requested)return;
         this.setHolding(false);
+        this.settled=false;
         this.requested=true;
         this.nextTime=0;
         this.schedule();
@@ -89,13 +93,12 @@ export class Session {
         break;
       case 'steer':
         if (!['Direct reply',...modes].includes(event.mode) || typeof event.direction !== 'string' || event.direction.length > 180) throw Error();
+        if(event.mode===this.control.mode && event.direction===this.control.direction)return;
         this.control = {...this.control,mode:event.mode, direction:event.direction};
         this.changed();
         break;
       case 'source':
-        this.select(event);
-        this.changed();
-        break;
+        return this.select(event);
       default: throw Error();
     }
   }
@@ -189,8 +192,13 @@ export class Session {
   }
 
   select(event) {
-    this.source=select(event);
+    // Re-read folders even on reselection. The files may have changed.
+    const source=select(event);
+    if(this.folder===event.folder && isDeepStrictEqual(this.source,source))return;
+    this.folder=event.folder;
+    this.source=source;
     this.memory={facts:[],open:[],prior:[]};
+    this.changed();
   }
 
   setHolding(holding){
@@ -200,7 +208,7 @@ export class Session {
   }
 
   queue() {
-    if(this.paused || !this.recent.length) return;
+    if(this.settled || this.paused || !this.recent.length) return;
     // Count time spent connecting or finishing the previous turn toward this burst.
     this.queuedAt ??= this.activity;
     this.lastInput=this.activity;
@@ -208,7 +216,7 @@ export class Session {
   }
 
   schedule() {
-    if(!this.connected || !this.engine || this.closed || this.paused || !this.recent.length || this.job) return;
+    if(this.settled || !this.connected || !this.engine || this.closed || this.paused || !this.recent.length || this.job) return;
     clearTimeout(this.timer);
     const now=Date.now();
     const debounce=this.requested?0:Math.min(this.lastInput+(this.services.delay ?? 1800),this.queuedAt+6000)-now;
@@ -273,6 +281,7 @@ export class Session {
     this.queuedAt=null;
     const job=this.job=new AbortController();
     const started=Date.now();
+    const previouslyChecked=this.checked;
     let covered=this.revision;
     this.nextTime=started+(this.services.interval ?? 12000);
     try {
@@ -301,6 +310,7 @@ export class Session {
           if(covered!==this.revision)return;
         }
         if(this.control.holding || (!directed && decision!=='invite')){
+          this.settled=covered===this.revision;
           this.send({type:'wait'});
           return;
         }
@@ -340,8 +350,10 @@ export class Session {
         this.send({type:'quiet',duplicate:!!card});
         if(covered===this.revision)this.memory={...this.memory,facts,open,prior};
       }
+      this.settled=covered===this.revision;
     } catch(error) {
-      if(!job.signal.aborted)this.offline(error);
+      if(job.signal.aborted)this.checked=previouslyChecked;
+      else this.offline(error);
     } finally {
       this.job=null;
       if(!this.closed)this.send({type:'idle'});
@@ -355,6 +367,7 @@ export class Session {
   final(text) {
     if (this.closed || this.paused || !text) return;
     this.touch();
+    this.settled=false;
     this.segments++;
     this.recent.push(text.slice(-1500));
     this.recent = this.recent.slice(-24);
@@ -373,6 +386,7 @@ export class Session {
   }
 
   changed() {
+    this.settled=false;
     this.invalidate();
     this.queue();
   }
