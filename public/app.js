@@ -1,8 +1,10 @@
 import { Microphone } from './mic.js';
 let live=null;
-import { topics, lines, bases, referenceIndex, modes, labels } from "./data.js";
+import { topics, lines, bases, referenceIndex, modes } from "./data.js";
 const $=id=>document.getElementById(id);
 const paths={
+ broadcast:'<circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 8a6 6 0 0 0 0 8m8.4-8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
+ tune:'<path d="M4 8h4m4 0h8M4 16h8m4 0h4"/><circle cx="10" cy="8" r="2"/><circle cx="14" cy="16" r="2"/>',
  book:'<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1zm0 0v14"/>',
  down:'<path d="m6 9 6 6 6-6"/>',
  check:'<path d="M4 12l5 5L20 6"/>',
@@ -44,22 +46,43 @@ function row(id){
  return '<article class="row"><div class="ico '+type+'">'+icon(type)+'</div><button class="open" data-open="'+id+'"><strong>'+title(id)+'</strong><span class="copy">'+tip(id)[1]+'</span></button>'+bookmark(id)+'</article>';
 }
 function notify(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').style.opacity=1;toastTimer=setTimeout(()=>$('toast').style.opacity=0,1800)}
-function ribbon(){
- let svg='<svg class="art" viewBox="0 0 320 290" aria-hidden="true" fill="none">';
- for(let j=0;j<38;j++){
-  const phase=j/37,a=phase*Math.PI*2;
-  let d='';
-  for(let i=0;i<=180;i++){
-   const x=i/180,theta=x*2*Math.PI;
-   const scale=Math.sin(Math.PI*x)**1.08;
-   const y=148+scale*(75*Math.sin(theta*1.14+phase*3.5+mode*.6)+31*Math.cos(theta*2.12-a*.25)-33*Math.sin(a+.6));
-   d+=(i?' L':'M')+(x*319).toFixed(2)+' '+y.toFixed(1);
-  }
-  svg+='<path d="'+d+'" stroke="hsl('+(164-phase*18)+' 48% '+(31+phase*14)+'%)" stroke-width="1.15" opacity="'+(.34+Math.sin(phase*Math.PI)*.45)+'"/>';
+// Decorative glass fins change with the selected demo mode. They never represent microphone input.
+function ribbon(variant) {
+ const defs = `<defs>
+  <linearGradient id="edge" x2="1" y2="0">
+   <stop stop-color="#92c3ff"/><stop offset=".16" stop-color="#effaff"/>
+   <stop offset=".42" stop-color="#a9d1ff"/><stop offset=".85" stop-color="#4985ea"/>
+   <stop offset="1" stop-color="#3259ad"/>
+  </linearGradient>
+  <linearGradient id="face" x1="0" y1="0" x2=".16" y2="1">
+   <stop stop-color="#e7f5ff"/><stop offset=".15" stop-color="#8dbdff"/>
+   <stop offset=".53" stop-color="#3168d2"/><stop offset="1" stop-color="#0f2e79"/>
+  </linearGradient>
+  <linearGradient id="shine" x1="0" y1="0" x2="1" y2=".2">
+   <stop stop-color="#fff" stop-opacity=".98"/><stop offset=".26" stop-color="#b7dbff" stop-opacity=".5"/>
+   <stop offset=".7" stop-color="#5797fc" stop-opacity=".15"/><stop offset="1" stop-color="#132e72" stop-opacity=".8"/>
+  </linearGradient>
+ </defs>`;
+ const fins=[];
+ for(let i=-5;i<106;i++){
+  const x=i*12, t=i/100, phase=variant*.42;
+  const peak=(at,spread)=>Math.exp(-(((t-at)/spread)**2));
+  const height=30+86*peak(.09+phase*.08,.092)+39*peak(.285,.06)+20*peak(.46,.08)+
+    58*peak(.68-phase*.1,.08)+108*peak(.924,.09)+8*Math.sin(t*37+phase);
+  const tilt=17*Math.cos(t*9+phase)+7;
+  const depth=6+9*(1+Math.sin(11*t+phase));
+  const h=Math.round(height+25);
+  const d=depth.toFixed(1);
+  const side=`M0 3 Q0 -1 5 -1 L${d} 6 Q${depth+4} 8 ${depth+4} 15 V${h} H0Z`;
+  fins.push(`<g transform="translate(${x} ${174-h}) skewX(${tilt.toFixed(1)})">
+    <path d="${side}" fill="url(#face)"/>
+    <path d="${side}" fill="url(#shine)"/>
+    <rect x="-3" y="-2" width="7" height="${h}" rx="3.5" fill="url(#edge)" stroke="#daedff" stroke-width=".55"/>
+  </g>`);
  }
- return svg+'</svg>'
+ return `<svg class="art" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">${defs}${fins.join('')}</svg>`;
 }
-const waves=modes.map((_,i)=>{mode=i;return ribbon()});mode=0;
+const waves=modes.map((_,index)=>ribbon(index));
 const words=s=>(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]).filter(x=>!['the','and','are','for','have','what','about','from','was','who','can','will','you','our','would','should','this','that','could','with','your','how','ask','all'].includes(x));
 function matchNote(){
  if(!base)return '';
@@ -80,7 +103,7 @@ function renderMain(){
  if(live)renderLive();
  else {
  const q=key(mode),a=tip(q),note=matchNote();
- $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><div class="eyebrow">'+icon(['ask','alert','bulb'][mode])+labels[mode]+'</div><h3>'+a[0]+'</h3><p>'+a[1]+'</p></div>'+(showArt?waves[mode]:'')+'<div class="action"><button data-open="'+q+'">'+icon('info')+'Why?</button><button data-alt="'+q+'">'+icon('split')+'Alternatives</button>'+bookmark(q)+'</div></article>'+
+ $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><h3>'+a[0]+'</h3><p>'+a[1]+'</p></div>'+(showArt?waves[mode]:'')+'<div class="action"><button data-open="'+q+'">'+icon('info')+'Why?</button><button data-alt="'+q+'">'+icon('split')+'Alternatives</button>'+bookmark(q)+'</div></article>'+
  (base?'<button class="reference" id="ref">'+icon('book')+'<span><strong>'+escapeText(bases[base].name)+'</strong> '+(note?escapeText(note.slice(0,220))+(note.length>220?'…':''):'No matching note for this topic.')+'</span></button>':'');
  if(base)$('ref').onclick=showSource;
  }
@@ -136,7 +159,7 @@ function change(i,reset=true){
 function renderAll(){setControls();renderMain();renderFeed()}
 function togglePause(){if(ended)return;if(live)return pauseLive();if(!running&&idx===lines.length-1)change(0);running=!running;setControls()}
 $('pause').onclick=togglePause;
-$('focus').onclick=()=>{focusMode=!focusMode;setControls();if(!focusMode)renderFeed()};
+$('focus').onclick=()=>{focusMode=!focusMode;setControls();if(live)renderLive();if(!focusMode)renderFeed()};
 $('prev').onclick=()=>change(idx-1);
 $('next').onclick=()=>live?send({type:'next'}):change(idx+1);
 $('talk').onclick=()=>{tab='talk';renderFeed()};
@@ -284,7 +307,7 @@ $('mic').onclick=()=>{
  const update=()=>{delay=Number($('silence').value);$('delay').textContent=(delay/1000).toLocaleString('en-US')+' s'};
  $('silence').oninput=update;update();
  const canvas=$('signal'),g=canvas.getContext('2d'),bars=Array(74).fill(0);
- function draw(v){bars.shift();bars.push(v);g.clearRect(0,0,740,144);g.fillStyle='#247759';bars.forEach((amp,i)=>{const h=Math.max(3,amp*138);g.fillRect(10*i+2,72-h/2,6,h)})}
+ function draw(v){bars.shift();bars.push(v);g.clearRect(0,0,740,144);g.fillStyle='#80baff';bars.forEach((amp,i)=>{const h=Math.max(3,amp*138);g.fillRect(10*i+2,72-h/2,6,h)})}
  draw(0);
  const btn=$('startMic'),status=$('status'),msg=$('micMsg');
  function halt(text){stopMic();status.textContent='Microphone off';msg.textContent=text;btn.textContent='Enable microphone';btn.disabled=false;bars.fill(0);draw(0)}
@@ -335,10 +358,13 @@ function sayLine(card){
 // events, modal changes and model status must never replace earlier replies.
 function renderLive(){
  if(live.sequence)return;
- const label=live.model==='gpt-6.3-astra'?'Astra':live.model||'Cue';
- const title=!running?'Paused':live.model?'Listening for context':'Listening';
- const hint=live.model?'Replies will appear here as you talk.':live.status==='Connecting…'||live.status==='Checking Codex…'?live.status:'Exit focus to see the transcript.';
- $('suggestion').innerHTML='<article class="hero"><div><div class="eyebrow">'+icon('spark')+escapeText(label)+'</div><h3>'+title+'</h3><p>'+hint+'</p></div>'+(showArt?waves[0]:'')+'</article>';
+ const label=live.model==='gpt-6.3-astra'?'Astra':live.model;
+ const title=!running?'Paused':label?'Listening for context':live.input==='live'?'Listening':'Replaying conversation';
+ let hint=focusMode?'Exit focus to see the transcript.':'Transcript only. Advice is off.';
+ if(label)hint=escapeText(label)+' will reply here when there’s something to add.';
+ else if(live.status==='Connecting…'||live.status==='Checking Codex…')hint=live.status;
+ if(!running)hint='Resume when you’re ready to continue.';
+ $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><h3>'+title+'</h3><p>'+hint+'</p></div>'+(showArt?waves[0]:'')+'</article>';
 }
 function atLatest(el){
  const last=el.lastElementChild;

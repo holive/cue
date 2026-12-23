@@ -2,25 +2,32 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f7f8f6">
+<meta name="theme-color" content="#08090c">
 <title>Cue · Conversation assistant</title>
 <link rel="stylesheet" href="style.css">
 <header>
- <nav class="wrap">
-  <div class="brand"><svg width="33" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"><path d="M3 16v4M10.5 10v16M18 4v28M25.5 12v12M33 16v4"/></svg>Cue</div>
-  <div class="tools"><button id="mic" class="bare" aria-label="Test microphone"><i data-i="mic"></i><span>Test microphone</span></button><button id="config" class="bare square" aria-label="Settings"><i data-i="settings"></i></button><span class="person">HO</span></div>
+ <nav class="wrap" aria-label="Session">
+  <div class="identity">
+   <h1 class="brand"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M5 16v4M11.5 11v14M18 6v24M24.5 13v10M31 16v4"/></svg>Cue</h1>
+   <button id="demo" aria-label="Demo"><i data-i="info"></i>Demo</button>
+  </div>
+  <div class="controls">
+   <div id="wave" aria-hidden="true"></div>
+   <time id="time">04:18</time>
+   <button id="pause"></button><button id="end"><i data-i="stop"></i>End</button>
+  </div>
+  <div class="tools">
+   <button id="mic" class="bare square" aria-label="Test microphone" title="Test microphone"><i data-i="mic"></i></button>
+   <button id="config" class="bare square" aria-label="Settings" title="Settings"><i data-i="settings"></i></button>
+   <button id="live" class="dark"><i data-i="broadcast"></i>Start live</button>
+  </div>
  </nav>
 </header>
 <main class="wrap">
- <div class="session">
-  <div class="title"><h1>Conversation</h1><button class="demo" id="demo"><span class="dot"></span>Demo<i data-i="info"></i></button><button id="live" class="demo">Live</button></div>
-  <div class="controls"><div id="wave" aria-hidden="true"></div><time id="time">04:18</time><button id="pause"></button><button id="end" class="dark"><i data-i="stop"></i>End</button></div>
- </div>
  <div id="monitor" hidden>
   <div id="attention" role="alert" hidden><span id="warning"></span> <button id="keep">Keep listening</button></div>
   <div class="monitorRow"><div id="connection" role="status"></div>
    <button id="diagnostics" class="bare">Diagnostics</button>
-
   </div>
  </div>
  <div id="work">
@@ -29,13 +36,13 @@
    <div id="suggestion" aria-live="polite"></div>
    <div id="liveTools" hidden>
     <button class="bare" id="steerToggle" aria-expanded="false" aria-controls="steer"><i data-i="spark"></i><span>Steer</span></button>
-    <button id="latest" hidden>Latest ↓</button>
+    <button id="latest" hidden>Latest<i data-i="down"></i></button>
     <button id="replyNow" class="bare" hidden>Reply now</button>
    </div>
    <div id="steer">
     <div class="prompthead"><h2><i data-i="spark"></i>Steer the assistant</h2><button id="clear" class="bare" hidden>Reset</button></div>
     <div id="choices"></div>
-    <form id="command"><input type="text" id="instruction" maxlength="180" autocomplete="off" placeholder="What should I listen for?" aria-label="Custom direction"><button class="dark" type="submit" id="apply">Apply</button></form>
+    <form id="command"><i data-i="tune"></i><input type="text" id="instruction" maxlength="180" autocomplete="off" placeholder="What should I listen for?" aria-label="Custom direction"><button class="dark" type="submit" id="apply">Apply</button></form>
     <div id="direction" hidden></div>
    </div>
    <div id="others"></div>
