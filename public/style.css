@@ -226,7 +226,7 @@ mark{color:#cfe2ff;background:#254574;border-radius:4px;padding:1px 3px;box-deco
 .reply:not(.scripted):last-child .byline{color:var(--blue)}
 .reply h3{
  margin-block:10px 12px;font-size:clamp(1.5rem,2.2vw,1.875rem);
- line-height:1.16;letter-spacing:-.035em;text-wrap:balance;color:#e2e7ef;
+ line-height:1.16;letter-spacing:-.035em;text-wrap:balance;color:#e2e7ef63;
 }
 .reply:last-child h3{color:#fff}
 .reply .analysis{font-size:1.125rem;line-height:1.55;white-space:pre-wrap;color:#d4dbe6;text-wrap:pretty}
