@@ -100,7 +100,10 @@ main{padding-bottom:28px}
  box-shadow:0 2px 4px #2f44600a,0 5px 14px #2f446008;
 }
 .hero .action button:hover{background:white;border-color:#a4aebc}
-.hero .action .mark{margin-left:4px}
+#suggestion .mark{width:auto;padding-inline:14px;min-width:96px}
+#suggestion .mark::after{content:"Save"}
+#suggestion .mark[aria-pressed=true]::after{content:"Saved"}
+.hero .action .mark[aria-pressed=true]{background:#e1edff;border-color:#94b8f5;color:#154993}
 .mark svg{width:19px;height:19px}
 .mark[aria-pressed=true] svg{fill:currentColor;color:#76aaff}
 .hero .mark[aria-pressed=true] svg{color:#215fc9}
@@ -190,15 +193,26 @@ mark{color:#cfe2ff;background:#254574;border-radius:4px;padding:1px 3px;box-deco
 #latest{color:var(--blue)}
 .meeting #steer{margin:12px auto 0;width:100%;max-height:35dvh;overflow:auto;flex:none;padding:4px}
 .reply{padding:28px max(36px,calc((100% - 820px)/2));border-bottom:1px solid var(--line)}
-.reply:last-child{background:#151b27;border-bottom:none;min-height:fit-content}
-.byline{flex-wrap:wrap;color:var(--blue);gap:7px;font-size:.94rem}
-.reply h3{margin-block:14px 8px;font-size:1.55rem;line-height:1.23;text-wrap:pretty}
-.reply .analysis{font-size:1.12rem;line-height:1.55;white-space:pre-wrap;color:#d1d8e4}
+.reply:last-child{background:linear-gradient(#161e2c,#141922);border-bottom:none}
+.byline{color:var(--dim);gap:8px;font-size:.94rem}
+.byline .sourceName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
+.byline .newest{display:none}
+.reply:last-child .byline{color:var(--blue)}
+.reply:last-child .newest{display:inline-flex;align-items:center;gap:6px;margin-left:6px;color:#accfff}
+.newest::before{content:"";width:6px;height:6px;border-radius:50%;background:#7db3ff}
+.reply h3{margin-block:12px 8px;font-size:1.65rem;line-height:1.22;text-wrap:pretty}
+.reply .analysis{font-size:1.08rem;line-height:1.5;white-space:pre-wrap;color:#c7cfdd}
 .say{margin-block:20px 16px;color:#f3f7ff;font-size:1.16rem;line-height:1.5}
 .say strong{display:block;margin-bottom:5px;color:var(--blue);font-size:.92rem}
+.reply .say{
+ padding:12px 18px 14px;border-left:3px solid #64758c;border-radius:0 14px 14px 0;
+ background:#ffffff06;line-height:1.4;text-wrap:pretty;
+}
+.reply:last-child .say{border-color:#85b6ff;background:linear-gradient(100deg,#78aaff1c,#78aaff08)}
 .reply .reference{background:transparent;color:var(--dim);margin-block:8px 18px;padding:0;font-size:.9rem}
-.reply .action button{background:transparent;min-height:36px}
-.reply .action button:hover{background:#ffffff10}
+.reply .action button{background:transparent;color:#cad3df;border-color:#394251}
+.reply .action button:hover{background:#ffffff10;color:white}
+.reply .action .mark[aria-pressed=true]{background:#1d3354;border-color:#436599;color:#b9d7ff}
 .reply .action .mark,dialog .action .mark{margin-left:auto}
 #stats{white-space:pre-line;line-height:1.8}
 
@@ -302,7 +316,10 @@ input[type=range]{width:100%}
  .art,.focus .art{width:157%;left:-28%;height:81px}
  .action{gap:6px}
  .action button:not(.mark){padding:0 12px;font-size:.88rem;gap:6px}
- .hero .action .mark{margin-left:0}
+ #suggestion .mark{min-width:0;width:40px;padding:0}
+ #suggestion .mark::after,#suggestion .mark[aria-pressed=true]::after{content:none}
+ .reply .say{margin-block:16px;padding:10px 12px 12px}
+ .reply .action button:not(.mark){padding-inline:10px}
  #steer{margin:20px 4px 0}
  .prompthead{margin-bottom:10px}
  .prompthead h2{font-size:1rem}
@@ -332,7 +349,7 @@ input[type=range]{width:100%}
  #command i{display:none}
  .tools{gap:0}
  .tools .square{width:36px}
- .hero .action i:not(.mark i){display:none}
+ #suggestion .action button:not(.mark) i{display:none}
 }
 @media(max-width:375px){
  #choices button{flex:1;min-height:50px;padding:4px 6px}

@@ -40,6 +40,10 @@ const title=id=>live?live.cards.get(id).title:tip(id)[0];
 function bookmark(id){
  return '<button class="bare square mark" data-save="'+id+'" aria-label="'+(marks.has(id)?'Unsave':'Save')+' · '+escapeText(title(id))+'" aria-pressed="'+marks.has(id)+'">'+icon('save')+'</button>';
 }
+function suggestionActions(id){
+ return '<div class="action"><button data-open="'+id+'" aria-haspopup="dialog">'+icon('info')+'Why?</button>'+
+  '<button data-alt="'+id+'" aria-haspopup="dialog">'+icon('split')+'Alternatives</button>'+bookmark(id)+'</div>';
+}
 function row(id){
  if(live)return '<article class="row"><button class="open" data-open="'+id+'"><strong>'+escapeText(title(id))+'</strong><span class="copy">'+escapeText(live.cards.get(id).body)+'</span></button>'+bookmark(id)+'</article>';
  const [t,n]=unpack(id),type=['ask','alert','bulb'][n];
@@ -103,7 +107,7 @@ function renderMain(){
  if(live)renderLive();
  else {
  const q=key(mode),a=tip(q),note=matchNote();
- $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><h3>'+a[0]+'</h3><p>'+a[1]+'</p></div>'+(showArt?waves[mode]:'')+'<div class="action"><button data-open="'+q+'">'+icon('info')+'Why?</button><button data-alt="'+q+'">'+icon('split')+'Alternatives</button>'+bookmark(q)+'</div></article>'+
+ $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><h3>'+a[0]+'</h3><p>'+a[1]+'</p></div>'+(showArt?waves[mode]:'')+suggestionActions(q)+'</article>'+
  (base?'<button class="reference" id="ref">'+icon('book')+'<span><strong>'+escapeText(bases[base].name)+'</strong> '+(note?escapeText(note.slice(0,220))+(note.length>220?'…':''):'No matching note for this topic.')+'</span></button>':'');
  if(base)$('ref').onclick=showSource;
  }
@@ -371,6 +375,11 @@ function atLatest(el){
  return el.scrollHeight-el.clientHeight-el.scrollTop<40 ||
   (last && last.offsetHeight>el.clientHeight && last.getBoundingClientRect().top<=el.getBoundingClientRect().top+4);
 }
+// Show the entire latest reply when it fits, otherwise start at its conclusion.
+function showLatest(log){
+ const last=log.lastElementChild;
+ if(last)log.scrollTop=log.scrollHeight-Math.max(log.clientHeight,last.offsetHeight);
+}
 function appendReply(card){
  const log=$('suggestion');
  const follow=!live.sequence||atLatest(log);
@@ -381,25 +390,25 @@ function appendReply(card){
  const entry=document.createElement('article');
  entry.className='reply';
  entry.innerHTML='<div class="byline">'+icon('spark')+'<strong>'+escapeText(author)+'</strong><time>'+time(seconds)+'</time>'+
-  (base?'<span>'+escapeText(bases[base].name)+'</span>':'')+'</div>'+
+  '<span class="newest">Latest</span>'+
+  (base?'<span class="sourceName">'+escapeText(bases[base].name)+'</span>':'')+'</div>'+
   '<h3>'+escapeText(card.title)+'</h3><p class="analysis">'+escapeText(card.body)+'</p>'+
-  sayLine(card)+reference(card)+'<div class="action"><button data-open="'+id+'">Why?</button><button data-alt="'+id+'">Alternatives</button>'+bookmark(id)+'</div>';
+  sayLine(card)+reference(card)+suggestionActions(id);
  log.append(entry);
- if(follow){
-  // Keep the conclusion visible even if a long reply exceeds the viewport.
-  log.scrollTop=log.scrollHeight-Math.max(log.clientHeight,entry.offsetHeight);
- }
+ if(follow)showLatest(log);
  $('latest').hidden=follow;
 }
 $('suggestion').onscroll=()=>{
  if(live?.sequence)$('latest').hidden=atLatest($('suggestion'));
 };
-$('latest').onclick=()=>{$('suggestion').scrollTop=$('suggestion').scrollHeight};
+$('latest').onclick=()=>showLatest($('suggestion'));
 $('steerToggle').onclick=()=>{
- const follow=atLatest($('suggestion'));
+ const log=$('suggestion');
+ const pinned=log.scrollHeight-log.clientHeight-log.scrollTop<4;
  $('steer').hidden=!$('steer').hidden;
  $('steerToggle').setAttribute('aria-expanded',!$('steer').hidden);
- if(follow)$('suggestion').scrollTop=$('suggestion').scrollHeight;
+ // Keep a reader partway through a long reply at the same passage.
+ if(pinned&&live.sequence)log.scrollTop=log.scrollHeight;
 };
 
 function diagnostics(){
