@@ -3,6 +3,27 @@ import assert from 'node:assert/strict';
 import { Speech } from '../audio.mjs';
 import { Microphone } from '../public/mic.js';
 
+test('resident Whisper starts on the second voiced frame and reads only complete clips',async()=>{
+  const events=[];
+  const speech=new Speech('en',text=>events.push(text),assert.fail);
+  speech.startWorker=()=>{
+    events.push('start');
+    return {read:async pcm=>String(pcm.length/3200),close:()=>events.push('close')};
+  };
+  const voice=Buffer.alloc(3200,10), quiet=Buffer.alloc(3200);
+  speech.push(quiet);
+  speech.push(voice);
+  assert.deepEqual(events,[]);
+  speech.push(voice);
+  assert.deepEqual(events,['start']);
+  for(let i=0;i<10;i++)speech.push(quiet);
+  await new Promise(setImmediate);
+  speech.push(voice);
+  speech.push(voice);
+  speech.reset();
+  assert.deepEqual(events,['start','13','close']);
+});
+
 test('silence, short pauses, overlap and cancellation', async()=>{
   const results=[], sizes=[];
   const speech=new Speech('pt',s=>results.push(s),assert.fail,async pcm=>{
