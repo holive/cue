@@ -146,7 +146,9 @@ export class Session {
   startServices(event) {
     if (this.input === 'live') {
       if (!['auto','en','pt'].includes(event.language)) throw Error();
-      if (!this.services.recognize && !existsSync(model)) return this.fail('Install the Whisper model before starting Live.');
+      if (!this.services.recognize && !existsSync(model)) return this.fail(process.env.CUE_MODEL
+        ? 'Whisper model missing. Check CUE_MODEL and restart Cue.'
+        : 'Run sh scripts/install-model.sh in the Cue folder, then start Live again.');
       this.audio = new Speech(event.language, text=>this.final(text), text=>this.fail(text), this.services.recognize,
         (text,gap)=>this.send({type:gap?'gap':'audio',text}));
     }

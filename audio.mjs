@@ -1,7 +1,7 @@
 import { owned } from './owned.mjs';
 import { existsSync } from 'node:fs';
 
-export const model = process.env.CUE_MODEL || 'models/ggml-base.bin';
+export const model = process.env.CUE_MODEL || 'models/ggml-medium-q5_0.bin';
 
 function wav(pcm) {
   const h = Buffer.alloc(44);

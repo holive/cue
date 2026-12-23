@@ -53,13 +53,13 @@ Open **Session** to see what Cue is doing, the latest decision and any recent is
 ```sh
 brew install whisper.cpp
 sh scripts/build-whisper.sh
-mkdir -p models
-curl --fail --location https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin -o models/ggml-base.bin
-shasum models/ggml-base.bin
+sh scripts/install-model.sh
 npm start
 ```
 
-Tested with whisper.cpp 1.9.6 and multilingual base (~148 MB, SHA-1 `465707469ff3a37a2b9b8d8f89f2f99de7299dac`). Use `CUE_MODEL=/absolute/path/to/ggml-small.bin npm start` for another multilingual weight or `CUE_CPU=1 npm start` if Metal fails.
+Cue defaults to multilingual Whisper Medium Q5_0 (539 MB). If you already use Whisper Base, run `sh scripts/install-model.sh` once and restart Cue. The installer verifies the SHA-256 checksum before replacing a file. It keeps your old Base model. The same weights work with the resident helper and whisper-cli.
+
+Unset `CUE_MODEL` to use the default. For a comparison with the previous model, run `CUE_MODEL=models/ggml-base.bin npm start` if you have that file. Use `CUE_CPU=1 npm start` if Metal fails.
 
 Choose **Mode → Solo**, select Brazilian Portuguese or English for best short-clip results, then Start. Auto detects language per clip. Allow Chrome in macOS microphone settings. Look for **Mic on**. Try speaking two sentences with a short pause, then wait for transcription. Check Pause, Resume and End against the Chrome microphone indicator.
 
