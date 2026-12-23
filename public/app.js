@@ -149,7 +149,7 @@ function setControls(){
    $('replyNow').hidden=!live.model;
    $('replyNow').disabled=!running||live.busy||!live.transcript.length;
    if($('stats'))$('stats').textContent=diagnostics();
-   $('connection').textContent=[live.status,live.audio,live.gap,live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome,live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':''].filter(Boolean).join(' · ');
+   $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.input==='solo-demo'?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.status,live.audio,live.gap,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome,live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':''].filter(Boolean).join(' · ');
  }
  $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
 }
@@ -356,17 +356,19 @@ function reference({note}){
  return note?'<p class="reference">'+icon('book')+'<span>'+escapeText(note.name)+' · line '+note.line+' — '+escapeText(note.text)+'</span></p>':'';
 }
 function sayLine(card){
+ if(!card.say)return '';
  return '<div class="say"><strong>You could say</strong><div>“'+escapeText(card.say)+'”</div></div>';
 }
 // The reply log is append-only for the life of this meeting. Transcript
 // events, modal changes and model status must never replace earlier replies.
 function renderLive(){
- if(live.sequence)return;
+ if(live.hasEntries)return;
  const label=live.model==='gpt-6.3-astra'?'Astra':live.model;
  const title=!running?'Paused':label?'Listening for context':live.input==='live'?'Listening':'Replaying conversation';
  let hint=focusMode?'Exit focus to see the transcript.':'Transcript only. Advice is off.';
  if(label)hint=escapeText(label)+' will reply here when there’s something to add.';
  else if(live.status==='Connecting…'||live.status==='Checking Codex…')hint=live.status;
+ if(label&&live.profile==='solo')hint='Think aloud, ask a question or read a ticket. You can steer by voice.';
  if(!running)hint='Resume when you’re ready to continue.';
  $('suggestion').innerHTML='<article class="hero '+(!showArt?'plain':'')+'"><div><h3>'+title+'</h3><p>'+hint+'</p></div>'+(showArt?waves[0]:'')+'</article>';
 }
@@ -380,10 +382,14 @@ function showLatest(log){
  const last=log.lastElementChild;
  if(last)log.scrollTop=log.scrollHeight-Math.max(log.clientHeight,last.offsetHeight);
 }
+function appendScriptLine(text){
+ const entry=document.createElement('article');
+ entry.className='reply scripted';
+ entry.innerHTML='<div class="byline"><strong>Programmer · scripted</strong><time>'+time(seconds)+'</time></div><p class="analysis"></p>';
+ entry.lastElementChild.textContent=text;
+ appendEntry(entry);
+}
 function appendReply(card){
- const log=$('suggestion');
- const follow=!live.sequence||atLatest(log);
- if(!live.sequence)log.replaceChildren();
  const id='card'+(++live.sequence);
  live.cards.set(id,card);
  const author=live.model==='gpt-6.3-astra'?'Astra':live.model||'Codex';
@@ -394,12 +400,19 @@ function appendReply(card){
   (base?'<span class="sourceName">'+escapeText(bases[base].name)+'</span>':'')+'</div>'+
   '<h3>'+escapeText(card.title)+'</h3><p class="analysis">'+escapeText(card.body)+'</p>'+
   sayLine(card)+reference(card)+suggestionActions(id);
+ appendEntry(entry);
+}
+function appendEntry(entry){
+ const log=$('suggestion');
+ const follow=!live.hasEntries||atLatest(log);
+ if(!live.hasEntries)log.replaceChildren();
+ live.hasEntries=true;
  log.append(entry);
  if(follow)showLatest(log);
  $('latest').hidden=follow;
 }
 $('suggestion').onscroll=()=>{
- if(live?.sequence)$('latest').hidden=atLatest($('suggestion'));
+ if(live?.hasEntries)$('latest').hidden=atLatest($('suggestion'));
 };
 $('latest').onclick=()=>showLatest($('suggestion'));
 $('steerToggle').onclick=()=>{
@@ -408,7 +421,7 @@ $('steerToggle').onclick=()=>{
  $('steer').hidden=!$('steer').hidden;
  $('steerToggle').setAttribute('aria-expanded',!$('steer').hidden);
  // Keep a reader partway through a long reply at the same passage.
- if(pinned&&live.sequence)log.scrollTop=log.scrollHeight;
+ if(pinned&&live.hasEntries)log.scrollTop=log.scrollHeight;
 };
 
 function diagnostics(){
@@ -444,7 +457,21 @@ $('replyNow').onclick=()=>{
 };
 
 $('live').onclick=()=>{
- modal('Start a session','<label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Luna monitors the discussion and decides when to invite a reply. Both models use high effort. Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
+ modal('Start a session','<label class="setting">Mode<select id="profile"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label><p id="profileHint"></p><label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="solo-demo">Replay demo live</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Luna monitors the discussion and decides when to invite a reply. Both models use high effort. Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
+ const profile=$('profile');
+ profile.onchange=()=>{
+  if(profile.value==='conversation'&&$('input').value==='solo-demo')$('input').value='script';
+  $('profileHint').textContent=$('input').value==='solo-demo'
+   ? 'A programmer investigates duplicate orders. Five scripted lines, no microphone. Codex replies live. Choose Português for the Brazilian Portuguese script, or Auto for English.'
+   : profile.value==='solo'
+   ? 'Think aloud or ask questions directly. Say “let me finish” to hold replies, then ask for input when ready.'
+   : 'Get private advice and suggested wording while talking with others. Only the on-screen controls steer Cue.';
+ };
+ profile.onchange();
+ $('input').onchange=()=>{
+  if($('input').value!=='live')profile.value=$('input').value==='solo-demo'?'solo':'conversation';
+  profile.onchange();
+ };
  $('begin').onclick=()=>startLive($('input').value,$('language').value,true);
  $('localOnly').onclick=()=>startLive($('input').value,$('language').value,false);
 };
@@ -468,10 +495,11 @@ function sourceChanged(){
 }
 
 function startLive(input,language,advice){
+ const profile=$('profile').value;
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
  const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,sessions:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
- const session=live={stats,input,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
+ const session=live={stats,profile,input,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
  $('suggestion').setAttribute('role','log');
@@ -486,7 +514,7 @@ function startLive(input,language,advice){
  running=true;focusMode=advice;ended=false;tab='talk';mode=-1;seconds=base=0;marks.clear();
  $('instruction').value=direction='';
  renderAll();
- ws.onopen=()=>{if(live===session)send({type:'start',input,language,advice})};
+ ws.onopen=()=>{if(live===session)send({type:'start',profile,input,language,advice})};
  ws.onclose=()=>{if(live===session)finishLive('Local connection closed.')};
  ws.onmessage=e=>{
   if(live!==session)return;
@@ -512,20 +540,25 @@ function startLive(input,language,advice){
     renderMain();break;
    case 'retry':stats.retries++;live.outcome=msg.text;break;
    case 'superseded':stats.stale++;break;
+   case 'holding':live.holding=msg.holding;break;
    case 'started':
+    live.total=msg.total;
+    if(msg.profile!==profile)return finishLive('The server needs a restart to use this mode.');
     send({type:'visibility',visible:!document.hidden});
     for(const folder of msg.folders)bases.push({name:'Local · '+folder,folder});
     live.ready=true;$('base').disabled=false;
     if(live.status==='Connecting…')live.status='Checking Codex…';
     if(input==='live')listen();
+    else if(input==='solo-demo')send({type:'next'});
     else {
      send({type:'next'});
      live.timer=setInterval(()=>{if(live===session&&running&&!session.complete)send({type:'next'})},8000);
     }
     break;
-   case 'complete':live.complete=true;break;
+   case 'complete':live.complete=true;clearInterval(live.timer);break;
    case 'final':
     stats.segments++;
+    if(input==='solo-demo')appendScriptLine(msg.text);
     live.transcript.push([seconds,msg.text]);
     if(live.transcript.length>150)live.transcript.shift();
     renderFeed();break;
@@ -548,12 +581,23 @@ function startLive(input,language,advice){
     break;
    case 'gap':live.gap=msg.text;break;
    case 'audio':live.audio=running?msg.text:'';break;
-   case 'status':live.monitor=msg.monitor;live.effort=msg.effort;live.status=msg.text;live.model=msg.model;renderMain();break;
+   case 'status':live.offline=!!msg.failed;live.monitor=msg.monitor;live.effort=msg.effort;live.status=msg.text;live.model=msg.model;renderMain();break;
    case 'error':return finishLive(msg.text);
    case 'advice':
     live.outcome='';
     if(!running||msg.version!==live.version)return;
     appendReply(msg.card);break;
+  }
+  if(input==='solo-demo'){
+   clearTimeout(session.timer);
+   // Leave room to read each response. A wait decision, missing model,
+   // or transcript-only run must also advance without a click.
+   if(running&&!session.complete&&stats.segments&&!session.busy&&!session.due&&
+      (!advice||session.model||msg.failed||session.offline)){
+    session.timer=setTimeout(()=>{
+     if(live===session&&running&&!session.complete)send({type:'next'});
+    },8000);
+   }
   }
   setControls();
  };

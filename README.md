@@ -1,6 +1,6 @@
 # Cue
 
-A private, silent second opinion for in-person conversations. Cue never speaks, posts to a call or labels speakers on a mixed microphone.
+A private, silent thinking partner for working alone or talking with others. Cue never speaks, posts to a call or labels speakers on a mixed microphone.
 
 ## Run
 
@@ -15,12 +15,28 @@ npm start
 Open [127.0.0.1:3000](http://127.0.0.1:3000). Use `PORT=3100 npm start` for a different port. Use the numeric loopback address. The WebSocket accepts the exact same origin only. This is a personal app without local authentication. Don't expose it through a proxy or share the screen containing Cue.
 
 - **Demo** starts in focus mode with prewritten lines, suggestions and keyword steering. After npm setup it works offline without a microphone, Codex or Whisper. Test microphone just measures sound.
-- **Live** opens an input picker. Choose the microphone or either replay. Advice is opt-in for each session. Exit focus shows the transcript and saved cards. Space pauses or resumes outside controls, Escape exits focus. The three buttons and Apply steer subsequent advice. Reset clears steering.
+- **Live** opens an input picker. Choose the microphone or a scripted replay. Advice is opt-in for each session. Exit focus shows the transcript and saved cards. Space pauses or resumes outside controls, Escape exits focus. The three buttons and Apply steer subsequent advice. Reset clears steering.
 - **Pause** releases the input, discards unfinished audio and cancels pending work. Resume reacquires the microphone. **End** clears Live transcript, notes and bookmarks. Reload returns to Demo.
+
+## Solo and Conversation
+
+**Start live** defaults to **Solo** for the microphone. Think aloud, describe a problem or read a ticket. Astra responds directly. Ask “What would you do?” or “Go deeper into the second option.” Cue sends the previous reply and its two alternatives for follow-ups within the same source. “Forget that hypothesis” asks it to set aside the idea. It does not delete the transcript.
+
+Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. Continue explaining and ask for input when ready. The mic and Luna monitoring remain active while waiting. **Reply now** also releases the hold. Use Pause or End to stop capture. Voice interpretation depends on transcription and Luna, so there can be delays or misinterpretations. Models are instructed to treat quoted tickets, documents and logs as evidence. Voice steering cannot grant tool access or change settings.
+
+Choose **Conversation** when others are present. Only explicit controls steer this mode. It includes suggested wording and is the default for the original demo lines and Friday replay. Pick the mode before starting a session.
+
+## Replay demo live
+
+Choose **Start live → Input → Replay demo live**. The mode switches to Solo. Auto or English plays the English script. Select Português (Brasil) to play it in Portuguese.
+
+The programmer reads a duplicate-order ticket, asks for time to check logs, rules out a double click and investigates a PostgreSQL concurrency bug. The final question asks for a deterministic regression test. The five lines are scripted text. No microphone or Whisper is needed.
+
+**Start with Codex** uses your subscription for real Luna decisions and Astra replies. Each line appears in the main log. The next line follows about eight seconds after processing finishes, including when Luna waits. **Transcript only** plays the same lines locally without model requests or simulated replies. Pause and Resume work during replay. Exit focus for Next line. The final results remain available until End or session expiry.
 
 ## Replies and diagnostics
 
-Choose **Live → Start with Codex**. The model contributes automatically, including during a monologue or when nobody asks a question. The main pane is a chronological log of its replies. It follows new entries unless you scroll up to read earlier ones. Each reply includes the model’s take and reasoning, followed by **You could say**. It follows the latest substantive speech in Brazilian Portuguese or English. The interface stays in English. Previous replies remain timestamped history until End, including when you change sources. Choose **Transcript only** for local input without inference. Open **Steer** for optional controls. The three steering buttons change the focus. Reset restores direct replies. **Reply now** requests an immediate fresh response to the available transcript and bypasses the ordinary cooldown. It uses the same privacy, evidence and freshness checks. New speech can still supersede an answer. Silence is allowed for automatic checks.
+Choose **Start live → Start with Codex**. The model contributes automatically, including during a monologue or when nobody asks a question. The main pane is a chronological log of its replies. It follows new entries unless you scroll up to read earlier ones. Each reply includes the model’s take and reasoning, followed in Conversation by **You could say**. It follows the latest substantive speech in Brazilian Portuguese or English. The interface stays in English. Previous replies remain timestamped history until End, including when you change sources. Choose **Transcript only** for local input without inference. Open **Steer** for optional controls. The three steering buttons change the focus. Reset restores direct replies. **Reply now** requests an immediate fresh response to the available transcript and bypasses the ordinary cooldown. It uses the same privacy, evidence and freshness checks. New speech can still supersede an answer. Silence is allowed for automatic checks.
 
 **Diagnostics** shows active sessions for this server. Other counts are local to the tab and reset at End. Attempts include retries. A transient disconnect, timeout or supported server failure gets one automatic retry. Authentication, quota and policy failures don't trigger a turn retry. Missing tokens are unknown. These are operational counts, not a billing or quota statement.
 
@@ -79,7 +95,7 @@ With advice enabled, OpenAI receives up to 12 recent segments, bounded facts, un
 Both models use **high** reasoning effort through one lazy [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Every call gets a fresh ephemeral thread with isolated instructions, no dynamic tools, no environments, read-only sandbox and no approvals. Cue checks that the thread has no storage path. If either model lacks high effort, automatic replies stay off. The transcript remains available.
 
 1. **GPT-6 Luna** checks up to five recent segments, current steering, open questions, previous reply titles and up to two matching excerpts. It decides whether a contribution would be useful. It can wait without invoking Astra. Cue batches new speech for 1.8 to 6 seconds and normally waits at least 12 seconds between checks. Silence alone triggers no checks.
-2. **GPT-6.3 Astra** receives the fuller context when invited. Reply now bypasses the first filter. Astra can still choose silence. After a reply attempt starts the normal interval is 24 seconds, with earlier catch-up for speech that arrived during the request.
+2. **GPT-6.3 Astra** receives the fuller context when invited. Reply now bypasses the first filter. Astra can still choose silence. After a reply attempt starts the normal interval is 12 seconds in Solo and 24 seconds in Conversation, with earlier catch-up for speech that arrived during the request.
 3. **Luna** checks the draft against newer speech only if the conversation moved forward during generation. It receives the candidate title, explanation, suggested wording, evidence, prior context and new speech. It can keep the draft when someone elaborates, or drop it after a correction or subject change. If the discussion advances during both review attempts, Cue skips the unverified reply and catches up. Source, direction, pause and End always invalidate pending work.
 
 Diagnostics separates monitoring checks, waits, relevance reviews, reply attempts and reported usage by model. A transient failure retries the failed stage once per cycle. A failed review never triggers a fresh Astra call just to repeat the review. Model decisions can be wrong. High effort and extra review calls can increase latency and usage. No savings or quota are assumed.

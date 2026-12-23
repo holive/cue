@@ -1,3 +1,4 @@
+import { checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, effort } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
@@ -26,12 +27,17 @@ export class Session {
     if (!event || this.closed) throw Error();
     if (event.type === 'end') return this.end();
     if (!this.input) {
-      if (event.type !== 'start' || !['live','script','correction'].includes(event.input)
+      if (event.type !== 'start' || !['live','script','correction','solo-demo'].includes(event.input)
           || typeof event.advice !== 'boolean') throw Error();
+      const profile=event.profile===undefined?(['live','solo-demo'].includes(event.input)?'solo':'conversation'):event.profile;
+      if(!['solo','conversation'].includes(profile))throw Error();
+      if(event.input==='solo-demo' && (profile!=='solo' || !['auto','pt','en'].includes(event.language??'auto')))throw Error();
+      this.control.profile=profile;
+      this.segments=this.checked=0;
       this.input = event.input;
-      this.replay = event.input === 'script' ? script : correction;
+      this.replay = {script,correction,'solo-demo':checkout[event.language==='pt'?'pt':'en']}[this.input];
       this.index = 0;
-      this.send({type:'started', input:this.input,folders:folders()});
+      this.send({type:'started', input:this.input,profile,total:this.replay?.length,folders:folders()});
       this.startServices(event);
       this.touch(true);
       return;
@@ -48,6 +54,7 @@ export class Session {
       case 'keep':return;
       case 'reply':
         if(!this.engine || this.paused || !this.recent.length || this.job || this.requested)return;
+        this.setHolding(false);
         this.requested=true;
         this.nextTime=0;
         this.schedule();
@@ -82,7 +89,7 @@ export class Session {
         break;
       case 'steer':
         if (!['Direct reply',...modes].includes(event.mode) || typeof event.direction !== 'string' || event.direction.length > 180) throw Error();
-        this.control = {mode:event.mode, direction:event.direction};
+        this.control = {...this.control,mode:event.mode, direction:event.direction};
         this.changed();
         break;
       case 'source':
@@ -178,6 +185,12 @@ export class Session {
     this.memory={facts:[],open:[],prior:[]};
   }
 
+  setHolding(holding){
+    if(this.control.profile!=='solo' || !!this.control.holding===holding)return;
+    this.control={...this.control,holding};
+    this.send({type:'holding',holding});
+  }
+
   schedule() {
     if(!this.connected || !this.engine || this.closed || this.paused || !this.recent.length || this.job) return;
     clearTimeout(this.timer);
@@ -193,7 +206,7 @@ export class Session {
     const recent=this.recent.slice(-12);
     const excerpts=retrieve(this.source,[...recent.slice(-3),this.control.direction].join(' '));
     const context={recent,control:{...this.control,requested:!!this.requested},memory:this.memory,excerpts:excerpts.map(e=>e.text)};
-    return {context,recent,excerpts,revision:this.revision};
+    return {context,recent,excerpts,profile:this.control.profile,revision:this.revision};
   }
 
   // A single job owns the entire decision → reply → relevance sequence.
@@ -234,6 +247,7 @@ export class Session {
         candidate:{title:card.title,body:card.body,say:card.say,evidence:card.evidence},
         newer:this.recent.slice(-count)
       });
+      if(verdict==='hold')this.setHolding(true);
       if(verdict!=='show')return false;
       if(this.revision===revision)return true;
     }
@@ -247,14 +261,31 @@ export class Session {
     let covered=this.revision;
     this.nextTime=started+(this.services.interval ?? 12000);
     try {
+      const solo=this.control.profile==='solo';
+      let directed=false;
       if(!this.requested){
         const {context}=this.snapshot();
+        const freshCount=Math.min(5,this.segments-this.checked);
+        this.checked=this.segments;
         const decision=await this.stage(job,'monitor',{
+          ...(solo?{freshCount,lastReply:this.memory.lastReply,dismissed:this.memory.dismissed}:{}),
           control:context.control,recent:context.recent.slice(-5),
           prior:context.memory.prior,open:context.memory.open,
           excerpts:context.excerpts.slice(0,2)
         });
-        if(decision!=='invite'){
+        if(solo){
+          if(decision==='hold')this.setHolding(true);
+          if(decision==='dismiss'){
+            // Keep useful facts and a reminder of what the user ruled out.
+            this.memory.dismissed={reply:this.memory.lastReply?.title,correction:context.recent.at(-1)};
+            delete this.memory.lastReply;
+          }
+          directed=decision==='respond';
+          if(directed)this.setHolding(false);
+          // A newer segment can contain "wait" or a changed instruction.
+          if(covered!==this.revision)return;
+        }
+        if(this.control.holding || (!directed && decision!=='invite')){
           this.send({type:'wait'});
           return;
         }
@@ -262,9 +293,11 @@ export class Session {
       job.signal.throwIfAborted();
       const snapshot=this.snapshot();
       covered=snapshot.revision;
-      const requested=this.requested;
+      const requested=this.requested||directed;
+      snapshot.context.control.requested=requested;
+      this.checked=this.segments;
       this.requested=false;
-      this.nextTime=Date.now()+(this.services.interval ?? 24000);
+      this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
       const result=await this.stage(job,'answer',snapshot.context);
       let validated;
       try {
@@ -282,10 +315,14 @@ export class Session {
         }
         job.signal.throwIfAborted();
         this.send({type:'advice',card,version:this.version??0});
-        this.memory={facts,open,prior:[...prior,card.title].slice(-8)};
+        this.memory={...this.memory,facts,open,prior:[...prior,card.title].slice(-8)};
+        if(solo){
+          const {title,body,alternatives,why}=card;
+          this.memory.lastReply={title,body,alternatives,why};
+        }
       } else {
         this.send({type:'quiet',duplicate:!!card});
-        if(covered===this.revision)this.memory={facts,open,prior};
+        if(covered===this.revision)this.memory={...this.memory,facts,open,prior};
       }
     } catch(error) {
       if(!job.signal.aborted)this.offline();
@@ -293,7 +330,7 @@ export class Session {
       this.job=null;
       if(!this.closed)this.send({type:'idle'});
       if(covered!==this.revision && !this.closed){
-        this.nextTime=Math.min(this.nextTime,started+(this.services.catchUp ?? 12000));
+        this.nextTime=Math.min(this.nextTime,started+(this.services.catchUp ?? (this.control.profile==='solo'?6000:12000)));
         this.schedule();
       }
     }
@@ -302,6 +339,7 @@ export class Session {
   final(text) {
     if (this.closed || this.paused || !text) return;
     this.touch();
+    this.segments++;
     this.recent.push(text.slice(-1500));
     this.recent = this.recent.slice(-24);
     this.send({type:'final',text:this.recent.at(-1)});

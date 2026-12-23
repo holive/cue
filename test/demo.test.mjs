@@ -14,11 +14,17 @@ test('the local demo serves every bundled asset and keeps private files out', as
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /<html lang="en">/);
+  const favicon = html.match(/<link rel="icon" type="image\/svg\+xml" href="([^"]+)"/)?.[1];
+  assert.match(favicon, /^data:image\/svg\+xml,/);
+  const svg = await (await fetch(favicon)).text();
+  const logo = html.match(/class="brand".*?<path d="([^"]+)"/)?.[1];
+  assert.ok(logo && svg.includes(`d='${logo}'`), 'favicon uses the Cue waveform');
   const css = await (await fetch(base + '/style.css')).text();
   const assets = [...Array.from(html.matchAll(/(?:src|href)="([^"]+)"/g), m => m[1]),
     ...Array.from(css.matchAll(/url\(([^)]+)\)/g), m => m[1]), 'OFL.txt'];
   assert.ok(assets.includes('app.js') && assets.includes('data.js'));
   for (const file of new Set(assets)) {
+    if (file === favicon) continue;
     const response = await fetch(base + '/' + file);
     assert.equal(response.status, 200, file);
     const original = await readFile(new URL('../public/' + file, import.meta.url));
