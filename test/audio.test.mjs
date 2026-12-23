@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Speech } from '../audio.mjs';
+import { Speech, isSoundOnly } from '../audio.mjs';
 import { Microphone } from '../public/mic.js';
 
 test('resident Whisper starts on the second voiced frame and reads only complete clips',async()=>{
@@ -104,4 +104,14 @@ test('quiet rooms allow softer speech and gradual fan noise stays below the thre
   frames(15,0);
   await new Promise(setImmediate);
   assert.deepEqual(words,['soft']);
+});
+
+test('sound captions alone are skipped while mixed speech, short answers and technical terms survive',()=>{
+  for(const label of ['[BLANK_AUDIO]','[blank audio] ...','(keyboard typing)','[Background music]',
+    '(bell dings)','[MUSIC PLAYING]','[Música de fundo]','(som de digitação)','♪ ♫','...', '[Music] (click) [Silêncio]']){
+    assert.ok(isSoundOnly(label),label);
+    assert.ok(!isSoundOnly(label+' Não.'),label);
+  }
+  for(const text of ['[API]','(retry)','Keyboard typing','Music','Espera!','A','2','[Music] Yes.','Hold on (typing)'])
+    assert.ok(!isSoundOnly(text),text);
 });

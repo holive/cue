@@ -46,6 +46,26 @@ export function dedup(previous, text) {
   return text;
 }
 
+// Whisper can return sound captions as ordinary text. Only ignore known,
+// delimited captions when nothing spoken remains. Preserve mixed clips verbatim.
+const sounds=new Set([
+  'blank audio','silence','silêncio','inaudible','inaudível','background noise','ruído de fundo',
+  'typing','keyboard typing','typing on keyboard','keyboard clicking','keyboard clacking',
+  'keyboard tapping','typing sounds','sound of typing','keys clacking','keyboard clicks',
+  'keyboard sounds','click','clicking','mouse clicking','bell dings','beeping',
+  'digitação','digitando','teclando','som de digitação','som de teclado','cliques','digitando no teclado',
+  'music','music playing','background music','background music playing','instrumental music','upbeat music',
+  'música','música tocando','música de fundo','música ao fundo','música instrumental'
+]);
+
+export function isSoundOnly(text){
+  const remaining=text.replace(/\[[^\]\n]{1,64}\]|\([^()\n]{1,64}\)/gu,caption=>{
+    const name=caption.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    return sounds.has(name)?'':caption;
+  });
+  return !/[\p{L}\p{N}]/u.test(remaining);
+}
+
 // 100 ms frames of little-endian, mono 16 kHz PCM.
 export class Speech {
   constructor(language, final, error, recognize=transcribe, status=()=>{}) {

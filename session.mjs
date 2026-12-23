@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, effort } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
 import { validate } from './advice.mjs';
-import { Speech, model } from './audio.mjs';
+import { Speech, isSoundOnly, model } from './audio.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
 import { lines, modes } from './public/data.js';
@@ -366,6 +366,7 @@ export class Session {
 
   final(text) {
     if (this.closed || this.paused || !text) return;
+    if(this.input==='live' && isSoundOnly(text))return this.send({type:'filtered'});
     this.touch();
     this.settled=false;
     this.segments++;

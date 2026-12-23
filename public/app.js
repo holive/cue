@@ -489,7 +489,7 @@ function renderDiagnostics(){
   source:bases[base].name,profile:live.profile==='solo'?'Solo':'Conversation',
   input:{live:'Microphone',script:'Demo replay',correction:'Friday replay','solo-demo':'Programming replay'}[live.input],
   capture:live.input==='live'?(live.active?'On':'Off'):d.segments+' / '+(live.total??'—'),
-  audio:time(d.bytes/32000),gaps:d.gaps,retries:d.retries,errors:d.errors,
+  audio:time(d.bytes/32000),filtered:d.filtered,gaps:d.gaps,retries:d.retries,errors:d.errors,
   sessions:d.sessions??'—',recent:d.lastSegment==null?'—':time(d.lastSegment)
  };
  const panel=$('stats');
@@ -531,7 +531,7 @@ $('diagnostics').onclick=()=>{
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
   ${live.advice?group('Models and usage',{replyModel:'Reply model',monitor:'Monitor',effort:'Reasoning effort',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
-  ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
+  ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
   <details id="activityGroup"><summary>Recent activity</summary><ol id="activity"></ol></details>
  </div>`);
  $('sources').onclick=chooseBase;
@@ -593,7 +593,7 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
+ const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
  const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
@@ -679,6 +679,7 @@ function startLive(input,language,advice){
     if(!msg.stage||msg.stage==='answer'){stats.replyReports++;stats.replyTokens+=msg.tokens}
     else {stats.lunaReports++;stats.lunaTokens+=msg.tokens}
     break;
+   case 'filtered':stats.filtered++;break;
    case 'gap':stats.gaps++;live.gap=msg.text;break;
    case 'audio':live.audio=running?msg.text:'';break;
    case 'status':

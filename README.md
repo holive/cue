@@ -95,6 +95,8 @@ Select **Local · trial**. Direct text/Markdown files only, 1 MB total per folde
 
 With advice enabled, OpenAI receives up to 12 recent segments, bounded facts, unresolved questions, previous suggestion titles, steering, and up to three matching 500-character excerpts. No audio leaves the Mac. The model treats speech and documents as data. Check suggestions against evidence, as exact quote validation cannot guarantee sound reasoning or eliminate prompt injection.
 
+Live skips punctuation-only clips and recognized sound labels such as `[BLANK_AUDIO]`, `(keyboard typing)` and `[Música de fundo]` before updating the transcript or contacting Luna. See **Session → Input and reliability → Non-speech clips skipped**. Whisper still runs locally on those clips. Cue keeps clips with words alongside a sound label. Lyrics, background conversations and invented words can still trigger checks.
+
 ## Two-model workflow
 
 Both models use **high** reasoning effort through one lazy [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Every call gets a fresh ephemeral thread with isolated instructions, no dynamic tools, no environments, read-only sandbox and no approvals. Cue checks that the thread has no storage path. If either model lacks high effort, automatic replies stay off. The transcript remains available.

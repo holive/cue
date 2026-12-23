@@ -446,3 +446,39 @@ test('resume retries interrupted Solo speech as fresh at either stage',async t=>
     assert.deepEqual(counts,[1,1]);
   }
 });
+
+test('live noise never starts a check or supersedes an answer in progress',async t=>{
+  const events=[],checks=[];
+  const clips=['[BLANK_AUDIO]','(keyboard typing)','[background music]','[Music] Only the trial is due Friday.','(click)'];
+  const job=new EventEmitter();
+  const session=new Session(event=>{
+    events.push(event);
+    job.emit(event.type);
+  },{delay:0,interval:0,recognize:async()=>clips.shift(),engine:{
+    ready:async()=>'fixture',
+    decide:async(stage,context)=>{checks.push({stage,context});return 'respond'},
+    ask:async()=>{job.emit('answering');await once(job,'finish');return answer}
+  }});
+  t.after(()=>session.end());
+  session.receive({type:'start',input:'live',language:'auto',advice:true});
+  function clip(){
+    for(let i=0;i<12;i++)session.samples(Buffer.alloc(3200,i<2?10:0));
+  }
+  for(let i=0;i<3;i++){
+    clip();
+    await once(job,'filtered');
+  }
+  assert.equal(session.segments,0);
+  assert.equal(events.some(e=>e.type==='queued'),false);
+  clip();
+  await once(job,'answering');
+  clip();
+  await once(job,'filtered');
+  job.emit('finish');
+  await once(job,'idle');
+  assert.equal(events.filter(e=>e.type==='advice').length,1);
+  assert.equal(checks.length,1);
+  assert.equal(checks[0].stage,'monitor');
+  assert.deepEqual(checks[0].context.recent,['[Music] Only the trial is due Friday.']);
+  assert.equal(checks[0].context.freshCount,1);
+});
