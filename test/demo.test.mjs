@@ -14,6 +14,10 @@ test('the local demo serves every bundled asset and keeps private files out', as
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /<html lang="en">/);
+  assert.match(html, /<header hidden>/);
+  assert.match(html, /id="work" hidden/);
+  assert.match(html, /id="homeMode"><option value="solo">Solo/);
+  assert.match(html, /id="tryDemo"[^>]*>Try demo/);
   const favicon = html.match(/<link rel="icon" type="image\/svg\+xml" href="([^"]+)"/)?.[1];
   assert.match(favicon, /^data:image\/svg\+xml,/);
   const svg = await (await fetch(favicon)).text();

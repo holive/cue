@@ -28,7 +28,7 @@ const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const icon=k=>'<i>'+svg(k)+'</i>';
 document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=svg(el.dataset.i));
 $('wave').innerHTML=[5,10,18,9,24,30,16,8,22,15,26,12,20,31,18,11,20,9,6,13,6].map((h,i)=>'<b style="height:'+h+'px;animation-delay:-'+(i*0.29%1.5)+'s"></b>').join('');
-let idx=4,seconds=258,running=true,ended=false,focusMode=true,tab='talk',rate=1,marks=new Set(),showArt=true,showNotes=true,toastTimer;
+let idx=4,seconds=258,running=false,ended=false,focusMode=true,tab='talk',rate=1,marks=new Set(),showArt=true,showNotes=true,toastTimer;
 let base=0,mode=0,direction='';
 const escapeText=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const time=s=>[Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,'0')).join(':');
@@ -101,6 +101,7 @@ function matchNote(){
  return result;
 }
 function renderMain(){
+ if(!$('home').hidden){$('homeBase').textContent=bases[base].name;return}
 
  $('base').hidden=!!live&&!base;
  $('base').innerHTML=icon('book')+'<span>'+escapeText(bases[base].name)+'</span>'+icon('down');
@@ -216,7 +217,7 @@ function showSource(){
  $('switch').onclick=chooseBase
 }
 function chooseBase(){
- modal('Knowledge base','<p>Choose one set of notes. '+(live?'Matching passages can inform advice.':'The demo matches keywords locally. Suggestions are scripted.')+'</p>'+bases.map((b,i)=>'<button class="sourceChoice" data-source="'+i+'">'+icon('book')+'<span>'+escapeText(b.name)+'<small>'+(i?(b.folder?'Local folder':b.example?'Example notes':'Session notes'):'Conversation only')+'</small></span>'+(i===base?icon('check'):'')+'</button>').join('')+'<button id="addBase" class="dark">Add notes</button>');
+ modal('Knowledge base','<p>Choose one set of notes. '+(live||!$('home').hidden?'Matching passages can inform advice.':'The demo matches keywords locally. Suggestions are scripted.')+'</p>'+bases.map((b,i)=>'<button class="sourceChoice" data-source="'+i+'">'+icon('book')+'<span>'+escapeText(b.name)+'<small>'+(i?(b.folder?'Local folder':b.example?'Example notes':'Session notes'):'Conversation only')+'</small></span>'+(i===base?icon('check'):'')+'</button>').join('')+'<button id="addBase" class="dark">Add notes</button>');
  document.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{base=Number(b.dataset.source);sourceChanged();renderMain();closeModal()});
  $('addBase').onclick=addNotes
 }
@@ -257,7 +258,7 @@ function restart(){
  closeModal();ended=false;idx=0;seconds=lines[0][0];running=true;tab='talk';$('work').hidden=false;$('summary').hidden=true;renderAll()
 }
 document.addEventListener('keydown',e=>{
- if($('modal').open||ended||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,textarea,select'))return;
+ if(!$('home').hidden||$('modal').open||ended||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,textarea,select'))return;
  if(e.key==='Escape'&&focusMode)$('focus').click();
  if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePause()}
 });
@@ -267,7 +268,28 @@ new ResizeObserver(()=>{
  $('work').style.setProperty('--pane',Math.max(440,h)+'px');
  if(tab==='talk')$('feed').scrollTop=$('feed').scrollHeight;
 }).observe($('coach'));
-renderAll();
+$('homeBrand').append(document.querySelector('.brand').cloneNode(true));
+function leaveHome(){
+ $('home').hidden=true;
+ document.querySelector('header').hidden=false;
+ $('work').hidden=false;
+}
+$('homeBase').onclick=chooseBase;
+$('listenNow').onclick=()=>startLive('live',$('homeLanguage').value,true);
+$('localStart').onclick=()=>startLive('live',$('homeLanguage').value,false);
+$('replays').onclick=()=>{
+ $('live').click();
+ $('input').value='solo-demo';
+ $('language').value=$('homeLanguage').value;
+ $('input').onchange();
+};
+$('tryDemo').onclick=()=>{
+ leaveHome();
+ running=true;
+ base=0;
+ renderAll();
+};
+if(location.hash==='#demo'){history.replaceState(null,'',location.pathname);$('tryDemo').click()}
 let prior=performance.now();
 setInterval(()=>{
  const now=performance.now(),dt=Math.min((now-prior)/1000,.5);prior=now;
@@ -499,7 +521,9 @@ function sourceChanged(){
 }
 
 function startLive(input,language,advice){
- const profile=$('profile').value;
+ const profile=($('modal').open?$('profile'):$('homeMode')).value;
+ if($('home').hidden)base=0;
+ leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
  const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,sessions:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
@@ -515,7 +539,7 @@ function startLive(input,language,advice){
  $('attention').hidden=true;
  $('live').disabled=true;
  $('base').disabled=true;
- running=true;focusMode=advice;ended=false;tab='talk';mode=-1;seconds=base=0;marks.clear();
+ running=true;focusMode=advice;ended=false;tab='talk';mode=-1;seconds=0;marks.clear();
  $('instruction').value=direction='';
  renderAll();
  ws.onopen=()=>{if(live===session)send({type:'start',profile,input,language,advice})};
@@ -551,6 +575,7 @@ function startLive(input,language,advice){
     send({type:'visibility',visible:!document.hidden});
     for(const folder of msg.folders)bases.push({name:'Local · '+folder,folder});
     live.ready=true;$('base').disabled=false;
+    if(base)sourceChanged();
     if(live.status==='Connecting…')live.status='Checking Codex…';
     if(input==='live')listen();
     else if(input==='solo-demo')send({type:'next'});
@@ -640,8 +665,8 @@ function finishLive(message){
  closeModal();setControls();
  $('summary').hidden=false;
  $('summary').innerHTML='<h2>'+escapeText(message)+'</h2><button class="dark" id="newSession">New session</button> <button id="backDemo">Back to Demo</button>';
- $('newSession').onclick=()=>{ $('live').hidden=false; $('live').onclick() };
- $('backDemo').onclick=()=>location.reload();
+ $('newSession').onclick=()=>location.replace(location.pathname);
+ $('backDemo').onclick=()=>{location.hash='demo';location.reload()};
 }
 document.addEventListener('visibilitychange',()=>{
  if(live?.ready)send({type:'visibility',visible:!document.hidden});

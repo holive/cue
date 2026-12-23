@@ -6,7 +6,7 @@
 <title>Cue · Conversation assistant</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%2308090c'/%3E%3Cpath d='M5 16v4M11.5 11v14M18 6v24M24.5 13v10M31 16v4' stroke='%2396bfff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
-<header>
+<header hidden>
  <nav class="wrap" aria-label="Session">
   <div class="identity">
    <h1 class="brand"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M5 16v4M11.5 11v14M18 6v24M24.5 13v10M31 16v4"/></svg>Cue</h1>
@@ -31,7 +31,18 @@
    <button id="diagnostics" class="bare">Session</button>
   </div>
  </div>
- <div id="work">
+ <section id="home">
+  <div id="homeBrand"></div>
+  <h2>Think out loud</h2>
+  <p>Cue listens and shows private replies as you speak. Your microphone is off.</p>
+  <label class="setting">Mode<select id="homeMode"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label>
+  <label class="setting">Speech<select id="homeLanguage"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label>
+  <div class="setting">Knowledge base<button id="homeBase">General</button></div>
+  <p>Audio stays on this Mac. For Codex replies, Cue sends recent text, conversation memory, directions, matching notes and drafts to OpenAI. ChatGPT usage limits apply.</p>
+  <button class="dark" id="listenNow"><i data-i="mic"></i>Start listening with Codex</button>
+  <div class="launch"><button id="localStart" class="bare">Transcript only</button><button id="tryDemo" class="bare">Try demo</button><button id="replays" class="bare">Replay options</button></div>
+ </section>
+ <div id="work" hidden>
   <section id="coach">
    <div class="sectionHead"><button class="bare" id="base" title="Switch knowledge base"></button><button class="bare" id="focus"></button></div>
    <div id="suggestion" aria-live="polite"></div>

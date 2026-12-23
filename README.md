@@ -14,13 +14,13 @@ npm start
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000). Use `PORT=3100 npm start` for a different port. Use the numeric loopback address. The WebSocket accepts the exact same origin only. This is a personal app without local authentication. Don't expose it through a proxy or share the screen containing Cue.
 
-- **Demo** starts in focus mode with prewritten lines, suggestions and keyword steering. After npm setup it works offline without a microphone, Codex or Whisper. Test microphone just measures sound.
-- **Live** opens an input picker. Choose the microphone or a scripted replay. Advice is opt-in for each session. Exit focus shows the transcript and saved cards. Space pauses or resumes outside controls, Escape exits focus. The three buttons and Apply steer subsequent advice. Reset clears steering.
+- **Try demo** starts in focus mode with prewritten lines, suggestions and keyword steering. After npm setup it works offline without a microphone, Codex or Whisper. Test microphone just measures sound.
+- **Start listening with Codex** starts microphone capture. **Transcript only** keeps processing local. **Replay options** opens the scripted inputs. Advice is opt-in for each session. Exit focus shows the transcript and saved cards. Space pauses or resumes outside controls, Escape exits focus. The three buttons and Apply steer subsequent advice. Reset clears steering.
 - **Pause** releases the input, discards unfinished audio and cancels pending work. Resume reacquires the microphone. **End** clears Live transcript, notes and bookmarks. Reload returns to Demo.
 
 ## Solo and Conversation
 
-**Start live** defaults to **Solo** for the microphone. Think aloud, describe a problem or read a ticket. Astra responds directly. Ask “What would you do?” or “Go deeper into the second option.” Cue sends the previous reply and its two alternatives for follow-ups within the same source. “Forget that hypothesis” asks it to set aside the idea. It does not delete the transcript.
+Cue defaults to **Solo** for the microphone. Think aloud, describe a problem or read a ticket. Astra responds directly. Ask “What would you do?” or “Go deeper into the second option.” Cue sends the previous reply and its two alternatives for follow-ups within the same source. “Forget that hypothesis” asks it to set aside the idea. It does not delete the transcript.
 
 Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. Continue explaining and ask for input when ready. The mic and Luna monitoring remain active while waiting. **Steer → Reply now** also releases the hold. Use Pause or End to stop capture. Voice interpretation depends on transcription and Luna, so there can be delays or misinterpretations. Models are instructed to treat quoted tickets, documents and logs as evidence. Voice steering cannot grant tool access or change settings.
 
@@ -28,7 +28,7 @@ Choose **Conversation** when others are present. Only explicit controls steer th
 
 ## Replay demo live
 
-Choose **Start live → Input → Replay demo live**. The mode switches to Solo. Auto or English plays the English script. Select Português (Brasil) to play it in Portuguese.
+Choose **Replay options → Replay demo live**. The mode switches to Solo. Auto or English plays the English script. Select Português (Brasil) to play it in Portuguese.
 
 The programmer reads a duplicate-order ticket, asks for time to check logs, rules out a double click and investigates a PostgreSQL concurrency bug. The final question asks for a deterministic regression test. The five lines are scripted text. No microphone or Whisper is needed.
 
@@ -36,7 +36,7 @@ The programmer reads a duplicate-order ticket, asks for time to check logs, rule
 
 ## Replies and diagnostics
 
-Choose **Start live → Start with Codex**. The model contributes automatically, including during a monologue or when nobody asks a question. The main pane is a chronological log of its replies. It follows new entries unless you scroll up to read earlier ones. Each reply includes the model’s take and reasoning, followed in Conversation by **You could say**. It follows the latest substantive speech in Brazilian Portuguese or English. The interface stays in English. Previous replies remain timestamped history until End, including when you change sources. Choose **Transcript only** for local input without inference. Choose **Session → Knowledge base** to switch sources. Open **Steer** for optional controls. The three steering buttons change the focus. Reset restores direct replies. **Steer → Reply now** requests an immediate fresh response to the available transcript and bypasses the ordinary cooldown. It uses the same privacy, evidence and freshness checks. New speech can still supersede an answer. Silence is allowed for automatic checks.
+Choose **Start listening with Codex**. The model contributes automatically, including during a monologue or when nobody asks a question. The main pane is a chronological log of its replies. It follows new entries unless you scroll up to read earlier ones. Each reply includes the model’s take and reasoning, followed in Conversation by **You could say**. It follows the latest substantive speech in Brazilian Portuguese or English. The interface stays in English. Previous replies remain timestamped history until End, including when you change sources. Choose **Transcript only** for local input without inference. Choose **Session → Knowledge base** to switch sources. Open **Steer** for optional controls. The three steering buttons change the focus. Reset restores direct replies. **Steer → Reply now** requests an immediate fresh response to the available transcript and bypasses the ordinary cooldown. It uses the same privacy, evidence and freshness checks. New speech can still supersede an answer. Silence is allowed for automatic checks.
 
 In Solo and Conversation, Cue asks Astra to follow [ASD-STE100 Simplified Technical English, Issue 9](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf) for English replies. Instructions have a target limit of 20 words. Descriptive sentences have a target limit of 25 words. For Brazilian Portuguese, Cue asks for *linguagem simples* with short sentences, direct word order and familiar words. These instructions cover the title, explanation, **Why?**, **Alternatives** and **You could say**. Code identifiers and transcript quotes must stay exact. Cue checks quotes against the transcript. It does not verify full compliance with the STE dictionary or writing rules.
 
@@ -49,7 +49,8 @@ In Solo and Conversation, Cue asks Astra to follow [ASD-STE100 Simplified Techni
 ## Local speech on Apple Silicon
 
 ```sh
-brew install whisper-cpp
+brew install whisper.cpp
+sh scripts/build-whisper.sh
 mkdir -p models
 curl --fail --location https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin -o models/ggml-base.bin
 shasum models/ggml-base.bin
@@ -58,9 +59,9 @@ npm start
 
 Tested with whisper.cpp 1.9.6 and multilingual base (~148 MB, SHA-1 `465707469ff3a37a2b9b8d8f89f2f99de7299dac`). Use `CUE_MODEL=/absolute/path/to/ggml-small.bin npm start` for another multilingual weight or `CUE_CPU=1 npm start` if Metal fails.
 
-Choose **Live → Live microphone**, select Brazilian Portuguese or English for best short-clip results, then Start. Auto detects language per clip. Allow Chrome in macOS microphone settings. Look for **Mic on**. Try speaking two sentences with a short pause, then wait for transcription. Check Pause, Resume and End against the Chrome microphone indicator.
+Choose **Mode → Solo**, select Brazilian Portuguese or English for best short-clip results, then Start. Auto detects language per clip. Allow Chrome in macOS microphone settings. Look for **Mic on**. Try speaking two sentences with a short pause, then wait for transcription. Check Pause, Resume and End against the Chrome microphone indicator.
 
-Chrome streams mono 16 kHz PCM over loopback. Node buffers in RAM and pipes WAV to whisper-cli via stdin. One second of quiet hints at a boundary. Long speech splits at 15 seconds with 1.5 seconds of overlap and approximate word deduplication. Whisper emits final text per clip. Partial events are currently replay-only. Pending clips batch up to 26 seconds. Beyond two minutes of queued audio Cue skips oldest queued speech and flags a gap. Noise, accents, long silence and language switches can cause errors. A new recognizer process loads per batch.
+Chrome streams mono 16 kHz PCM over loopback. Node buffers in RAM and pipes PCM to the local Whisper helper via stdin. One second of quiet hints at a boundary. Long speech splits at 15 seconds with 1.5 seconds of overlap and approximate word deduplication. Whisper emits final text per clip. Partial events are currently replay-only. Pending clips batch up to 26 seconds. Beyond two minutes of queued audio Cue skips oldest queued speech and flags a gap. Noise, accents, long silence and language switches can cause errors. The speech threshold adapts to quiet frames. Sudden loud noise can still trigger transcription. The helper loads the model on first speech and releases it on Pause or End. Rebuild after Homebrew upgrades with `sh scripts/build-whisper.sh` (requires Xcode Command Line Tools). Without the helper, Cue uses whisper-cli per batch.
 
 ## Optional advice
 
