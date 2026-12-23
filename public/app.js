@@ -87,7 +87,8 @@ function renderMain(){
  $('choices').innerHTML=modes.map((m,i)=>'<button data-mode="'+i+'" aria-pressed="'+(i===mode)+'">'+icon(['ask','alert','split'][i])+m+'</button>').join('');
  $('direction').hidden=!direction;
  $('direction').textContent=live?direction:direction?'Demo direction · '+direction+(base?' · Searching notes by keyword':' · Select a knowledge base to search notes'):'';
- $('clear').hidden=!direction&&!mode;
+ $('clear').hidden=!direction&&mode===(live?-1:0);
+ if(live)$('steerToggle').querySelector('span').textContent=mode>=0?modes[mode]:direction?'Direction active':'Steer';
  $('others').innerHTML=!live&&showNotes?'<h3 class="smallhead">Other suggestions</h3>'+modes.map((_,i)=>i===mode?'':row(key(i))).join(''):'';
 }
 function renderFeed(){
@@ -118,7 +119,10 @@ function setControls(){
  if(live) {
    $('pause').disabled=!live.ready;
    $('live').textContent=live.input==='live'?(running?(live.active?'Mic on':'Starting…'):'Mic off'):'Replay';
-   $('connection').textContent=[live.status,live.audio,live.gap,live.busy?'Thinking…':live.outcome,live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':'',live.tokens?live.tokens+' tokens':''].filter(Boolean).join(' · ');
+   $('replyNow').hidden=!live.model;
+   $('replyNow').disabled=!running||live.busy||!live.transcript.length;
+   if($('stats'))$('stats').textContent=diagnostics();
+   $('connection').textContent=[live.status,live.audio,live.gap,live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome,live.due?'Next check in '+Math.max(0,Math.ceil((live.due-Date.now())/1000))+'s':''].filter(Boolean).join(' · ');
  }
  $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
 }
@@ -150,7 +154,7 @@ $('modal').onclick=e=>{if(e.target===$('modal')){let r=$('modal').getBoundingCli
 function detail(id,alt=false){
  if(live){
   const c=live.cards.get(id);
-  modal(alt?'Alternatives':'Why this suggestion?', '<h3>'+escapeText(c.title)+'</h3><p>'+escapeText(c.body)+'</p>'+(alt?'<ul>'+c.alternatives.map(a=>'<li>'+escapeText(a)+'</li>').join('')+'</ul>':'<p>'+escapeText(c.why)+'</p><p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c))+'<button data-'+(alt?'open':'alt')+'="'+id+'">'+(alt?'Why?':'Alternatives')+'</button>'+bookmark(id));
+  modal(alt?'Alternatives':'Why this reply?', '<h3>'+escapeText(c.title)+'</h3><p>'+escapeText(c.body)+'</p>'+sayLine(c)+(alt?'<ul>'+c.alternatives.map(a=>'<li>'+escapeText(a)+'</li>').join('')+'</ul>':'<p>'+escapeText(c.why)+'</p><p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c))+'<button data-'+(alt?'open':'alt')+'="'+id+'">'+(alt?'Why?':'Alternatives')+'</button>'+bookmark(id));
   return;
  }
  const [t,n]=unpack(id),a=topics[t];
@@ -166,12 +170,12 @@ document.addEventListener('click',e=>{
  }
  if(open!==undefined)detail(open);
  if(alt!==undefined)detail(alt,true);
- if(b.dataset.mode!==undefined){mode=Number(b.dataset.mode);steer();renderMain()}
+ if(b.dataset.mode!==undefined){mode=Number(b.dataset.mode);steer();renderMain();if(live)$('steerToggle').click()}
 });
-$('clear').onclick=()=>{mode=0;direction='';steer();$('instruction').value='';renderMain()};
+$('clear').onclick=()=>{mode=live?-1:0;direction='';steer();$('instruction').value='';renderMain()};
 $('command').onsubmit=e=>{
  e.preventDefault();direction=$('instruction').value.trim();
- if(live)steer();
+ if(live){steer();if(!$('steer').hidden)$('steerToggle').click()}
  else if(direction){
  const query=words(direction);
  const hits=[['ask','question','questions','clarify'],['check','risk','risks','assumption','assumptions','challenge','verify','validate'],['alternatives','explore','ideas','options','other','alternative']].map(terms=>terms.filter(t=>query.includes(t)).length);
@@ -324,41 +328,105 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&ctx){stopM
 function reference({note}){
  return note?'<p class="reference">'+icon('book')+'<span>'+escapeText(note.name)+' · line '+note.line+' — '+escapeText(note.text)+'</span></p>':'';
 }
-function renderLive(){
- const id=live.current,c=live.cards.get(id);
- $('suggestion').innerHTML='<article class="hero '+(showArt?'':'plain')+'"><div><div class="eyebrow">'+icon(['ask','alert','bulb'][mode])+modes[mode]+'</div><h3>'+escapeText(c?.title||(running?'Listening for context':'Paused'))+'</h3><p>'+escapeText(c?.body||'Exit focus to see the transcript.')+'</p></div>'+(showArt?waves[mode]:'')+(c?'<div class="action"><button data-open="'+id+'">Why?</button><button data-alt="'+id+'">Alternatives</button>'+bookmark(id)+'</div>':'')+'</article>'+(c?reference(c):live.previous?'<button class="reference" data-open="'+live.previous+'">'+icon('info')+'Review previous suggestion</button>':'');
+function sayLine(card){
+ return '<div class="say"><strong>You could say</strong><div>“'+escapeText(card.say)+'”</div></div>';
 }
+// The reply log is append-only for the life of this meeting. Transcript
+// events, modal changes and model status must never replace earlier replies.
+function renderLive(){
+ if(live.sequence)return;
+ const label=live.model==='gpt-6.3-astra'?'Astra':live.model||'Cue';
+ const title=!running?'Paused':live.model?'Listening for context':'Listening';
+ const hint=live.model?'Replies will appear here as you talk.':live.status==='Connecting…'||live.status==='Checking Codex…'?live.status:'Exit focus to see the transcript.';
+ $('suggestion').innerHTML='<article class="hero"><div><div class="eyebrow">'+icon('spark')+escapeText(label)+'</div><h3>'+title+'</h3><p>'+hint+'</p></div>'+(showArt?waves[0]:'')+'</article>';
+}
+function atLatest(el){
+ const last=el.lastElementChild;
+ return el.scrollHeight-el.clientHeight-el.scrollTop<40 ||
+  (last && last.offsetHeight>el.clientHeight && last.getBoundingClientRect().top<=el.getBoundingClientRect().top+4);
+}
+function appendReply(card){
+ const log=$('suggestion');
+ const follow=!live.sequence||atLatest(log);
+ if(!live.sequence)log.replaceChildren();
+ const id='card'+(++live.sequence);
+ live.cards.set(id,card);
+ const author=live.model==='gpt-6.3-astra'?'Astra':live.model||'Codex';
+ const entry=document.createElement('article');
+ entry.className='reply';
+ entry.innerHTML='<div class="byline">'+icon('spark')+'<strong>'+escapeText(author)+'</strong><time>'+time(seconds)+'</time>'+
+  (base?'<span>'+escapeText(bases[base].name)+'</span>':'')+'</div>'+
+  '<h3>'+escapeText(card.title)+'</h3><p class="analysis">'+escapeText(card.body)+'</p>'+
+  sayLine(card)+reference(card)+'<div class="action"><button data-open="'+id+'">Why?</button><button data-alt="'+id+'">Alternatives</button>'+bookmark(id)+'</div>';
+ log.append(entry);
+ if(follow){
+  // Keep the conclusion visible even if a long reply exceeds the viewport.
+  log.scrollTop=log.scrollHeight-Math.max(log.clientHeight,entry.offsetHeight);
+ }
+ $('latest').hidden=follow;
+}
+$('suggestion').onscroll=()=>{
+ if(live?.sequence)$('latest').hidden=atLatest($('suggestion'));
+};
+$('latest').onclick=()=>{$('suggestion').scrollTop=$('suggestion').scrollHeight};
+$('steerToggle').onclick=()=>{
+ const follow=atLatest($('suggestion'));
+ $('steer').hidden=!$('steer').hidden;
+ $('steerToggle').setAttribute('aria-expanded',!$('steer').hidden);
+ if(follow)$('suggestion').scrollTop=$('suggestion').scrollHeight;
+};
+
+function diagnostics(){
+ const d=live.stats;
+ return [
+  'Active sessions on this server · '+d.sessions,
+  'Reply model · '+live.status+(live.effort?' · '+live.effort:''),
+  'Monitor · '+(live.monitor?live.monitor+' · '+live.effort:'off'),
+  'Transcript segments · '+d.segments,
+  'Luna checks · '+d.checks+' · kept listening '+d.waits+' times',
+  'Luna relevance reviews · '+d.reviews,
+  'Luna tokens reported · '+(d.lunaTokens||'unavailable'),
+  'Reply attempts · '+d.requests+(live.busy&&live.stage==='answer'?' (one running)':''),
+  'Reply tokens reported · '+(d.replyTokens||'unavailable'),
+  'Replies shown · '+live.sequence,
+  'No new reply · '+d.quiet,
+  'Outdated replies skipped · '+d.stale,
+  'Retries scheduled · '+d.retries,
+  'Total tokens reported · '+(live.tokens||'unavailable'),
+  'Errors · '+d.errors,
+  'Latest issue · '+(d.issue||'none')
+ ].join('\n');
+}
+$('diagnostics').onclick=()=>{
+ modal('Session diagnostics','<p id="stats" class="sourceText"></p><p>Counts cover this session. Incomplete requests may consume usage without reporting tokens.</p>');
+ $('stats').textContent=diagnostics();
+};
+$('keep').onclick=()=>send({type:'keep'});
+$('replyNow').onclick=()=>{
+ if(!live?.model||live.busy||!running)return;
+ $('replyNow').disabled=true;
+ send({type:'reply'});
+};
 
 $('live').onclick=()=>{
- modal('Start a session','<label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><label class="setting">Use Codex advice<input type="checkbox" id="advice"></label><p>Audio stays on this Mac. Advice sends recent text, conversation memory, directions and matching note excerpts to OpenAI using your ChatGPT sign-in. Usage limits apply. End clears this session.</p><button id="begin" class="dark">Start</button>');
- $('begin').onclick=()=>startLive($('input').value,$('language').value,$('advice').checked);
+ modal('Start a session','<label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Luna monitors the discussion and decides when to invite a reply. Both models use high effort. Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
+ $('begin').onclick=()=>startLive($('input').value,$('language').value,true);
+ $('localOnly').onclick=()=>startLive($('input').value,$('language').value,false);
 };
 
 function send(event){
  if(live?.ws.readyState===WebSocket.OPEN)live.ws.send(JSON.stringify(event));
 }
-function clearCard(speech=false){
- if(speech){
-  if(!live.current)return;
-  live.previous=live.current;
- }else{
-  live.due=0;
-  live.outcome='';
-  live.previous=null;
-  if($('modal').open&&$('content').querySelector('[data-save]'))closeModal();
- }
- live.current=null;
- for(const id of live.cards.keys()){
-  if(id!==live.previous&&!marks.has(id)&&!$('content').querySelector('[data-save="'+id+'"]'))live.cards.delete(id);
- }
- renderMain();
+function resetPending(){
+ live.due=0;
+ live.outcome='';
 }
 function updateControl(event){
  if(!live)return;
- clearCard();
+ resetPending();
  send({...event,version:++live.version});
 }
-function steer(){updateControl({type:'steer',mode:modes[mode],direction})}
+function steer(){updateControl({type:'steer',mode:modes[mode]??'Direct reply',direction})}
 function sourceChanged(){
  const {folder,name,body}=bases[base];
  updateControl({type:'source',folder,name,body});
@@ -367,12 +435,20 @@ function sourceChanged(){
 function startLive(input,language,advice){
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const session=live={input,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
+ const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,sessions:0,segments:0,requests:0,quiet:0,stale:0,retries:0,errors:0};
+ const session=live={stats,input,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
- $('connection').hidden=$('work').hidden=false;
+ document.body.classList.add('meeting');
+ $('suggestion').setAttribute('role','log');
+ $('suggestion').setAttribute('aria-label','Live replies');
+ $('suggestion').tabIndex=0;
+ $('steer').hidden=$('latest').hidden=true;
+ $('steerToggle').setAttribute('aria-expanded','false');
+ $('monitor').hidden=$('work').hidden=$('liveTools').hidden=false;
+ $('attention').hidden=true;
  $('live').disabled=true;
  $('base').disabled=true;
- running=focusMode=true;ended=false;tab='talk';mode=seconds=base=0;marks.clear();
+ running=true;focusMode=advice;ended=false;tab='talk';mode=-1;seconds=base=0;marks.clear();
  $('instruction').value=direction='';
  renderAll();
  ws.onopen=()=>{if(live===session)send({type:'start',input,language,advice})};
@@ -380,8 +456,29 @@ function startLive(input,language,advice){
  ws.onmessage=e=>{
   if(live!==session)return;
   const msg=JSON.parse(e.data);
+  if(['rejected','retry','gap'].includes(msg.type)||msg.failed){
+   stats.errors++;
+   stats.issue=msg.text||'Reply failed evidence or format checks';
+  }
   switch(msg.type){
+   case 'sessions':stats.sessions=msg.count;break;
+   case 'warning':
+    if($('modal').open)closeModal();
+    $('warning').textContent='Cue will pause in '+msg.seconds+' seconds.';
+    $('attention').hidden=false;break;
+   case 'active':$('attention').hidden=true;break;
+   case 'pause':
+    running=false;live.mic.stop();live.active=false;live.audio='';
+    $('attention').hidden=true;renderMain();break;
+   case 'inactive':live.outcome='Auto-paused · Resume to continue';break;
+   case 'resume':
+    running=true;live.outcome='';
+    if(input==='live')listen();
+    renderMain();break;
+   case 'retry':stats.retries++;live.outcome=msg.text;break;
+   case 'superseded':stats.stale++;break;
    case 'started':
+    send({type:'visibility',visible:!document.hidden});
     for(const folder of msg.folders)bases.push({name:'Local · '+folder,folder});
     live.ready=true;$('base').disabled=false;
     if(live.status==='Connecting…')live.status='Checking Codex…';
@@ -393,26 +490,35 @@ function startLive(input,language,advice){
     break;
    case 'complete':live.complete=true;break;
    case 'final':
+    stats.segments++;
     live.transcript.push([seconds,msg.text]);
     if(live.transcript.length>150)live.transcript.shift();
     renderFeed();break;
-   case 'clear':clearCard(msg.speech);break;
+   case 'clear':resetPending();break;
    case 'queued':live.due=Date.now()+msg.wait;break;
-   case 'quiet':live.outcome=msg.duplicate?'Already suggested':'No suggestion this time';break;
+   case 'quiet':stats.quiet++;live.outcome=msg.duplicate?'Already answered':'No new reply this time';break;
    case 'rejected':live.outcome='Reply failed evidence or format checks';break;
-   case 'thinking':live.due=0;live.outcome='';live.busy=true;break;
+   case 'wait':stats.waits++;live.outcome='Listening';break;
+   case 'thinking':
+    live.stage=msg.stage||'answer';
+    if(live.stage==='monitor')stats.checks++;
+    else if(live.stage==='review')stats.reviews++;
+    else stats.requests++;
+    live.due=0;live.outcome='';live.busy=true;break;
    case 'idle':live.busy=false;break;
-   case 'usage':live.tokens+=msg.tokens;break;
+   case 'usage':
+    live.tokens+=msg.tokens;
+    if(!msg.stage||msg.stage==='answer')stats.replyTokens+=msg.tokens;
+    else stats.lunaTokens+=msg.tokens;
+    break;
    case 'gap':live.gap=msg.text;break;
    case 'audio':live.audio=running?msg.text:'';break;
-   case 'status':live.status=msg.text;break;
+   case 'status':live.monitor=msg.monitor;live.effort=msg.effort;live.status=msg.text;live.model=msg.model;renderMain();break;
    case 'error':return finishLive(msg.text);
    case 'advice':
+    live.outcome='';
     if(!running||msg.version!==live.version)return;
-    live.previous=null;
-    live.current='card'+(++live.sequence);
-    live.cards.set(live.current,msg.card);
-    renderMain();break;
+    appendReply(msg.card);break;
   }
   setControls();
  };
@@ -427,12 +533,11 @@ async function listen(){
 }
 function pauseLive(){
  if(!live.ready)return;
- running=!running;
- updateControl({type:running?'resume':'pause'});
- if(live.input==='live'){
-  live.audio='';live.active=false;
-  if(running)listen();else live.mic.stop();
- }
+ if(running){
+  live.mic.stop();
+  live.active=running=false;
+  updateControl({type:'pause'});
+ }else updateControl({type:'resume'});
  setControls();
 }
 function finishLive(message){
@@ -442,7 +547,10 @@ function finishLive(message){
  send({type:'end'});
  live.ws.close();
  live=null;running=false;ended=true;marks.clear();
- for(const id of ['work','connection','live'])$(id).hidden=true;
+ document.body.classList.remove('meeting');
+ $('suggestion').removeAttribute('role');
+ $('liveTools').hidden=true;
+ for(const id of ['work','monitor','live'])$(id).hidden=true;
  for(const id of ['feed','suggestion','content','direction','base'])$(id).replaceChildren();
  bases.splice(3);
  $('instruction').value=direction='';
@@ -452,4 +560,7 @@ function finishLive(message){
  $('newSession').onclick=()=>{ $('live').hidden=false; $('live').onclick() };
  $('backDemo').onclick=()=>location.reload();
 }
+document.addEventListener('visibilitychange',()=>{
+ if(live?.ready)send({type:'visibility',visible:!document.hidden});
+});
 window.addEventListener('pagehide',()=>finishLive('Session ended.'));

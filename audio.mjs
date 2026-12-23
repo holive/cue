@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { owned } from './owned.mjs';
 import { existsSync } from 'node:fs';
 
 export const model = process.env.CUE_MODEL || 'models/ggml-base.bin';
@@ -23,7 +23,7 @@ function wav(pcm) {
 export function transcribe(pcm, language, signal) {
   return new Promise((resolve,reject)=>{
     if (!existsSync(model)) return reject(Error('Missing model'));
-    const child = spawn('whisper-cli',['-m',model,'-l',language,
+    const child = owned('whisper-cli',['-m',model,'-l',language,
       ...(process.env.CUE_CPU==='1'?['-ng']:[]),'-bs','1','-bo','1','-nt','-np','-otxt','-of','-','-f','-'],
       {signal,timeout:60000,stdio:['pipe','pipe','ignore']});
     let text='';
@@ -74,7 +74,7 @@ export class Speech {
       if(this.overlap && ++this.quiet>=10) { this.overlap=false; this.frames=[]; }
       return;
     } else this.quiet++;
-    const long=this.frames.length>=240;
+    const long=this.frames.length>=150;
     if(!long && this.quiet<10) return;
     if(this.voice>=2 || this.overlap) {
       // A short utterance costs nearly as much to decode as a long one.

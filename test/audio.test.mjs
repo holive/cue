@@ -12,9 +12,9 @@ test('silence, short pauses, overlap and cancellation', async()=>{
   const push=(count,value=0)=>{while(count--) speech.push(Buffer.alloc(3200,value))};
   push(500); push(6,10); push(7); push(8,10);
   assert.equal(sizes.length,0);
-  push(10); push(250,10); push(10);
+  push(10); push(160,10); push(10);
   await new Promise(setImmediate);
-  assert.deepEqual(sizes,[34,240,35]);
+  assert.deepEqual(sizes,[34,150,35]);
   assert.deepEqual(results,['A reunião','Até sexta-feira.','com o time']);
   push(5,10);push(10);speech.reset();
   await new Promise(setImmediate);

@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { monitorModel, effort } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
 import { validate } from './advice.mjs';
 import { Speech, model } from './audio.mjs';
@@ -16,7 +18,8 @@ export class Session {
     this.memory = {facts:[],open:[],prior:[]};
     this.nextTime = 0;
     this.recent = [];
-    this.control = { direction: '', mode: modes[0] };
+    this.control = { direction: '', mode: 'Direct reply' };
+    this.visible=false;
   }
 
   receive(event) {
@@ -30,13 +33,39 @@ export class Session {
       this.index = 0;
       this.send({type:'started', input:this.input,folders:folders()});
       this.startServices(event);
+      this.touch(true);
       return;
     }
     if(Number.isSafeInteger(event.version)) this.version=event.version;
+    if(['steer','source','keep','reply'].includes(event.type))this.touch(true);
     switch (event.type) {
+      case 'visibility':
+        if(typeof event.visible!=='boolean')throw Error();
+        this.visible=event.visible;
+        if(!this.visible)this.confirmed=Date.now();
+        this.armClock();
+        return;
+      case 'keep':return;
+      case 'reply':
+        if(!this.engine || this.paused || !this.recent.length || this.job || this.requested)return;
+        this.requested=true;
+        this.nextTime=0;
+        this.schedule();
+        return;
       case 'pause':
       case 'resume':
         this.paused = event.type === 'pause';
+        clearTimeout(this.retire);
+        if(this.paused){
+          this.stopClock();
+          clearTimeout(this.reconnect);
+          this.connectionId=(this.connectionId||0)+1;
+          this.connected=false;
+          this.retire=setTimeout(()=>this.fail('Session ended after 15 minutes paused.'),this.services.retire ?? 900000).unref();
+        }else{
+          this.touch(true);
+          if(this.engine)this.connect();
+        }
         this.invalidate();
         this.audio?.reset();
         this.send({type:event.type});
@@ -52,7 +81,7 @@ export class Session {
         }
         break;
       case 'steer':
-        if (!modes.includes(event.mode) || typeof event.direction !== 'string' || event.direction.length > 180) throw Error();
+        if (!['Direct reply',...modes].includes(event.mode) || typeof event.direction !== 'string' || event.direction.length > 180) throw Error();
         this.control = {mode:event.mode, direction:event.direction};
         this.changed();
         break;
@@ -62,6 +91,39 @@ export class Session {
         break;
       default: throw Error();
     }
+  }
+
+  stopClock(){
+    clearTimeout(this.warning);
+    clearTimeout(this.expiry);
+  }
+
+  touch(explicit=false){
+    if(this.closed || this.paused)return;
+    this.activity=Date.now();
+    if(explicit)this.confirmed=this.activity;
+    this.armClock();
+  }
+
+  armClock(){
+    if(this.closed || this.paused)return;
+    const now=Date.now();
+    const idleAt=this.activity+(this.services.idle ?? 300000);
+    const backgroundAt=this.visible?Infinity:this.confirmed+(this.services.limit ?? 3600000);
+    const remaining=Math.min(idleAt,backgroundAt)-now;
+    const lead=this.services.lead ?? 30000;
+    if(this.warned && remaining<=lead)return;
+    this.stopClock();
+    if(this.warned)this.send({type:'active'});
+    this.warned=false;
+    this.warning=setTimeout(()=>{
+      this.warned=true;
+      this.send({type:'warning',seconds:Math.ceil(Math.min(remaining,lead)/1000)});
+    },Math.max(0,remaining-lead)).unref();
+    this.expiry=setTimeout(()=>{
+      this.receive({type:'pause'});
+      this.send({type:'inactive'});
+    },remaining).unref();
   }
 
   samples(frame) {
@@ -83,15 +145,32 @@ export class Session {
     }
     if (event.advice && this.services.engine) {
       this.engine=this.services.engine;
-      this.engine.ready().then(model=>{
-        if(!this.closed) this.send({type:'status',text:model});
-      }).catch(()=>this.offline());
+      this.connect();
     } else this.send({type:'status',text:event.advice?'Codex unavailable':'Advice off'});
   }
 
+  async connect(){
+    const id=this.connectionId=(this.connectionId||0)+1;
+    try {
+      const model=await this.engine.ready();
+      if(this.closed || id!==this.connectionId)return;
+      this.connected=true;
+      this.send({type:'status',text:model,model,monitor:monitorModel,effort});
+      this.schedule();
+    } catch(error) {
+      if(this.closed || id!==this.connectionId)return;
+      if(error.transient && !this.reconnected && !this.paused){
+        this.reconnected=true;
+        this.send({type:'retry',text:'Codex connection lost. Reconnecting…'});
+        this.reconnect=setTimeout(()=>this.connect(),this.services.backoff ?? 3000);
+      } else this.offline();
+    }
+  }
+
   offline() {
+    clearTimeout(this.timer);
     this.engine=null;
-    if(!this.closed) this.send({type:'status',text:'Advice unavailable. Check Codex ChatGPT login and model access.'});
+    if(!this.closed) this.send({type:'status',failed:true,text:'Replies unavailable. Check ChatGPT login and high effort access for both models. Transcript still active.'});
   }
 
   select(event) {
@@ -100,11 +179,11 @@ export class Session {
   }
 
   schedule() {
-    if(!this.engine || this.closed || this.paused || !this.recent.length || this.job) return;
+    if(!this.connected || !this.engine || this.closed || this.paused || !this.recent.length || this.job) return;
     clearTimeout(this.timer);
     const now=Date.now();
     this.queuedAt ??= now;
-    const debounce=Math.min(this.services.delay ?? 4500, this.queuedAt+12000-now);
+    const debounce=this.requested?0:Math.min(this.services.delay ?? 1800, this.queuedAt+6000-now);
     const wait=Math.max(debounce,this.nextTime-now,0);
     this.send({type:'queued',wait});
     this.timer=setTimeout(()=>this.run(),wait);
@@ -113,72 +192,108 @@ export class Session {
   snapshot() {
     const recent=this.recent.slice(-12);
     const excerpts=retrieve(this.source,[...recent.slice(-3),this.control.direction].join(' '));
-    const context={recent,control:this.control,memory:this.memory,excerpts:excerpts.map(e=>e.text)};
+    const context={recent,control:{...this.control,requested:!!this.requested},memory:this.memory,excerpts:excerpts.map(e=>e.text)};
     return {context,recent,excerpts,revision:this.revision};
   }
 
-  // Only speech may enter an existing turn. A source or direction change
-  // always starts over. Never publish an answer ahead of a steer acknowledgement.
-  updateTurn(job) {
-    if(!job.steer || job.updating || job.sent || job.signal.aborted ||
-       job!==this.job || job.snapshot.revision===this.revision) return;
-    job.updating=true;
-    job.timer=setTimeout(async()=>{
-      if(job!==this.job || job.signal.aborted)return;
-      job.sent=true;
-      const next=this.snapshot();
+  // A single job owns the entire decision → reply → relevance sequence.
+  // Retrying a late Luna call must never launch another Astra turn.
+  async stage(job,stage,context){
+    const {signal}=job;
+    const usage=tokens=>{
+      if(!this.closed)this.send({type:'usage',stage,tokens});
+    };
+    for(;;){
+      signal.throwIfAborted();
+      this.send({type:'thinking',stage});
       try {
-        await job.steer({recent:next.recent,excerpts:next.context.excerpts});
-        job.snapshot=next;
-      } catch {
-        // The turn may have finished before the update reached Codex.
-        // Keep the old revision so run() discards it and schedules a fresh check.
+        const result=stage==='answer'
+          ? await this.engine.ask(context,signal,usage)
+          : await this.engine.decide(stage,context,signal,usage);
+        signal.throwIfAborted();
+        return result;
+      } catch(error){
+        if(signal.aborted || !error.transient || job.retried)throw error;
+        job.retried=true;
+        this.send({type:'retry',text:'Temporary failure. Retrying once…'});
+        await sleep(this.services.backoff ?? 3000,undefined,{signal});
       }
-    },this.services.delay===0 ? 0 : 600);
+    }
+  }
+
+  async stillRelevant(job,snapshot,card){
+    // New words alone cannot invalidate an answer. Bound review work if
+    // more audio arrives while Luna itself is checking the candidate.
+    for(let i=0;i<2;i++){
+      const revision=this.revision;
+      const count=revision-snapshot.revision;
+      if(count>this.recent.length)return false;
+      const verdict=await this.stage(job,'review',{
+        control:this.control,
+        earlier:snapshot.recent.slice(-2),
+        candidate:{title:card.title,body:card.body,say:card.say,evidence:card.evidence},
+        newer:this.recent.slice(-count)
+      });
+      if(verdict!=='show')return false;
+      if(this.revision===revision)return true;
+    }
+    return false;
   }
 
   async run() {
     this.queuedAt=null;
     const job=this.job=new AbortController();
-    job.snapshot=this.snapshot();
     const started=Date.now();
-    this.nextTime=started+(this.services.interval ?? 45000);
-    this.send({type:'thinking'});
+    let covered=this.revision;
+    this.nextTime=started+(this.services.interval ?? 12000);
     try {
-      const result=await this.engine.ask(job.snapshot.context,job.signal,tokens=>{
-        if(!this.closed) this.send({type:'usage',tokens});
-      },steer=>{
-        job.steer=steer;
-        this.updateTurn(job);
-      });
-      const {revision,recent,excerpts}=job.snapshot;
-      if(revision!==this.revision) return;
+      if(!this.requested){
+        const {context}=this.snapshot();
+        const decision=await this.stage(job,'monitor',{
+          control:context.control,recent:context.recent.slice(-5),
+          prior:context.memory.prior,open:context.memory.open,
+          excerpts:context.excerpts.slice(0,2)
+        });
+        if(decision!=='invite'){
+          this.send({type:'wait'});
+          return;
+        }
+      }
+      job.signal.throwIfAborted();
+      const snapshot=this.snapshot();
+      covered=snapshot.revision;
+      const requested=this.requested;
+      this.requested=false;
+      this.nextTime=Date.now()+(this.services.interval ?? 24000);
+      const result=await this.stage(job,'answer',snapshot.context);
       let validated;
       try {
-        validated=validate(result,{recent,excerpts});
+        validated=validate(result,snapshot);
       } catch {
         this.send({type:'rejected'});
         return;
       }
       const {facts,open,card}=validated;
       const {prior}=this.memory;
-      if(card && !prior.includes(card.title)) {
-        prior.push(card.title);
-        this.send({type:'advice',card,version:this.version??0});
-      } else this.send({type:'quiet',duplicate:!!card});
-      this.memory={facts,open,prior:prior.slice(-8)};
-    } catch {
-      if(job.snapshot.revision===this.revision) this.offline();
-    } finally {
-      clearTimeout(job.timer);
-      this.job=null;
-      if(!this.closed) this.send({type:'idle'});
-      if(job.snapshot.revision!==this.revision && !this.closed) {
-        // Allow one earlier catch-up per normal interval, never a retry loop.
-        if(started >= (this.retryAfter ?? 0)) {
-          this.retryAfter=this.nextTime;
-          this.nextTime=Math.min(this.nextTime,started+(this.services.catchUp ?? 12000));
+      if(card && (requested || !prior.includes(card.title))) {
+        if(covered!==this.revision && !await this.stillRelevant(job,snapshot,card)){
+          if(!job.signal.aborted)this.send({type:'superseded'});
+          return;
         }
+        job.signal.throwIfAborted();
+        this.send({type:'advice',card,version:this.version??0});
+        this.memory={facts,open,prior:[...prior,card.title].slice(-8)};
+      } else {
+        this.send({type:'quiet',duplicate:!!card});
+        if(covered===this.revision)this.memory={facts,open,prior};
+      }
+    } catch(error) {
+      if(!job.signal.aborted)this.offline();
+    } finally {
+      this.job=null;
+      if(!this.closed)this.send({type:'idle'});
+      if(covered!==this.revision && !this.closed){
+        this.nextTime=Math.min(this.nextTime,started+(this.services.catchUp ?? 12000));
         this.schedule();
       }
     }
@@ -186,18 +301,18 @@ export class Session {
 
   final(text) {
     if (this.closed || this.paused || !text) return;
+    this.touch();
     this.recent.push(text.slice(-1500));
     this.recent = this.recent.slice(-24);
     this.send({type:'final',text:this.recent.at(-1)});
     this.revision++;
-    this.send({type:'clear',speech:true});
-    if(this.job)this.updateTurn(this.job);
-    else this.schedule();
+    this.schedule();
   }
 
   invalidate() {
     this.revision++;
     this.queuedAt=null;
+    this.requested=false;
     this.job?.abort();
     clearTimeout(this.timer);
     this.send({type:'clear'});
@@ -211,6 +326,9 @@ export class Session {
   end() {
     if (this.closed) return;
     this.closed = true;
+    this.stopClock();
+    clearTimeout(this.reconnect);
+    clearTimeout(this.retire);
     this.invalidate();
     this.audio?.reset();
     this.recent = [];

@@ -98,3 +98,63 @@ dialog{width:min(480px,92vw);border:none;border-radius:20px;padding:25px;color:v
 #live:disabled{opacity:1;cursor:default}
 #suggestion,#feed,#content,#direction{overflow-wrap:anywhere}
 #content select{max-width:60%}
+.monitorRow,#attention{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.monitorRow #connection{margin:0 auto 0 0;flex:1 1 240px}
+.monitorRow button,#attention button{min-height:34px;font-size:.88rem}
+#attention{padding:12px;background:#fff2d8;border-radius:12px;justify-content:space-between}
+#stats{white-space:pre-line;line-height:1.85}
+.say{margin-top:20px;border-top:1px solid #bedccc;padding-top:14px;line-height:1.5;font-size:1.07rem}
+.say strong{display:block;font-size:.84rem;margin-bottom:4px;color:#386454}
+.focus .hero.plain h3,.focus .hero.plain p{max-width:100%}
+
+/* Live mode keeps the conversation in a stable, independently scrollable pane. */
+.launch,#liveTools,.byline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.launch{margin-top:20px}
+.meeting header{display:none}
+.meeting main{height:100dvh;display:flex;flex-direction:column}
+.meeting .session{padding:18px 0 10px}
+.meeting .monitorRow{margin-bottom:6px}
+.meeting #work{min-height:0;flex:1;padding-bottom:8px;align-items:stretch}
+.meeting #coach{min-width:0;min-height:0;height:100%;display:flex;flex-direction:column}
+.meeting .sectionHead{margin-bottom:8px}
+.meeting #suggestion{border:1px solid var(--line);background:white;border-radius:19px;flex:1;min-height:120px;overflow:auto;scrollbar-width:thin;scrollbar-color:#bfd6cb transparent;overscroll-behavior:contain}
+.meeting #suggestion .hero{border:0;min-height:100%;justify-content:center}
+.meeting aside{height:100%}
+#liveTools{justify-content:space-between;margin-top:5px;gap:6px}
+#liveTools button{font-weight:400;font-size:.88rem;color:var(--deep)}
+#latest{border-radius:30px;min-height:32px;background:#e4f3ea}
+.meeting #steer{margin:8px 0;max-height:38dvh;overflow:auto}
+.meeting .prompthead{margin-bottom:6px}
+.meeting #command{margin-top:8px}
+.reply{padding:24px clamp(18px,3vw,36px);border-bottom:1px solid var(--line)}
+.reply:last-child{background:linear-gradient(120deg,#f0f8f3,#e4f3eb);border-bottom:none}
+.byline{color:var(--green);font-size:.93rem;gap:7px;line-height:1.3}
+.byline time,.byline span{font-size:.8rem;color:var(--muted);margin-left:4px}
+.reply h3{margin:12px 0 8px;line-height:1.24;letter-spacing:-.03em;font-size:clamp(1.2rem,2vw,1.55rem);color:var(--deep)}
+.reply .analysis{font-size:clamp(1.05rem,1.6vw,1.23rem);line-height:1.55;white-space:pre-wrap}
+.reply .say{border:0;border-left:3px solid #97c8b1;padding:0 0 0 14px;margin:16px 0;color:#365747}
+.reply .reference{background:transparent;padding:0;margin-bottom:12px;font-size:.88rem}
+.reply .action{gap:6px}
+.reply .action button{font-weight:400;background:transparent;min-height:30px;border:0;padding:0 6px;font-size:.86rem}
+.reply .action button:hover{background:#cce7d7}
+.reply .action .mark{margin-left:auto}
+@media(max-width:905px){
+ .meeting:not(.focus) #coach{height:65dvh}
+ .meeting:not(.focus) aside{height:60dvh;margin:12px 0}
+ .meeting .session{padding:10px 0 6px;gap:6px}
+ .meeting .controls{width:auto}
+ .meeting .monitorRow{gap:3px}
+ .meeting .monitorRow #connection{font-size:.82rem;flex-basis:180px}
+ .meeting #base{font-size:.92rem}
+ .meeting .sectionHead{margin:0 0 4px}
+}
+@media(max-width:600px){
+ .meeting .session{justify-content:space-between}
+ .meeting .title h1,.meeting #wave{display:none}
+ .meeting .controls{gap:5px}
+ .meeting #time{font-size:.95rem;margin:0 3px}
+ .meeting .controls button{min-height:34px;padding:0 9px}
+ .reply{padding:18px 16px}
+ .reply .say{font-size:1rem}
+ .meeting .monitorRow button{font-size:.8rem}
+}

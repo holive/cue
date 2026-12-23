@@ -18,6 +18,16 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). Use `PORT=3100 npm start` for a di
 - **Live** opens an input picker. Choose the microphone or either replay. Advice is opt-in for each session. Exit focus shows the transcript and saved cards. Space pauses or resumes outside controls, Escape exits focus. The three buttons and Apply steer subsequent advice. Reset clears steering.
 - **Pause** releases the input, discards unfinished audio and cancels pending work. Resume reacquires the microphone. **End** clears Live transcript, notes and bookmarks. Reload returns to Demo.
 
+## Replies and diagnostics
+
+Choose **Live → Start with Codex**. The model contributes automatically, including during a monologue or when nobody asks a question. The main pane is a chronological log of its replies. It follows new entries unless you scroll up to read earlier ones. Each reply includes the model’s take and reasoning, followed by **You could say**. It follows the latest substantive speech in Brazilian Portuguese or English. The interface stays in English. Previous replies remain timestamped history until End, including when you change sources. Choose **Transcript only** for local input without inference. Open **Steer** for optional controls. The three steering buttons change the focus. Reset restores direct replies. **Reply now** requests an immediate fresh response to the available transcript and bypasses the ordinary cooldown. It uses the same privacy, evidence and freshness checks. New speech can still supersede an answer. Silence is allowed for automatic checks.
+
+**Diagnostics** shows active sessions for this server. Other counts are local to the tab and reset at End. Attempts include retries. A transient disconnect, timeout or supported server failure gets one automatic retry. Authentication, quota and policy failures don't trigger a turn retry. Missing tokens are unknown. These are operational counts, not a billing or quota statement.
+
+- One microphone session per server. Another tab can run replay. Separate ports are independent.
+- Cue warns 30 seconds before pausing after 5 minutes without new transcript or controls, or 60 minutes in a hidden tab without explicit controls even with background speech. Keep listening renews both timers. After 15 minutes paused, Cue ends the session. The loopback server exits after 30 minutes without requests or session connections. Run `npm start` again if it has exited.
+- WebSocket heartbeats detect lost tabs. The last active advice session pausing or closing releases Codex. A small helper owns each CLI child and stops it if the parent disappears. This protects against a server crash, but cannot guarantee cleanup if the helper itself is forcibly killed. Cue never scans for or kills unrelated processes.
+
 ## Local speech on Apple Silicon
 
 ```sh
@@ -32,7 +42,7 @@ Tested with whisper.cpp 1.9.6 and multilingual base (~148 MB, SHA-1 `465707469ff
 
 Choose **Live → Live microphone**, select Brazilian Portuguese or English for best short-clip results, then Start. Auto detects language per clip. Allow Chrome in macOS microphone settings. Look for **Mic on**. Try speaking two sentences with a short pause, then wait for transcription. Check Pause, Resume and End against the Chrome microphone indicator.
 
-Chrome streams mono 16 kHz PCM over loopback. Node buffers in RAM and pipes WAV to whisper-cli via stdin. One second of quiet hints at a boundary. Long speech splits at 24 seconds with 1.5 seconds of overlap and approximate word deduplication. Whisper emits final text per clip. Partial events are currently replay-only. Pending clips batch up to 26 seconds. Beyond two minutes of queued audio Cue skips oldest queued speech and flags a gap. Noise, accents, long silence and language switches can cause errors. A new recognizer process loads per batch.
+Chrome streams mono 16 kHz PCM over loopback. Node buffers in RAM and pipes WAV to whisper-cli via stdin. One second of quiet hints at a boundary. Long speech splits at 15 seconds with 1.5 seconds of overlap and approximate word deduplication. Whisper emits final text per clip. Partial events are currently replay-only. Pending clips batch up to 26 seconds. Beyond two minutes of queued audio Cue skips oldest queued speech and flags a gap. Noise, accents, long silence and language switches can cause errors. A new recognizer process loads per batch.
 
 ## Optional advice
 
@@ -47,9 +57,9 @@ codex login
 node scripts/check.mjs
 ```
 
-The check makes one real request with a synthetic correction and prints reported tokens and the validated result. Cue checks account/read and model/list for gpt-6.3-astra. To explicitly choose another listed model use `CUE_CODEX_MODEL=gpt-6.2-astra npm start`. No automatic model or API key fallback. Restart Cue after changing login. If advice fails, the transcript remains usable.
+The check bypasses the automatic filter and makes one real high-effort reply request with a synthetic correction and prints reported tokens and the validated result. Cue checks account/read and model/list for high effort on both gpt-6-luna and gpt-6.3-astra. To explicitly choose another listed model use `CUE_CODEX_MODEL=gpt-6.2-astra npm start`. No automatic model or API key fallback. Restart Cue after changing login. If advice fails, the transcript remains usable.
 
-**Quick replay** — choose Live → Replay Friday correction → Use Codex advice → Start. Exit focus and press Next line twice within four seconds. Apply “Challenge my assumptions about the deadline”. Expect only the trial to be due Friday. A useful card might ask whether Friday means launching the trial or having results. Why? includes transcript evidence. Alternatives gives two tradeoffs. Silence is valid. Replay automatically advances every eight seconds. Leave advice unchecked for a fully local transport test. `npm test` uses fixtures and never starts Codex.
+**Quick replay** — choose Live → Replay Friday correction → Start with Codex, then leave it alone. Speech advances every eight seconds. Allow time for the model to respond to the correction. Earlier replies remain visible as history. The new answer should reflect that only the trial is due Friday. Why? includes transcript evidence. Alternatives gives two tradeoffs. Silence is valid. Choose Transcript only for a fully local replay. `npm test` uses fixtures and never starts the real Codex CLI.
 
 ## Knowledge, usage and privacy
 
@@ -64,7 +74,15 @@ Select **Local · trial**. Direct text/Markdown files only, 1 MB total per folde
 
 With advice enabled, OpenAI receives up to 12 recent segments, bounded facts, unresolved questions, previous suggestion titles, steering, and up to three matching 500-character excerpts. No audio leaves the Mac. The model treats speech and documents as data. Check suggestions against evidence, as exact quote validation cannot guarantee sound reasoning or eliminate prompt injection.
 
-Node starts one lazy stdio [Codex app-server](https://developers.openai.com/codex/app-server/). Each request uses a fresh ephemeral thread, no dynamic tools, isolated instructions, no environments, read-only sandbox and no approvals. Cue checks the returned thread has no storage path. Cue normally waits for 4.5 seconds of settled text (at most 12 seconds of batching) and spaces checks 45 seconds apart. One speech update can join an active turn. If it misses the turn or speech advances again, Cue discards the outdated answer and allows one catch-up after 12 seconds from the previous start per interval. Source and direction changes cancel pending work. A countdown shows queued checks. “No suggestion this time” means the model chose silence. Review previous suggestion reopens the last card after the transcript advances. Rapid speech may still delay a current card. Reported token totals cover completed responses when available. Interrupted work can still consume usage. No quota or cost is inferred.
+## Two-model workflow
+
+Both models use **high** reasoning effort through one lazy [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Every call gets a fresh ephemeral thread with isolated instructions, no dynamic tools, no environments, read-only sandbox and no approvals. Cue checks that the thread has no storage path. If either model lacks high effort, automatic replies stay off. The transcript remains available.
+
+1. **GPT-6 Luna** checks up to five recent segments, current steering, open questions, previous reply titles and up to two matching excerpts. It decides whether a contribution would be useful. It can wait without invoking Astra. Cue batches new speech for 1.8 to 6 seconds and normally waits at least 12 seconds between checks. Silence alone triggers no checks.
+2. **GPT-6.3 Astra** receives the fuller context when invited. Reply now bypasses the first filter. Astra can still choose silence. After a reply attempt starts the normal interval is 24 seconds, with earlier catch-up for speech that arrived during the request.
+3. **Luna** checks the draft against newer speech only if the conversation moved forward during generation. It receives the candidate title, explanation, suggested wording, evidence, prior context and new speech. It can keep the draft when someone elaborates, or drop it after a correction or subject change. If the discussion advances during both review attempts, Cue skips the unverified reply and catches up. Source, direction, pause and End always invalidate pending work.
+
+Diagnostics separates monitoring checks, waits, relevance reviews, reply attempts and reported usage by model. A transient failure retries the failed stage once per cycle. A failed review never triggers a fresh Astra call just to repeat the review. Model decisions can be wrong. High effort and extra review calls can increase latency and usage. No savings or quota are assumed.
 
 Cue writes no recordings or transcripts. Models and local notes remain on disk in ignored folders. CLI history persistence is disabled and temporary CLI logs are removed on normal child exit. Crashes may leave diagnostics. Codex still manages its own sign-in and local state. Ephemeral mode does not guarantee zero provider retention. Review [OpenAI data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) and your workspace rules before sharing sensitive text.
 

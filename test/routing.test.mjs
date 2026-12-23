@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Codex } from '../codex.mjs';
+import { Session } from '../session.mjs';
+
+test('monitor, answer and review use isolated high-effort turns on the intended models',async()=>{
+  const client=new Codex(),calls=[];
+  client.ready=async()=>'gpt-6.3-astra';
+  client.checkLogin=async()=>{};
+  client.call=async(method,params)=>{
+    calls.push({method,params});
+    if(method==='thread/start')return {thread:{id:String(calls.length),ephemeral:true},model:params.model,modelProvider:'openai'};
+    if(method==='turn/start'){
+      const {threadId}=params;
+      const decision=params.outputSchema.properties.decision?.enum[0];
+      const item={type:'agentMessage',text:JSON.stringify(decision?{decision}:{card:null})};
+      client.message({method:'item/completed',params:{threadId,item}});
+      client.message({method:'turn/completed',params:{threadId,turn:{status:'completed'}}});
+      return {turn:{id:'test'}};
+    }
+  };
+  const signal=new AbortController().signal;
+  assert.equal(await client.decide('monitor',{},signal),'invite');
+  await client.ask({},signal);
+  assert.equal(await client.decide('review',{},signal),'show');
+  const threads=calls.filter(c=>c.method==='thread/start').map(c=>c.params);
+  assert.deepEqual(threads.map(t=>t.model),['gpt-6-luna','gpt-6.3-astra','gpt-6-luna']);
+  assert.ok(threads.every(t=>t.ephemeral&&t.isolatedDynamicTools&&!t.dynamicTools.length));
+  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['high','high','high']);
+  assert.equal(client.threads.size,0);
+});
+
+test('temporary review failure only retries Luna and accounts separately for tokens',async t=>{
+  let reviews=0,answers=0,finish;
+  const done=new Promise(resolve=>{finish=resolve});
+  const events=[];
+  const engine={
+    ready:async()=>'gpt-6.3-astra',
+    decide:async(stage,context,signal,usage)=>{
+      if(stage==='monitor'){usage(5);return 'invite'}
+      if(++reviews===1)throw Object.assign(Error(),{transient:true});
+      usage(6);return 'show';
+    },
+    ask:async(context,signal,usage)=>{
+      answers++;
+      session.final('The release is scheduled for Monday.');
+      usage(10);
+      return {facts:[],open:[],card:{title:'Use two releases',body:'Preserve compatibility.',why:'Rollback requires the column.',say:'Keep the column.',evidence:'The old app reads the column.',alternatives:['Delay deployment','Restore a backup'],reference:0}};
+    }
+  };
+  const session=new Session(event=>{
+    events.push(event);
+    if(event.type==='idle')finish();
+  },{engine,delay:0,backoff:0});
+  t.after(()=>session.end());
+  session.receive({type:'start',input:'script',advice:true});
+  session.final('The old app reads the column.');
+  await done;
+  assert.equal(answers,1);
+  assert.equal(reviews,2);
+  assert.equal(events.filter(e=>e.type==='advice').length,1);
+  assert.deepEqual(events.filter(e=>e.type==='usage').map(e=>[e.stage,e.tokens]),
+    [['monitor',5],['answer',10],['review',6]]);
+});

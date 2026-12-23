@@ -16,11 +16,22 @@
   <div class="title"><h1>Conversation</h1><button class="demo" id="demo"><span class="dot"></span>Demo<i data-i="info"></i></button><button id="live" class="demo">Live</button></div>
   <div class="controls"><div id="wave" aria-hidden="true"></div><time id="time">04:18</time><button id="pause"></button><button id="end" class="dark"><i data-i="stop"></i>End</button></div>
  </div>
- <div id="connection" role="status" hidden></div>
+ <div id="monitor" hidden>
+  <div id="attention" role="alert" hidden><span id="warning"></span> <button id="keep">Keep listening</button></div>
+  <div class="monitorRow"><div id="connection" role="status"></div>
+   <button id="diagnostics" class="bare">Diagnostics</button>
+
+  </div>
+ </div>
  <div id="work">
   <section id="coach">
    <div class="sectionHead"><button class="bare" id="base" title="Switch knowledge base"></button><button class="bare" id="focus"></button></div>
    <div id="suggestion" aria-live="polite"></div>
+   <div id="liveTools" hidden>
+    <button class="bare" id="steerToggle" aria-expanded="false" aria-controls="steer"><i data-i="spark"></i><span>Steer</span></button>
+    <button id="latest" hidden>Latest ↓</button>
+    <button id="replyNow" class="bare" hidden>Reply now</button>
+   </div>
    <div id="steer">
     <div class="prompthead"><h2><i data-i="spark"></i>Steer the assistant</h2><button id="clear" class="bare" hidden>Reset</button></div>
     <div id="choices"></div>
