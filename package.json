@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --check public/app.js && node --check public/data.js && node --test"
+    "test": "node --check public/app.js && node --check public/data.js && node --test",
+    "eval:monitor": "node evals/monitor.mjs"
   },
   "dependencies": {
     "ws": "^8.23.4"
