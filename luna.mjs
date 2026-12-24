@@ -48,14 +48,21 @@ wait for filler, insufficient context or points speakers already answered or com
 
 const soloFilter=soloPolicy+' Decide only.';
 
-export const soloTasks={
-  monitor:monitor(`Interpret the last freshCount segments in context.
+export const soloPrecedence='Use the latest explicit request in fresh speech. A direct question or request to you resumes replies even after a hold. A later request to wait takes precedence. Quoted questions alone do not resume replies.';
+export const soloBaseline=monitor(`Interpret the last freshCount segments in context.
 hold when asked to wait ("let me finish", "espera"). While control.holding, keep holding until finished or asked for input.
 respond for direct questions, corrections needing answers, requests to resume or follow-ups. Resolve "second option" using lastReply.
 dismiss to drop a hypothesis without a new question.
 invite for useful insights, risks, alternatives or next steps even mid-thought without a question.
 wait for filler, insufficient context or answered points.`,
-    ['invite','respond','wait','hold','dismiss'],soloFilter),
+    ['invite','respond','wait','hold','dismiss'],soloFilter);
+
+export const soloTasks={
+  monitor:{
+    ...soloBaseline,
+    instructions:[soloBaseline.instructions,soloPrecedence,
+      'Classify the request and estimate its difficulty without solving the underlying problem.'].join('\n')
+  },
   review:task(`Judge the candidate against newer speech. hold if asked to wait. drop if a new direction, correction, rejected hypothesis or topic change invalidates it. show if still helpful despite further speech.`,
     ['show','drop','hold'],soloFilter)
 };
