@@ -17,7 +17,7 @@ The reply names the missing comparison and explains what the team can conclude w
 
 ## Replay results
 
-These are individual observations from **Replay demo lines** in Conversation mode. The six runs with diagnostics used General and processed all 16 segments. The earlier baseline has only the five cards copied from the screen. The [replay archive](handoff-replays.json) preserves all 37 supplied cards and selected diagnostics, including the last Phase 2.2 card captured separately in **Why?**.
+These are individual observations from the original **Replay demo lines** in Conversation mode. Choose **Replay team handoff** to reproduce them. The new [Solo coding replays](solo.md) have separate checks. The six runs with diagnostics used General and processed all 16 segments. The earlier baseline has only the five cards copied from the screen. The [replay archive](handoff-replays.json) preserves all 37 supplied cards and selected diagnostics, including the last Phase 2.2 card captured separately in **Why?**.
 
 | Phase | Cards | Words | Words/card | Avg time | Calls | Tokens | Est. USD |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -62,7 +62,7 @@ We kept Luna High. This was a grouped agent pilot with shared context within eac
 
 ## Add another observation
 
-1. Use **Replay demo lines** with **Conversation** and **General**. Wait for the last pending decision before copying the cards and diagnostics. Check that the card count matches **Replies shown**.
+1. Use **Replay team handoff** with **Conversation** and **General**. Wait for the last pending decision before copying the cards and diagnostics. Check that the card count matches **Replies shown**.
 2. Append a run to [handoff-replays.json](handoff-replays.json). Record the actual commit when known, pacing and any manual interventions. Keep the original timestamps. Use synthetic inputs only.
 3. Run `node evals/summarize.mjs` from the repository root. It checks totals and prints the Markdown table offline. Update the table above and add a brief observation with a timestamp.
 4. Before drawing conclusions, repeat at comparable pacing and try a different scenario. Check whether advice arrived in time, changed the next decision, respected who volunteered and stayed silent when the issue was settled.

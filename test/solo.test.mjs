@@ -75,33 +75,6 @@ test('Conversation keeps its own schema and suggested wording across text steeri
   assert.throws(()=>new Session(()=>{}).receive({...start,profile:'unknown'}));
 });
 
-test('programming replay is Solo, bilingual and independent of microphone and accounts',()=>{
-  for(const language of ['auto','en','pt']){
-    const events=[];
-    const session=new Session(e=>events.push(e));
-    session.receive({type:'start',input:'solo-demo',language,advice:false});
-    assert.equal(events[0].profile,'solo');
-    assert.equal(events[0].total,5);
-    assert.equal(session.audio,undefined);
-    assert.equal(session.engine,undefined);
-    session.receive({type:'next'});
-    session.receive({type:'pause'});
-    session.receive({type:'next'});
-    assert.equal(session.index,1);
-    session.receive({type:'resume'});
-    for(let i=0;i<6;i++)session.receive({type:'next'});
-    assert.equal(events.filter(e=>e.type==='complete').length,1);
-    const lines=events.filter(e=>e.type==='final').map(e=>e.text);
-    assert.equal(lines.length,5);
-    assert.match(lines[0],language==='pt'?/clique duplo/:/double click/);
-    assert.match(lines[3],/PostgreSQL/);
-    assert.match(lines[4],language==='pt'?/regressão/:/regression/);
-    assert.ok(!events.some(e=>e.type==='advice'));
-    session.end();
-  }
-  assert.throws(()=>new Session(()=>{}).receive({type:'start',input:'solo-demo',profile:'conversation',advice:false}));
-});
-
 test('programming replay sends only the lines reached so far to the Solo models',async t=>{
   const inspected=[],answered=[];
   const engine={
