@@ -4,6 +4,8 @@
 
 Cue listens while you think out loud or talk with someone. It shows short suggestions on screen and can stay quiet when you’ve already worked out the answer.
 
+Cue runs locally on your Mac and uses your existing Codex subscription for live suggestions. **No API keys or extra subscriptions required.**
+
 ![Cue’s offline demo in focus mode suggesting “What needs to be ready by Friday?” above the steering controls](docs/cue-focus.png)
 
 ## What Cue caught
