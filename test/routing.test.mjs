@@ -25,7 +25,7 @@ function recordingClient(decisions=[]){
 
 test('Luna and unclassified answers use isolated high-effort turns on the intended models',async()=>{
   const {client,calls,signal}=recordingClient();
-  assert.equal(await client.decide('monitor',{},signal),'invite_low');
+  assert.equal(await client.decide('monitor',{},signal),'invite_solLow');
   await client.ask({control:{profile:'conversation'}},signal);
   await client.ask({control:{profile:'solo'}},signal);
   assert.equal(await client.decide('review',{},signal),'show');
@@ -49,9 +49,9 @@ test('temporary review failure only retries Luna and accounts separately for tok
   const done=new Promise(resolve=>{finish=resolve});
   const events=[];
   const engine={
-    ready:async()=>'gpt-6.3-astra',
+    ready:async()=>'gpt-6.3-astra',routes:{solMedium:'solMedium'},
     decide:async(stage,context,signal,usage)=>{
-      if(stage==='monitor'){usage(5);return 'invite'}
+      if(stage==='monitor'){usage(5);return 'invite_solMedium'}
       if(++reviews===1)throw Object.assign(Error(),{transient:true});
       usage(6);return 'show';
     },
@@ -72,6 +72,10 @@ test('temporary review failure only retries Luna and accounts separately for tok
   await done;
   assert.equal(answers,1);
   assert.equal(reviews,2);
+  const reply=events.find(e=>e.type==='advice');
+  assert.equal(reply.model,'gpt-6.2-sol');
+  assert.equal(reply.effort,'medium');
+  assert.deepEqual(events.filter(e=>e.type==='thinking').map(e=>e.effort),['high','medium','high','high']);
   assert.equal(events.filter(e=>e.type==='advice').length,1);
   assert.deepEqual(events.filter(e=>e.type==='usage').map(e=>[e.stage,e.tokens]),
     [['monitor',5],['answer',10],['review',6]]);
@@ -112,11 +116,11 @@ const listed=(model,...efforts)=>({model,supportedReasoningEfforts:efforts.map(r
 const astra=process.env.CUE_CODEX_MODEL||'gpt-6.3-astra';
 const luna=listed('gpt-6-luna','high');
 
-test('each monitor selects Astra effort in one decision, including Solo follow-ups',async t=>{
+test('each monitor selects reply model and effort in one decision, including Solo follow-ups',async t=>{
   for(const profile of ['conversation','solo']){
     const direct=profile==='solo'?'respond':'invite';
-    const {client,calls}=recordingClient(['invite_low',direct+'_high',direct+'_low','wait']);
-    client.selectModel([luna,listed(astra,'low','medium','high','xhigh')]);
+    const {client,calls}=recordingClient(['invite_solLow',direct+'_astraMedium',direct+'_solMedium',direct+'_astraHigh','wait']);
+    client.selectModel([luna,listed('gpt-6.2-sol','low','medium'),listed(astra,'medium','high')]);
     let finish;
     const attempts=[];
     const s=new Session(event=>{
@@ -125,25 +129,27 @@ test('each monitor selects Astra effort in one decision, including Solo follow-u
     },{engine:client,delay:0,interval:0});
     t.after(()=>s.end());
     s.receive({type:'start',input:'script',advice:true,profile});
-    for(const line of ['What is a retry?','How do we reconcile conflicting writes?','Explique a segunda opção.','Okay.']){
+    for(const line of ['What is a retry?','How do we reconcile conflicting writes?','Explique a segunda opção.','Prove correctness under arbitrary network partitions.','Okay.']){
       await new Promise(resolve=>{finish=resolve;s.final(line)});
     }
     await new Promise(resolve=>{finish=resolve;s.receive({type:'reply'})});
     const turns=calls.filter(c=>c.method==='turn/start').map(c=>c.params);
     assert.deepEqual(attempts,[
       ['monitor','high'],['answer','low'],
+      ['monitor','high'],['answer','medium'],
+      ['monitor','high'],['answer','medium'],
       ['monitor','high'],['answer','high'],
-      ['monitor','high'],['answer','low'],
       ['monitor','high'],['answer','high'] // wait, then manual Reply now
     ]);
     assert.deepEqual(turns.map(p=>p.effort),attempts.map(([,level])=>level));
     assert.deepEqual(calls.filter(c=>c.method==='thread/start').map(c=>c.params.model),
-      attempts.map(([stage])=>stage==='monitor'?'gpt-6-luna':'gpt-6.3-astra'));
+      [luna.model,'gpt-6.2-sol',luna.model,astra,luna.model,'gpt-6.2-sol',luna.model,astra,luna.model,astra]);
+    const routes=prefix=>['solLow','solMedium','astraMedium','astraHigh'].map(id=>prefix+'_'+id);
     assert.deepEqual(turns[0].outputSchema.properties.decision.enum,profile==='solo'
-      ?['invite_low','invite_high','respond_low','respond_high','wait','hold','dismiss']
-      :['invite_low','invite_high','wait']);
+      ?[...routes('invite'),...routes('respond'),'wait','hold','dismiss']
+      :[...routes('invite'),'wait']);
     assert.equal(JSON.parse(turns[5].input[0].text).control.requested,profile==='solo');
-    assert.equal(JSON.parse(turns[7].input[0].text).control.requested,true);
+    assert.equal(JSON.parse(turns[9].input[0].text).control.requested,true);
     assert.equal(await client.decide('review',{control:{profile}},new AbortController().signal),'show');
     const review=calls.filter(c=>c.method==='turn/start').at(-1).params;
     assert.equal(review.effort,'high');
@@ -151,15 +157,17 @@ test('each monitor selects Astra effort in one decision, including Solo follow-u
   }
 });
 
-test('only advertised low is eligible and high remains required on both models',async()=>{
+test('missing tiers promote to the closest supported higher tier, never Astra low',async()=>{
   const {client,calls,signal}=recordingClient();
+  const sol=listed('gpt-6.2-sol','medium');
+  client.selectModel([luna,sol,listed(astra,'high','low','medium')]);
+  await client.ask({},signal,undefined,'solLow');
+  client.selectModel([luna,{...sol,hidden:true},listed(astra,'high','low','medium')]);
+  await client.ask({},signal,undefined,'solMedium');
   client.selectModel([luna,listed(astra,'high','low')]);
-  await client.ask({},signal,undefined,'low');
-  await client.ask({},signal,undefined,'medium');
-  client.selectModel([luna,listed(astra,'high'),{...listed(astra,'low'),hidden:true}]);
-  assert.equal(client.supportsLow,false);
-  await client.ask({},signal,undefined,'low');
-  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['low','high','high']);
+  await client.ask({},signal,undefined,'solLow');
+  assert.deepEqual(calls.filter(c=>c.method==='thread/start').map(c=>c.params.model),[sol.model,astra,astra]);
+  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['medium','medium','high']);
   assert.throws(()=>client.selectModel([luna,listed(astra,'low')]),/High effort unavailable/);
   assert.throws(()=>client.selectModel([listed(luna.model,'low'),listed(astra,'high')]),/High effort unavailable/);
 });
@@ -169,11 +177,11 @@ test('new Conversation speech bypasses a stale low recommendation, retries retai
     const attempts=[];
     let monitors=0,finish;
     const engine={
-      ready:async()=>'fixture',supportsLow:true,
+      ready:async()=>'fixture',routes:{solLow:'solLow'},
       decide:async()=>{
         monitors++;
         if(newer)s.final('What if both writes commit at the same time?');
-        return 'invite_low';
+        return 'invite_solLow';
       },
       ask:async(context,signal,usage,level)=>{
         attempts.push(level);
@@ -186,6 +194,6 @@ test('new Conversation speech bypasses a stale low recommendation, retries retai
     s.receive({type:'start',input:'script',advice:true});
     await new Promise(resolve=>{finish=resolve;s.final('What is a retry?')});
     assert.equal(monitors,1);
-    assert.deepEqual(attempts,newer?['high','high']:['low','low']);
+    assert.deepEqual(attempts,newer?['astraHigh','astraHigh']:['solLow','solLow']);
   }
 });

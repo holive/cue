@@ -391,7 +391,7 @@ function sayLine(card){
 // events, modal changes and model status must never replace earlier replies.
 function renderLive(){
  if(live.hasEntries)return;
- const label=live.model==='gpt-6.3-astra'?'Astra':live.model;
+ const label=live.model?'Cue':'';
  const title=!running?'Paused':label?'Listening for context':live.input==='live'?'Listening':'Replaying conversation';
  let hint=focusMode?'Exit focus to see the transcript.':'Transcript only. Advice is off.';
  if(label)hint=escapeText(label)+' will reply here when there’s something to add.';
@@ -417,10 +417,10 @@ function appendScriptLine(text){
  entry.lastElementChild.textContent=text;
  appendEntry(entry);
 }
-function appendReply(card){
+function appendReply(card,model){
  const id='card'+(++live.sequence);
  live.cards.set(id,card);
- const author=live.model==='gpt-6.3-astra'?'Astra':live.model||'Codex';
+ const author=model==='gpt-6.3-astra'?'Astra':model==='gpt-6.2-sol'?'Sol':model||'Codex';
  const entry=document.createElement('article');
  entry.className='reply';
  entry.innerHTML='<div class="byline">'+icon('spark')+'<strong>'+escapeText(author)+'</strong><time>'+time(seconds)+'</time>'+
@@ -482,9 +482,9 @@ function renderDiagnostics(){
   latency:duration(d.lastLatency),average:duration(d.timed?d.totalLatency/d.timed:null),
   checks:d.checks,waits:d.waits,reviews:d.reviews,attempts:d.requests,
   quiet:d.quiet,duplicates:d.duplicates,stale:d.stale,rejected:d.rejected,
-  replyModel:d.model||live.status,monitor:d.monitor||'—',lunaEffort:d.lunaEffort||'—',
-  replyEffort:d.model&&!d.lowAvailable?'High only':d.replyEffort||'—',
-  lowAttempts:d.lowAttempts,highAttempts:d.requests-d.lowAttempts,
+  replyModel:d.replyModel||'—',monitor:d.monitor||'—',lunaEffort:d.lunaEffort||'—',
+  replyEffort:d.replyEffort||'—',
+  ...d.tiers,
   replyUsage:reports(d.replyTokens,d.replyReports),monitorUsage:reports(d.lunaTokens,d.lunaReports),
   total:reports(live.tokens,d.replyReports+d.lunaReports),
   coverage:(d.replyReports+d.lunaReports)+' of '+(d.requests+d.checks+d.reviews),
@@ -531,7 +531,7 @@ $('diagnostics').onclick=()=>{
    {segments:'Segments',recent:'Last segment',...(mic?{gaps:'Audio gaps'}:{capture:'Lines played'})})}</div>
   ${live.advice?group('Reply decisions',{checks:'Luna checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
-  ${live.advice?group('Models and usage',{replyModel:'Reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',lowAttempts:'Low effort attempts',highAttempts:'High effort attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',total:'Total reported tokens',coverage:'Calls with usage reports'},
+  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
   ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
   <details id="activityGroup"><summary>Recent activity</summary><ol id="activity"></ol></details>
@@ -595,7 +595,7 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,lowAttempts:0,quiet:0,stale:0,retries:0,errors:0};
+ const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
  const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
@@ -676,7 +676,8 @@ function startLive(input,language,advice){
     else {
      stats.requests++;
      stats.replyEffort=msg.effort;
-     if(msg.effort==='low')stats.lowAttempts++;
+     stats.replyModel=msg.model;
+     if(Object.hasOwn(stats.tiers,msg.tier))stats.tiers[msg.tier]++;
     }
     live.due=0;live.outcome='';live.busy=true;break;
    case 'idle':live.busy=false;break;
@@ -689,7 +690,7 @@ function startLive(input,language,advice){
    case 'gap':stats.gaps++;live.gap=msg.text;break;
    case 'audio':live.audio=running?msg.text:'';break;
    case 'status':
-    if(msg.model)Object.assign(stats,{model:msg.model,lunaEffort:msg.lunaEffort,lowAvailable:msg.lowAvailable,monitor:msg.monitor});
+    if(msg.model)Object.assign(stats,{model:msg.model,lunaEffort:msg.lunaEffort,monitor:msg.monitor});
     live.offline=!!msg.failed;live.monitor=msg.monitor;live.status=msg.text;live.model=msg.model;renderMain();break;
    case 'error':return finishLive(msg.text);
    case 'advice':
@@ -700,7 +701,7 @@ function startLive(input,language,advice){
      stats.totalLatency+=stats.lastLatency;
      stats.timed++;
     }
-    appendReply(msg.card);
+    appendReply(msg.card,msg.model);
     activity('Reply shown'+(live.stage==='review'?' after a relevance check':''));break;
   }
   if(input==='solo-demo'){

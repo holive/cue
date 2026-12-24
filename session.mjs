@@ -1,6 +1,6 @@
 import { checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { monitorModel, lunaEffort } from './luna.mjs';
+import { monitorModel, lunaEffort, tiers } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
 import { validate } from './advice.mjs';
 import { Speech, isSoundOnly, model } from './audio.mjs';
@@ -167,7 +167,7 @@ export class Session {
       const model=await this.engine.ready();
       if(this.closed || id!==this.connectionId)return;
       this.connected=true;
-      this.send({type:'status',text:model,model,monitor:monitorModel,lunaEffort,lowAvailable:!!this.engine.supportsLow});
+      this.send({type:'status',text:model,model,monitor:monitorModel,lunaEffort});
       this.schedule();
     } catch(error) {
       if(this.closed || id!==this.connectionId)return;
@@ -233,18 +233,19 @@ export class Session {
   }
 
   // A single job owns the entire decision → reply → relevance sequence.
-  // Retrying a late Luna call must never launch another Astra turn.
-  async stage(job,stage,context,effort=lunaEffort){
+  // Retrying a late Luna call must never launch another reply turn.
+  async stage(job,stage,context,tier){
     const {signal}=job;
     const usage=tokens=>{
       if(!this.closed)this.send({type:'usage',stage,tokens});
     };
     for(;;){
       signal.throwIfAborted();
-      this.send({type:'thinking',stage,effort});
+      const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
+      this.send({type:'thinking',stage,tier,...route});
       try {
         const result=stage==='answer'
-          ? await this.engine.ask(context,signal,usage,effort)
+          ? await this.engine.ask(context,signal,usage,tier)
           : await this.engine.decide(stage,context,signal,usage);
         signal.throwIfAborted();
         return result;
@@ -287,7 +288,7 @@ export class Session {
     try {
       const solo=this.control.profile==='solo';
       let directed=false;
-      let replyEffort='high'; // Manual replies bypass Luna.
+      let tier='astraHigh'; // Manual replies bypass Luna.
       if(!this.requested){
         const {context}=this.snapshot();
         const freshCount=Math.min(5,this.segments-this.checked);
@@ -298,9 +299,9 @@ export class Session {
           prior:context.memory.prior,open:context.memory.open,
           excerpts:context.excerpts.slice(0,2)
         });
-        const [decision,level]=route.split('_');
+        const [decision,requestedTier]=route.split('_');
         // Conversation can include speech that arrived after Luna's snapshot.
-        if(level==='low' && this.engine.supportsLow && covered===this.revision)replyEffort='low';
+        if(covered===this.revision)tier=this.engine.routes?.[requestedTier]??'astraHigh';
         if(solo){
           if(decision==='hold')this.setHolding(true);
           if(decision==='dismiss'){
@@ -328,7 +329,7 @@ export class Session {
       this.checked=this.segments;
       this.requested=false;
       this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
-      const result=await this.stage(job,'answer',snapshot.context,replyEffort);
+      const result=await this.stage(job,'answer',snapshot.context,tier);
       let validated;
       try {
         validated=validate(result,snapshot);
@@ -344,7 +345,7 @@ export class Session {
           return;
         }
         job.signal.throwIfAborted();
-        this.send({type:'advice',card,version:this.version??0});
+        this.send({type:'advice',card,...tiers[tier],version:this.version??0});
         this.memory={...this.memory,facts,open,prior:[...prior,card.title].slice(-8)};
         if(solo){
           const {title,body,alternatives,why}=card;

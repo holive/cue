@@ -1,4 +1,4 @@
-import { monitorModel, lunaEffort, tasks, soloTasks } from './luna.mjs';
+import { monitorModel, lunaEffort, tiers, tasks, soloTasks } from './luna.mjs';
 import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
 import { instructions, schema, soloInstructions, soloSchema } from './advice.mjs';
@@ -59,13 +59,18 @@ export class Codex {
 
   selectModel(data){
     this.models=data.filter(x=>!x.hidden).map(x=>x.model);
-    const model=process.env.CUE_CODEX_MODEL||'gpt-6.3-astra';
+    const model=tiers.astraHigh.model;
     const supports=(id,level)=>data.some(m=>!m.hidden && m.model===id &&
       m.supportedReasoningEfforts?.some(e=>e.reasoningEffort===level));
     for(const id of [model,monitorModel]){
       if(!supports(id,'high'))throw Error('High effort unavailable for '+id);
     }
-    this.supportsLow=supports(model,'low');
+    this.routes={};
+    let available='astraHigh';
+    for(const [id,tier] of Object.entries(tiers).reverse()){
+      if(supports(tier.model,tier.effort))available=id;
+      this.routes[id]=available;
+    }
     return model;
   }
 
@@ -118,14 +123,15 @@ export class Codex {
     return result.decision;
   }
 
-  ask(context,signal,usage,effort){
-    return this.infer(null,context,signal,usage,effort);
+  ask(context,signal,usage,tier){
+    return this.infer(null,context,signal,usage,tier);
   }
 
-  async infer(task,context,signal,usage,replyEffort) {
+  async infer(task,context,signal,usage,tier='astraHigh') {
     const primary=await this.ready();
-    const model=task?monitorModel:primary;
-    const effort=task?lunaEffort:(this.supportsLow && replyEffort==='low'?'low':'high');
+    const resolved=this.routes?.[tier];
+    const {model,effort}=task?{model:monitorModel,effort:lunaEffort}
+      :Object.hasOwn(tiers,resolved)?tiers[resolved]:{model:primary,effort:'high'};
     const solo=context.control?.profile==='solo';
     const prompt=task??(solo?{instructions:soloInstructions,schema:soloSchema}:{instructions,schema});
     signal.throwIfAborted();
