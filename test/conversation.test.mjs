@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session, script } from '../session.mjs';
 
-function conversation(t,decide,ask){
+function conversation(t,decide,ask,review=()=>'show'){
   const monitors=[],answers=[],events=[];
   let idle;
   const engine={
     ready:async()=>'fixture',
     decide:async(stage,context)=>{
-      if(stage==='review')return 'show';
+      if(stage==='review')return review(context);
       monitors.push(context);
       return decide(context);
     },
@@ -92,4 +92,98 @@ test('display approval after new speech does not commit outdated Conversation fa
   await turn('What next?');
   assert.equal(monitors.at(-1).freshCount,2);
   assert.deepEqual(monitors.at(-1).facts,['Reduce delays']);
+});
+
+test('16 demo lines retain the initial problem through waits and dropped drafts with no committed facts',async t=>{
+  const objective='We keep losing time between teams.';
+  const next={type:'next'};
+  const {s,turn,monitors,answers,events}=conversation(t,c=>({
+    decision:[4,7,10,13,15].includes(script.indexOf(c.recent.at(-1)))?'invite_solLow':'wait',
+    objective:c.recent.length===1?objective:null
+  }),c=>{
+    if(s.index<16)s.receive(next);
+    return {...quiet(['Unconfirmed draft']),card:suggestion(c.recent.at(-1))};
+  },()=> 'drop_answered');
+  while(s.index<16)await turn(next);
+  assert.equal(monitors.length,12);
+  assert.equal(answers.length,5);
+  assert.equal(events.filter(e=>e.type==='superseded'&&e.reason==='answered').length,4);
+  assert.equal(events.filter(e=>e.type==='advice').length,1);
+  assert.ok(monitors.slice(1).every(c=>c.objective===objective&&!c.facts.length));
+  assert.ok(answers.every(c=>c.objective===objective&&!c.memory.facts.length));
+  assert.deepEqual(answers[3].recent,script.slice(2,14));
+  assert.equal(events.filter(e=>e.type==='timing'&&e.stage==='review').length,4);
+  assert.ok(!JSON.stringify(events.filter(e=>!['final','partial'].includes(e.type))).includes(objective));
+});
+
+test('objective updates require fresh verbatim speech and never qualify as recent evidence',async t=>{
+  const first='Reduce delays.',second='Reduce cost.';
+  const updates=[first,'invented',123,' ','a'.repeat(161),second,first,null,'',second];
+  const {s,turn,answers,events}=conversation(t,()=>({decision:'invite_solMedium',objective:updates.shift()}),
+    c=>c.recent.includes(first)?quiet([]):{...quiet([]),card:suggestion(first)});
+  for(const line of [first,'Other','Other','Other','a'.repeat(161),second,'Other','Other','New topic',second])await turn(line);
+  assert.deepEqual(answers.map(c=>c.objective),[first,first,first,first,first,second,second,second,undefined,second]);
+  await turn('one','two','three');
+  assert.equal(events.filter(e=>e.type==='rejected').length,1);
+  assert.equal(s.objective,second);
+  await turn({type:'source',name:'Other',body:'Other project'});
+  assert.equal(answers.at(-1).objective,undefined);
+  updates.push(second);
+  await turn(second);
+  assert.equal(s.objective,second);
+  s.end();
+  assert.equal(s.objective,undefined);
+});
+
+test('speech during monitoring or before Reply now remains fresh for the next ordinary check',async t=>{
+  const first='Reduce delays.',second='Reduce cost.',third='Improve reliability.';
+  const {s,turn,answers,monitors}=conversation(t,c=>{
+    if(c.recent.length===1)s.final(second);
+    return {decision:'invite_solLow',objective:[first,second,third][monitors.length-1]};
+  },()=>quiet([]));
+  await turn(first);
+  assert.equal(answers[0].recent.at(-1),second);
+  await turn('Right?');
+  assert.equal(monitors[1].freshCount,2);
+  assert.equal(answers[1].objective,second);
+  await turn(third,{type:'reply'});
+  assert.equal(answers[2].control.requested,true);
+  await turn('Anything else?');
+  assert.equal(monitors[2].freshCount,2);
+  assert.equal(answers[3].objective,third);
+});
+
+test('invalidating a pending monitor prevents late memory or routing changes',async t=>{
+  for(const event of [{type:'pause'},{type:'source',name:'New',body:'Notes'},{type:'steer',mode:'Direct reply',direction:'New'}]){
+    const {s,turn,answers}=conversation(t,()=>{
+      s.receive(event);
+      return {decision:'invite_solMedium',objective:'Late'};
+    },assert.fail);
+    await turn('Late');
+    assert.equal(s.objective,undefined);
+    assert.equal(s.checked,0);
+    assert.equal(answers.length,0);
+    s.end();
+  }
+});
+
+test('review drops, exhausted checks and overflow stay distinct and never commit discarded facts',async t=>{
+  for(const reason of ['answered','contradicted','obsolete','off_topic','misleading','review_limit','overflow']){
+    const {s,turn,events}=conversation(t,()=>({decision:'invite_solLow',objective:'Problem'}),()=>{
+      for(let i=0;i<(reason==='overflow'?25:1);i++)s.final('New speech');
+      return {...quiet(['Discarded']),card:suggestion('Problem')};
+    },()=>{
+      if(reason!=='review_limit')return 'drop_'+reason;
+      s.final('Another sentence');
+      return 'show';
+    });
+    await turn('Problem');
+    assert.equal(events.find(e=>e.type==='superseded')?.reason,reason);
+    assert.equal(events.filter(e=>e.type==='thinking'&&e.stage==='review').length,
+      reason==='overflow'?0:reason==='review_limit'?2:1);
+    assert.ok(!events.some(e=>e.type==='advice'));
+    assert.deepEqual(s.memory.facts,[]);
+    assert.equal(s.objective,'Problem');
+    s.end();
+  }
 });

@@ -14,7 +14,7 @@ function recordingClient(decisions=[]){
       const {threadId}=params;
       const choices=params.outputSchema.properties.decision?.enum;
       const decision=choices && (decisions.shift()??choices[0]);
-      const item={type:'agentMessage',text:JSON.stringify(decision?{decision}:{facts:[],open:[],card:null})};
+      const item={type:'agentMessage',text:JSON.stringify(decision?(typeof decision==='string'?{decision}:decision):{facts:[],open:[],card:null})};
       client.message({method:'item/completed',params:{threadId,item}});
       client.message({method:'turn/completed',params:{threadId,turn:{status:'completed'}}});
       return {turn:{id:'test'}};
@@ -72,6 +72,9 @@ test('temporary review failure only retries Luna and accounts separately for tok
   await done;
   assert.equal(answers,1);
   assert.equal(reviews,2);
+  const timings=events.filter(e=>e.type==='timing');
+  assert.deepEqual(timings.map(e=>e.stage),['queue','monitor','answer','review','review']);
+  assert.ok(timings.every(e=>Number.isFinite(e.ms) && e.ms>=0));
   const reply=events.find(e=>e.type==='advice');
   assert.equal(reply.model,'gpt-6.2-sol');
   assert.equal(reply.effort,'medium');
@@ -148,12 +151,14 @@ test('each monitor selects reply model and effort in one decision, including Sol
     assert.deepEqual(turns[0].outputSchema.properties.decision.enum,profile==='solo'
       ?[...routes('invite'),...routes('respond'),'wait','hold','dismiss']
       :[...routes('invite'),'wait']);
+    assert.deepEqual(turns[0].outputSchema.required,profile==='solo'?['decision']:['decision','objective']);
     assert.equal(JSON.parse(turns[5].input[0].text).control.requested,profile==='solo');
     assert.equal(JSON.parse(turns[9].input[0].text).control.requested,true);
     assert.equal(await client.decide('review',{control:{profile}},new AbortController().signal),'show');
     const review=calls.filter(c=>c.method==='turn/start').at(-1).params;
     assert.equal(review.effort,'high');
-    assert.deepEqual(review.outputSchema.properties.decision.enum,profile==='solo'?['show','drop','hold']:['show','drop']);
+    assert.deepEqual(review.outputSchema.properties.decision.enum,profile==='solo'?['show','drop','hold']:
+      ['show','drop_answered','drop_contradicted','drop_obsolete','drop_off_topic','drop_misleading']);
   }
 });
 
@@ -172,7 +177,7 @@ test('missing tiers promote to the closest supported higher tier, never Astra lo
   assert.throws(()=>client.selectModel([listed(luna.model,'low'),listed(astra,'high')]),/High effort unavailable/);
 });
 
-test('new Conversation speech bypasses a stale low recommendation, retries retain the original effort',async t=>{
+test('new Conversation speech updates the reply context without overriding the selected route on either attempt',async t=>{
   for(const newer of [false,true]){
     const attempts=[];
     let monitors=0,finish;
@@ -185,6 +190,7 @@ test('new Conversation speech bypasses a stale low recommendation, retries retai
       },
       ask:async(context,signal,usage,level)=>{
         attempts.push(level);
+        assert.equal(context.recent.length,newer?2:1);
         if(attempts.length===1)throw Object.assign(Error(),{transient:true});
         return {facts:[],open:[],card:null};
       }
@@ -194,7 +200,7 @@ test('new Conversation speech bypasses a stale low recommendation, retries retai
     s.receive({type:'start',input:'script',advice:true});
     await new Promise(resolve=>{finish=resolve;s.final('What is a retry?')});
     assert.equal(monitors,1);
-    assert.deepEqual(attempts,newer?['astraHigh','astraHigh']:['solLow','solLow']);
+    assert.deepEqual(attempts,['solLow','solLow']);
   }
 });
 
@@ -232,4 +238,34 @@ test('cache share is weighted per model across efforts and excludes incomplete r
   assert.deepEqual(reports[2].counts,{reports:3,complete:2,inputTokens:1000,cachedInputTokens:100,
     outputTokens:40,reasoningOutputTokens:10,share:0.1});
   assert.deepEqual([...s.usageByModel.keys()],['gpt-6.2-sol',astra,luna.model]);
+});
+
+test('Conversation wire carries a verified objective separately and records a capability fallback',async t=>{
+  const objective='Precisamos reduzir os atrasos.';
+  const {client,calls}=recordingClient([
+    {decision:'wait',objective},{decision:'invite_solLow',objective:['bad format']},'drop_contradicted'
+  ]);
+  client.selectModel([luna,listed('gpt-6.2-sol','medium'),listed(astra,'high')]);
+  let finish;
+  const events=[];
+  const s=new Session(e=>{
+    events.push(e);
+    if(e.type==='idle')finish();
+  },{engine:client,delay:0,interval:0});
+  t.after(()=>s.end());
+  s.receive({type:'start',input:'script',advice:true});
+  for(const line of [objective,'E o prazo?'])await new Promise(resolve=>{finish=resolve;s.final(line)});
+  const turns=calls.filter(c=>c.method==='turn/start').map(c=>c.params);
+  assert.equal(turns.length,3);
+  assert.deepEqual(turns[0].outputSchema.properties.objective,{anyOf:[{type:'null'},{type:'string'}]});
+  for(const turn of turns.slice(1)){
+    const context=JSON.parse(turn.input[0].text);
+    assert.equal(context.objective,objective);
+    assert.equal(context.memory?.facts,undefined);
+  }
+  const attempt=events.find(e=>e.type==='thinking'&&e.stage==='answer');
+  assert.equal(attempt.selected,'solLow');
+  assert.equal(attempt.tier,'solMedium');
+  assert.equal(turns[2].effort,'medium');
+  assert.equal(await client.decide('review',{control:s.control},new AbortController().signal),'drop_contradicted');
 });

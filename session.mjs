@@ -1,6 +1,6 @@
 import { checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { monitorModel, lunaEffort, tiers } from './luna.mjs';
+import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
 import { validate } from './advice.mjs';
 import { Speech, isSoundOnly, model } from './audio.mjs';
@@ -196,6 +196,7 @@ export class Session {
     // Re-read folders even on reselection. The files may have changed.
     const source=select(event);
     if(this.folder===event.folder && isDeepStrictEqual(this.source,source))return;
+    this.objective=undefined;
     this.folder=event.folder;
     this.source=source;
     this.memory={facts:[],open:[],prior:[]};
@@ -212,6 +213,7 @@ export class Session {
     if(this.settled || this.paused || !this.recent.length) return;
     // Count time spent connecting or finishing the previous turn toward this burst.
     this.queuedAt ??= this.activity;
+    this.queueStart ??= performance.now();
     this.lastInput=this.activity;
     this.schedule();
   }
@@ -230,7 +232,17 @@ export class Session {
     const recent=this.recent.slice(-12);
     const excerpts=retrieve(this.source,[...recent.slice(-3),this.control.direction].join(' '));
     const context={recent,control:{...this.control,requested:!!this.requested},memory:this.memory,excerpts:excerpts.map(e=>e.text)};
+    if(this.objective)context.objective=this.objective;
     return {context,recent,excerpts,profile:this.control.profile,revision:this.revision};
+  }
+
+  // A monitor can keep listening without ever generating a reply. Only
+  // accept words from that check, never from notes, drafts or later speech.
+  updateObjective(value,recent,freshCount){
+    if(!freshCount || typeof value!=='string')return;
+    if(value==='')this.objective=undefined;
+    else if(value.length<=160 && value.trim() && recent.slice(-freshCount).some(line=>line.includes(value)))
+      this.objective=value;
   }
 
   // A single job owns the entire decision → reply → relevance sequence.
@@ -254,7 +266,8 @@ export class Session {
     };
     for(;;){
       signal.throwIfAborted();
-      this.send({type:'thinking',stage,tier,...route});
+      this.send({type:'thinking',stage,tier,...route,...(tier && job.selected?{selected:job.selected}:{})});
+      const start=performance.now();
       try {
         const result=stage==='answer'
           ? await this.engine.ask(context,signal,usage,tier)
@@ -264,34 +277,39 @@ export class Session {
       } catch(error){
         if(signal.aborted || !error.transient || job.retried)throw error;
         job.retried=true;
-        this.send({type:'retry',text:'Temporary failure. Retrying once…'});
-        await sleep(this.services.backoff ?? 3000,undefined,{signal});
+      } finally {
+        if(!this.closed)this.send({type:'timing',stage,ms:performance.now()-start});
       }
+      this.send({type:'retry',text:'Temporary failure. Retrying once…'});
+      await sleep(this.services.backoff ?? 3000,undefined,{signal});
     }
   }
 
-  async stillRelevant(job,snapshot,card){
+  async discardReason(job,snapshot,card){
     // New words alone cannot invalidate an answer. Bound review work if
     // more audio arrives while Luna itself is checking the candidate.
     for(let i=0;i<2;i++){
       const revision=this.revision;
       const count=revision-snapshot.revision;
-      if(count>this.recent.length)return false;
+      if(count>this.recent.length)return 'overflow';
       const verdict=await this.stage(job,'review',{
         control:this.control,
         earlier:snapshot.recent.slice(-2),
         candidate:{title:card.title,body:card.body,say:card.say,evidence:card.evidence},
         newer:this.recent.slice(-count)
       });
+      job.signal.throwIfAborted();
       if(verdict==='hold')this.setHolding(true);
-      if(verdict!=='show')return false;
-      if(this.revision===revision)return true;
+      if(reviewDrops.includes(verdict))return verdict.slice(5);
+      if(verdict!=='show')return verdict==='hold'?'hold':'drop';
+      if(this.revision===revision)return null;
     }
-    return false;
+    return 'review_limit';
   }
 
   async run() {
-    this.queuedAt=null;
+    if(this.queueStart!=null)this.send({type:'timing',stage:'queue',ms:performance.now()-this.queueStart});
+    this.queuedAt=this.queueStart=null;
     const job=this.job=new AbortController();
     const started=Date.now();
     const previouslyChecked=this.checked;
@@ -305,17 +323,23 @@ export class Session {
         const {context}=this.snapshot();
         const freshCount=Math.min(5,this.segments-this.checked);
         this.checked=this.segments;
-        const route=await this.stage(job,'monitor',{
+        const recent=context.recent.slice(-5);
+        const result=await this.stage(job,'monitor',{
           freshCount,
           ...(solo?{lastReply:this.memory.lastReply,dismissed:this.memory.dismissed}
-            :{facts:context.memory.facts.slice(0,2)}),
-          control:context.control,recent:context.recent.slice(-5),
+            :{facts:context.memory.facts.slice(0,2),objective:this.objective}),
+          control:context.control,recent,
           prior:context.memory.prior,open:context.memory.open,
           excerpts:context.excerpts.slice(0,2)
         });
+        job.signal.throwIfAborted();
+        if(!solo)this.updateObjective(result.objective,recent,freshCount);
+        const route=typeof result==='string'?result:result.decision;
         const [decision,requestedTier]=route.split('_');
-        // Conversation can include speech that arrived after Luna's snapshot.
-        if(covered===this.revision)tier=this.engine.routes?.[requestedTier]??'astraHigh';
+        if(Object.hasOwn(tiers,requestedTier)){
+          job.selected=requestedTier;
+          tier=this.engine.routes?.[requestedTier]??'astraHigh';
+        }
         if(solo){
           if(decision==='hold')this.setHolding(true);
           if(decision==='dismiss'){
@@ -337,13 +361,16 @@ export class Session {
       job.signal.throwIfAborted();
       const snapshot=this.snapshot();
       covered=snapshot.revision;
-      this.queuedAt=null; // The answer includes any speech that arrived during monitoring.
+      this.queuedAt=this.queueStart=null; // The answer includes any speech that arrived during monitoring.
       const requested=this.requested||directed;
       snapshot.context.control.requested=requested;
-      this.checked=this.segments;
+      // Only Luna can capture an objective. Leave speech that arrived
+      // mid-check or before Reply now fresh for the next ordinary monitor.
+      if(solo)this.checked=this.segments;
       this.requested=false;
       this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
       const result=await this.stage(job,'answer',snapshot.context,tier);
+      job.signal.throwIfAborted();
       let validated;
       try {
         validated=validate(result,snapshot);
@@ -354,8 +381,9 @@ export class Session {
       const {facts,open,card}=validated;
       const {prior}=this.memory;
       if(card && (requested || !prior.includes(card.title))) {
-        if(covered!==this.revision && !await this.stillRelevant(job,snapshot,card)){
-          if(!job.signal.aborted)this.send({type:'superseded'});
+        const reason=covered!==this.revision && await this.discardReason(job,snapshot,card);
+        if(reason){
+          if(!job.signal.aborted)this.send({type:'superseded',reason});
           return;
         }
         job.signal.throwIfAborted();
@@ -399,7 +427,7 @@ export class Session {
 
   invalidate() {
     this.revision++;
-    this.queuedAt=null;
+    this.queuedAt=this.queueStart=null;
     this.requested=false;
     this.job?.abort();
     clearTimeout(this.timer);
@@ -422,6 +450,7 @@ export class Session {
     this.invalidate();
     this.audio?.reset();
     this.recent = [];
+    this.objective=undefined;
     this.control = this.source = this.memory = null;
     this.send({type:'ended'});
   }

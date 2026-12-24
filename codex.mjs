@@ -120,6 +120,8 @@ export class Codex {
     const task=(context.control?.profile==='solo'?soloTasks:tasks)[stage];
     const result=await this.infer(task,context,signal,usage);
     if(!task.schema.properties.decision.enum.includes(result?.decision))throw Error('Invalid Luna decision');
+    if(task===tasks.monitor && result.objective!==undefined)
+      return {decision:result.decision,objective:result.objective};
     return result.decision;
   }
 

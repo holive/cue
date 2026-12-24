@@ -470,6 +470,12 @@ function sessionState(){
  return live.audio || (live.active?'Listening':'Starting the microphone…');
 }
 
+const discardLabels={
+ answered:'Point already resolved',contradicted:'Contradicted by a correction',obsolete:'No longer applicable',
+ off_topic:'Topic changed',misleading:'Would mislead',review_limit:'Speech advanced through both reviews',
+ overflow:'Too much speech to review',drop:'Dropped by Luna',hold:'Replies on hold'
+};
+const stages={queue:'Scheduling wait',monitor:'Luna check',answer:'Reply generation',review:'Relevance review'};
 const numberFormat=new Intl.NumberFormat('en');
 function renderDiagnostics(){
  const d=live.stats;
@@ -484,7 +490,12 @@ function renderDiagnostics(){
   quiet:d.quiet,duplicates:d.duplicates,stale:d.stale,rejected:d.rejected,
   replyModel:d.replyModel||'—',monitor:d.monitor||'—',lunaEffort:d.lunaEffort||'—',
   replyEffort:d.replyEffort||'—',
-  ...d.tiers,
+  ...d.tiers,...d.discards,fallbacks:d.fallbacks,
+  ...Object.fromEntries(Object.entries(d.selected).map(([tier,count])=>['pick_'+tier,count])),
+  ...Object.fromEntries(Object.keys(stages).map(stage=>{
+   const sample=d.timings[stage];
+   return ['time_'+stage,sample?duration(sample.total/sample.count)+' · '+sample.count:'—'];
+  })),
   replyUsage:reports(d.replyTokens,d.replyReports),monitorUsage:reports(d.lunaTokens,d.lunaReports),
   total:reports(live.tokens,d.replyReports+d.lunaReports),
   coverage:(d.replyReports+d.lunaReports)+' of '+(d.requests+d.checks+d.reviews),
@@ -532,6 +543,10 @@ $('diagnostics').onclick=()=>{
  const group=(title,items,hint='')=>'<details><summary>'+title+'</summary>'+rows(items)+
   (hint?'<p>'+hint+'</p>':'')+'</details>';
  const mic=live.input==='live';
+ const discardRows={...discardLabels};
+ if(live.profile==='solo'){
+  for(const key of ['answered','contradicted','obsolete','off_topic','misleading'])delete discardRows[key];
+ }else delete discardRows.hold;
  modal('Session',`<div id="stats">
   <button id="sources">${icon('book')}Knowledge base <span data-stat="source"></span>${icon('down')}</button>
   <h3>Diagnostics</h3>
@@ -542,6 +557,11 @@ $('diagnostics').onclick=()=>{
    {segments:'Segments',recent:'Last segment',...(mic?{gaps:'Audio gaps'}:{capture:'Lines played'})})}</div>
   ${live.advice?group('Reply decisions',{checks:'Luna checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
+  ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).map(([key,label])=>['time_'+key,label])),
+   'Each model attempt counts, including retries and discarded drafts. Scheduling wait runs from the first queued input to processing and can overlap a previous call.') : ''}
+  ${live.advice?group('Why drafts were superseded',discardRows) : ''}
+  ${live.advice?group('Routes chosen by Luna',{pick_solLow:'Sol low',pick_solMedium:'Sol medium',pick_astraMedium:'Astra medium',pick_astraHigh:'Astra high',fallbacks:'Tier unavailable'},
+   'Counts per automatic reply attempt, including retries. See Models and usage for actual attempts, including Reply now.') : ''}
   ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
   ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
@@ -608,6 +628,10 @@ function startLive(input,language,advice){
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
  const stats={usage:new Map(),checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
+ stats.selected={...stats.tiers};
+ stats.fallbacks=0;
+ stats.timings={};
+ stats.discards=Object.fromEntries(Object.keys(discardLabels).map(reason=>[reason,0]));
  const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
@@ -648,7 +672,20 @@ function startLive(input,language,advice){
     if(input==='live')listen();
     renderMain();break;
    case 'retry':activity('Retry scheduled');stats.retries++;live.outcome=msg.text;break;
-   case 'superseded':activity('New speech overtook the draft');stats.stale++;break;
+   case 'superseded':{
+    const reason=Object.hasOwn(discardLabels,msg.reason)?msg.reason:'drop';
+    stats.discards[reason]++;
+    stats.stale++;
+    activity('Draft skipped · '+discardLabels[reason]);break;
+   }
+   case 'timing':{
+    if(Object.hasOwn(stages,msg.stage)&&Number.isFinite(msg.ms)&&msg.ms>=0){
+     const sample=stats.timings[msg.stage]??={total:0,count:0};
+     sample.total+=msg.ms;
+     sample.count++;
+    }
+    break;
+   }
    case 'holding':live.holding=msg.holding;break;
    case 'started':
     live.total=msg.total;
@@ -690,6 +727,10 @@ function startLive(input,language,advice){
      stats.replyEffort=msg.effort;
      stats.replyModel=msg.model;
      if(Object.hasOwn(stats.tiers,msg.tier))stats.tiers[msg.tier]++;
+     if(Object.hasOwn(stats.selected,msg.selected)){
+      stats.selected[msg.selected]++;
+      if(msg.selected!==msg.tier)stats.fallbacks++;
+     }
     }
     live.due=0;live.outcome='';live.busy=true;break;
    case 'idle':live.busy=false;break;
