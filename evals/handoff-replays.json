@@ -1,0 +1,527 @@
+[
+  {
+    "phase": "baseline",
+    "referenceCommit": null,
+    "diagnostics": null,
+    "cards": [
+      {
+        "at": "00:13",
+        "model": "Sol",
+        "title": "Test one change at one transfer between teams",
+        "body": "Select one transfer where work often waits. Name one person on the receiving team to accept the work. Measure the time from submission to acceptance before and during the test.",
+        "say": "I’d start with one transfer where work often waits. Let’s name one person to accept the work and see if that reduces the wait."
+      },
+      {
+        "at": "00:47",
+        "model": "Sol",
+        "title": "Friday is a possible target for one transfer",
+        "body": "If Friday is for one transfer, it may be realistic. Name who acts next and what they do. Test whether the receiving team can start without asking for help. If Friday is for all transfers, we do not yet know how much work that requires.",
+        "say": "I think Friday could work for one transfer. I’d count it as ready if the receiving team knows who acts next and can start without asking for help."
+      },
+      {
+        "at": "01:50",
+        "model": "Astra",
+        "title": "Friday is realistic for a one-team trial if the lead approves in time",
+        "body": "Use one real transfer of work to the trial team. Record whether the person who receives the work can start the correct next step without asking for instructions. This tests the goal without requiring other teams to change their procedures.",
+        "say": "I’d aim for Friday if our lead approves in time. Let’s see whether someone on the trial team can start the right next step without asking for instructions."
+      },
+      {
+        "at": "02:08",
+        "model": "Astra",
+        "title": "Confirm who will run the trial and propose Monday at 10 for the review",
+        "body": "The lead must approve the change before the trial starts. Confirm who will run the trial and who will collect feedback. At the review, use the feedback to check whether the team finished without help. Then decide whether to include more teams.",
+        "say": "I suggest we confirm who will run Friday’s trial and who will collect feedback. Let’s meet Monday at 10 to review whether the team finished without help and decide whether to include more teams."
+      },
+      {
+        "at": "02:24",
+        "model": "Sol",
+        "title": "Record where the team needs help for Monday’s review",
+        "body": "If the Friday trial goes ahead, record each step where the team needs help. If the team finishes without help, use Monday’s review to select a second team with a different process to test next.",
+        "say": "For Monday’s review, I’d record any step where the team needed help. If they finish without help, I’d test with a team that works differently before we expand."
+      }
+    ]
+  },
+  {
+    "phase": "1",
+    "referenceCommit": "bd5f4fd9891bf23c1decbf5cfd0c31518912d6a1",
+    "diagnostics": {
+      "segments": 16,
+      "lastTranscriptAt": "02:00",
+      "lunaChecks": 9,
+      "waits": 3,
+      "attempts": 6,
+      "reviews": 6,
+      "superseded": 4,
+      "shown": 2,
+      "lastReplySeconds": 16.2,
+      "meanReplySeconds": 20,
+      "meanStageSeconds": null,
+      "replyAttemptsByTier": {
+        "solLow": 3,
+        "solMedium": 0,
+        "astraMedium": 0,
+        "astraHigh": 3
+      },
+      "replyTokens": 9184,
+      "monitorAndReviewTokens": 9723,
+      "totalTokens": 18907,
+      "usageReports": 21,
+      "estimatedUsd": 0.0874,
+      "memory": null
+    },
+    "cards": [
+      {
+        "at": "02:02",
+        "model": "Astra",
+        "title": "Count everyone who starts the trial, including those who stop",
+        "body": "Record three outcomes: finished without asking for help, finished after asking for help, and did not finish. Calculate the percentage of all participants who finished without asking for help.",
+        "say": "I’d count everyone who starts, including anyone who stops. That gives us a clear measure of how many people can finish without asking for help."
+      },
+      {
+        "at": "02:10",
+        "model": "Sol",
+        "title": "Use the lead’s approval to decide whether the Friday trial can start",
+        "body": "Friday is possible for one team if the lead approves the change before the trial and someone can run it. The Monday review is for the results and the decision about expansion.",
+        "say": "I’ll check whether our lead can approve the change before Friday. If we have approval and someone to run the trial, we can start with one team."
+      }
+    ]
+  },
+  {
+    "phase": "1.5",
+    "referenceCommit": "957b9cc963dfc4c6134c872a9df13cbbc503ee2e",
+    "diagnostics": {
+      "segments": 16,
+      "lastTranscriptAt": "02:00",
+      "lunaChecks": 8,
+      "waits": 1,
+      "attempts": 7,
+      "reviews": 6,
+      "superseded": 0,
+      "shown": 7,
+      "lastReplySeconds": 17.3,
+      "meanReplySeconds": 16.2,
+      "meanStageSeconds": {
+        "queue": 8.4,
+        "monitor": 5.6,
+        "answer": 7.6,
+        "review": 3.2
+      },
+      "replyAttemptsByTier": {
+        "solLow": 5,
+        "solMedium": 2,
+        "astraMedium": 0,
+        "astraHigh": 0
+      },
+      "replyTokens": 11668,
+      "monitorAndReviewTokens": 11497,
+      "totalTokens": 23165,
+      "usageReports": 21,
+      "estimatedUsd": 0.0428,
+      "memory": null
+    },
+    "cards": [
+      {
+        "at": "00:13",
+        "model": "Sol",
+        "title": "Test a named owner for one handoff",
+        "body": "Select one handoff with frequent delays. Name one person on the receiving team to confirm who will do the work and when. Compare the wait from request to work start before and after the test.",
+        "say": "I’d like to test this on one handoff: name a person to confirm who will do the work and when, then check if work starts sooner."
+      },
+      {
+        "at": "00:45",
+        "model": "Sol",
+        "title": "Use the end of next week as a proposed review date",
+        "body": "If the test can start this week, review it at the end of next week. Check whether the receiving team knew the next step without asking. If too few handoffs occur, extend the test.",
+        "say": "I’d suggest the end of next week if we can start this week. I’d check whether the receiving team knew what to do next without asking."
+      },
+      {
+        "at": "01:03",
+        "model": "Sol",
+        "title": "Friday is realistic for a one-team trial if a handoff is due",
+        "body": "For Friday, aim to have one team ready to test one handoff. State the next step in the handoff. If a real handoff occurs by Friday, check whether the recipient knows what to do without asking. If none occurs, report that the trial is ready but not yet tested.",
+        "say": "I think Friday is realistic if we aim to have one team ready for a trial. If a real handoff happens by then, we can check whether the recipient knows what to do next without asking."
+      },
+      {
+        "at": "01:17",
+        "model": "Sol",
+        "title": "Approval determines whether the trial can start by Friday",
+        "body": "Confirm who can approve the trial with one team. If approval does not come by Friday, report that the trial is ready only if preparation is complete. Do not report it as approved or started.",
+        "say": "I’d keep Friday as the target for one team, but I’d separate being ready to start from having approval to start."
+      },
+      {
+        "at": "01:27",
+        "model": "Sol",
+        "title": "The lead handles approval",
+        "body": "The lead handles approval for the change. When you check the calendar, look for time to review the trial with one team before Friday.",
+        "say": "I’ll check whether our lead has time to review the one-team trial before Friday."
+      },
+      {
+        "at": "02:06",
+        "model": "Sol",
+        "title": "Name a trial owner and review the result before expanding",
+        "body": "Confirm who will run the trial and who will collect feedback. Set a review time after the team has had a chance to finish. At the review, check if the team finished without asking for help.",
+        "say": "I’d like us to name who will run the trial, confirm who will collect feedback, and set a time to review whether the team finished without asking for help."
+      },
+      {
+        "at": "02:23",
+        "model": "Sol",
+        "title": "Use Monday to decide whether to expand only if the trial is complete",
+        "body": "If the team has not finished by Monday, use the review to check progress. No requests for help before the team finishes do not show that it can finish without help.",
+        "say": "I’d keep the Monday review. If the team is still working, I’ll use it to check progress and wait for the result before we decide whether to expand."
+      }
+    ]
+  },
+  {
+    "phase": "2",
+    "referenceCommit": "1bc99cdc4a47604751df354ff455c613e01850e8",
+    "diagnostics": {
+      "segments": 16,
+      "lastTranscriptAt": "01:07",
+      "lunaChecks": 9,
+      "waits": 2,
+      "attempts": 7,
+      "reviews": 3,
+      "superseded": 0,
+      "shown": 7,
+      "lastReplySeconds": 17.6,
+      "meanReplySeconds": 15.9,
+      "meanStageSeconds": {
+        "queue": 6.8,
+        "monitor": 6.3,
+        "answer": 7.9,
+        "review": 3.4
+      },
+      "replyAttemptsByTier": {
+        "solLow": 6,
+        "solMedium": 1,
+        "astraMedium": 0,
+        "astraHigh": 0
+      },
+      "replyTokens": 12399,
+      "monitorAndReviewTokens": 10503,
+      "totalTokens": 22902,
+      "usageReports": 19,
+      "estimatedUsd": 0.0444,
+      "memory": null
+    },
+    "cards": [
+      {
+        "at": "00:24",
+        "model": "Sol",
+        "title": "Test if the receiving team can start without asking",
+        "body": "For the next handoff, record the next action and who must do it. Ask the receiving team to use only that record to start the work. Note what information they still need.",
+        "say": "I’d test this on the next handoff. I’ll write down who does what next, then see if the receiving team can start without asking for more information."
+      },
+      {
+        "at": "00:40",
+        "model": "Sol",
+        "title": "Friday only needs to be the start of the trial",
+        "body": "For a Friday start, select one team and one real handoff. Prepare the handoff instructions and confirm when the receiving team can use them. If no handoff can occur by Friday, use Friday as the date to finish preparation, not as the test date.",
+        "say": "I’d aim to have one team ready to try one real handoff by Friday. If the handoff happens later, I’d call Friday the preparation date."
+      },
+      {
+        "at": "00:48",
+        "model": "Sol",
+        "title": "Friday depends on approval for the trial",
+        "body": "A Friday trial is possible if the person who can approve the change can authorize a trial with one team before it starts. Confirm who can give approval and whether it must cover more than one team.",
+        "say": "I’d keep Friday as a possible start. First, I’d confirm who can approve a trial with one team and whether they can do it in time."
+      },
+      {
+        "at": "00:50",
+        "model": "Sol",
+        "title": "An open calendar slot does not confirm approval by Friday",
+        "body": "Ask the lead what they need to approve the trial. Confirm when they can make the decision. Their calendar shows when they can meet, not when they can decide.",
+        "say": "When I check the calendar, I’ll also ask what the lead needs to approve the trial and when they can decide."
+      },
+      {
+        "at": "00:51",
+        "model": "Sol",
+        "title": "A successful trial supports expansion only to teams with the same handoff",
+        "body": "One team can complete the trial without asking what to do next. That result does not cover teams with different handoffs. Before expansion, compare who receives the work and what they need to start.",
+        "say": "Before we expand, I’d compare the handoffs. If another team needs different information to start, I’d test that handoff too."
+      },
+      {
+        "at": "00:51",
+        "model": "Sol",
+        "title": "The trial passes if each person takes the correct next step without asking",
+        "body": "Use a normal case. Before the trial, record who must act at each handoff and what action they must take. Compare what each person does with that record.",
+        "say": "I’d call it a pass if each person in the trial takes the correct next step without asking or getting a reminder."
+      },
+      {
+        "at": "01:21",
+        "model": "Sol",
+        "title": "Use Monday to decide on expansion only if the trial is complete",
+        "body": "If the team has not finished by Monday, use the review for a status update. Before the review, check whether the team finished and whether it needed help.",
+        "say": "I’d keep the Monday review. If the team hasn’t finished, I’d use it to check progress and wait for the result before deciding whether to expand."
+      }
+    ]
+  },
+  {
+    "phase": "2.1",
+    "referenceCommit": "b3d19b2e24929971f03f1a3fe29a8053fc8ccfb7",
+    "diagnostics": {
+      "segments": 16,
+      "lastTranscriptAt": "02:00",
+      "lunaChecks": 9,
+      "waits": 4,
+      "attempts": 5,
+      "reviews": 6,
+      "superseded": 0,
+      "shown": 5,
+      "lastReplySeconds": 18.3,
+      "meanReplySeconds": 17.4,
+      "meanStageSeconds": {
+        "queue": 7.5,
+        "monitor": 7,
+        "answer": 7.7,
+        "review": 2.5
+      },
+      "replyAttemptsByTier": {
+        "solLow": 4,
+        "solMedium": 1,
+        "astraMedium": 0,
+        "astraHigh": 0
+      },
+      "replyTokens": 8730,
+      "monitorAndReviewTokens": 13411,
+      "totalTokens": 22141,
+      "usageReports": 20,
+      "estimatedUsd": 0.0325,
+      "memory": {
+        "problemSegment": 9,
+        "outcomeSegment": 3,
+        "problemKept": 7,
+        "problemReplaced": 1,
+        "outcomeKept": 7,
+        "outcomeReplaced": 1,
+        "problemCleared": 0,
+        "outcomeCleared": 0,
+        "invalidUpdates": 0,
+        "lastReplySources": [
+          9,
+          3
+        ]
+      }
+    },
+    "cards": [
+      {
+        "at": "00:15",
+        "model": "Sol",
+        "title": "Test a named contact for one handover",
+        "body": "Select one recent delayed handover. Check when the sending team marked the work ready and when the receiving team started it. If work waited because no one took responsibility, assign one contact on the receiving team. Compare the time from ready to start before and after the test.",
+        "say": "I’d like to check where one recent handover stalled. If no one knew who should take it, I’d test a named contact and measure how long the work waits before it starts."
+      },
+      {
+        "at": "00:54",
+        "model": "Sol",
+        "title": "Aim for one tested handover by Friday",
+        "body": "If both teams can test one handover by Friday, that is a realistic target. For that handover, make it clear who acts next, what they do, and when they start. Give the receiving team a real example. Check that they can start without asking for instructions.",
+        "say": "I’d aim for one handover we can test by Friday. I’d call it ready when the receiving team can start the next step without asking for instructions."
+      },
+      {
+        "at": "01:14",
+        "model": "Sol",
+        "title": "A trial with one team does not show that the same steps work for other teams",
+        "body": "We do not know if the other teams follow the same steps. Compare a recent handover from the trial team with one from another team. Check who acts next and what information they need to start.",
+        "say": "I don’t know if the steps are the same. I’d keep the Friday trial to one team and compare a recent handover from another team before we use those steps elsewhere."
+      },
+      {
+        "at": "01:34",
+        "model": "Sol",
+        "title": "Friday is feasible only if the lead can approve the trial in time",
+        "body": "Check when the lead can decide, not only when they can meet. Set the latest approval time that still lets the team test whether the receiver knows what to do next without asking.",
+        "say": "I’ll check whether our lead can approve the one-team trial early enough for us to test the handover by Friday."
+      },
+      {
+        "at": "02:04",
+        "model": "Sol",
+        "title": "Check whether the team completes the trial correctly without help",
+        "body": "The team can finish without asking for help and still miss a required step. Before the trial, agree on what a correct result looks like. At the review, check the result against that standard and use the feedback to check whether the team needed help.",
+        "say": "I’d confirm who runs the trial, who collects feedback, and when we’ll review it. I’d check both that the result is correct and that the team got there without help."
+      }
+    ]
+  },
+  {
+    "phase": "2.2",
+    "referenceCommit": "33518938185275df0ad10f978ae293e9c99a723b",
+    "diagnostics": {
+      "segments": 16,
+      "lastTranscriptAt": "03:12",
+      "lunaChecks": 9,
+      "waits": 3,
+      "attempts": 6,
+      "reviews": 3,
+      "superseded": 0,
+      "shown": 6,
+      "lastReplySeconds": 17.8,
+      "meanReplySeconds": 14.5,
+      "meanStageSeconds": {
+        "queue": 7.3,
+        "monitor": 5.3,
+        "answer": 7.7,
+        "review": 2
+      },
+      "replyAttemptsByTier": {
+        "solLow": 5,
+        "solMedium": 1,
+        "astraMedium": 0,
+        "astraHigh": 0
+      },
+      "replyTokens": 10820,
+      "monitorAndReviewTokens": 11008,
+      "totalTokens": 21828,
+      "usageReports": 18,
+      "estimatedUsd": 0.0391,
+      "memory": {
+        "problemSegment": 1,
+        "outcomeSegment": 3,
+        "problemKept": 8,
+        "problemReplaced": 0,
+        "outcomeKept": 7,
+        "outcomeReplaced": 1,
+        "problemCleared": 0,
+        "outcomeCleared": 0,
+        "invalidUpdates": 0,
+        "lastReplySources": [
+          1,
+          3
+        ]
+      }
+    },
+    "cards": [
+      {
+        "at": "00:13",
+        "model": "Sol",
+        "title": "Test a simpler transfer between teams",
+        "body": "Select one frequent transfer. Have the receiving team specify what it needs to start work. Compare the time from transfer to start for similar work before and during the test. Check for rework that could cancel any time savings.",
+        "say": "I’d start with one frequent transfer. Let’s agree on what the receiving team needs to start, then check whether work starts sooner without more rework."
+      },
+      {
+        "at": "00:43",
+        "model": "Sol",
+        "title": "Friday is realistic for a test if both teams are available",
+        "body": "Use one transfer to test whether the team that receives the work can identify and start the next step without asking. A written procedure alone does not show this. A Friday date for all teams depends on the number of transfers and team availability.",
+        "say": "I think Friday is realistic for one test if both teams are available. I would not promise that all teams will be ready until we know which transfers are in scope."
+      },
+      {
+        "at": "00:55",
+        "model": "Sol",
+        "title": "For Friday, prepare one team to test one transfer",
+        "body": "Have one team prepare a real transfer with the next action, the person responsible, and the information they need. If the receiving team is available Friday, observe whether they can start without asking for clarification.",
+        "say": "I’d aim to have one team ready for a trial by Friday. If the receiving team is available, we can see whether they can start the next step without asking around."
+      },
+      {
+        "at": "01:28",
+        "model": "Sol",
+        "title": "Confirm if the Friday trial needs approval",
+        "body": "Friday can remain the target for a trial with one team. If the trial needs approval, the lead must give it before the trial starts. If approval is only for the wider change, the trial can inform that decision.",
+        "say": "When I check the lead’s calendar, I’ll confirm whether we need approval for the trial or only for the wider change."
+      },
+      {
+        "at": "02:12",
+        "model": "Sol",
+        "title": "The trial works if the receiving team takes the correct next action without help",
+        "body": "Use a real transfer. Check whether the person who receives the work takes the correct next action without asking someone what to do. Record any questions and delays before deciding whether to expand.",
+        "say": "I’d call the trial successful if the person who gets the work can take the correct next action without asking what to do. I’d also note any delays."
+      },
+      {
+        "at": "03:19",
+        "model": "Sol",
+        "title": "Measure wait time as well as requests for help",
+        "body": "The team can finish without help and still lose time between teams. Record the time from transfer to the next action. Compare it with a similar transfer under the current process. If no comparison is available, report the wait without claiming it decreased.",
+        "say": "I’d also track how long it takes for the next team to act. No one may ask for help, but we could still have the same delay.",
+        "why": "Feedback shows whether people asked for help. The time before the next action shows whether the trial reduced the delay.",
+        "evidence": "If they can finish without asking for help. I can collect that feedback."
+      }
+    ]
+  },
+  {
+    "phase": "2.3",
+    "referenceCommit": "56317a87714c7a4def2e50143cba9a3d1c971408",
+    "diagnostics": {
+      "segments": 16,
+      "lastTranscriptAt": "02:00",
+      "lunaChecks": 8,
+      "waits": 1,
+      "attempts": 7,
+      "reviews": 7,
+      "superseded": 2,
+      "supersededByReason": {
+        "topicChanged": 1,
+        "wouldMislead": 1
+      },
+      "shown": 5,
+      "lastReplySeconds": 22.3,
+      "meanReplySeconds": 18.8,
+      "meanStageSeconds": {
+        "queue": 7.3,
+        "monitor": 5.8,
+        "answer": 8.4,
+        "review": 4
+      },
+      "replyAttemptsByTier": {
+        "solLow": 4,
+        "solMedium": 3,
+        "astraMedium": 0,
+        "astraHigh": 0
+      },
+      "replyTokens": 13194,
+      "monitorAndReviewTokens": 13370,
+      "totalTokens": 26564,
+      "usageReports": 22,
+      "estimatedUsd": 0.0467,
+      "memory": {
+        "problemSegment": 1,
+        "outcomeSegment": 3,
+        "problemKept": 7,
+        "problemReplaced": 0,
+        "outcomeKept": 6,
+        "outcomeReplaced": 1,
+        "problemCleared": 0,
+        "outcomeCleared": 0,
+        "invalidUpdates": 0,
+        "lastReplySources": [
+          1,
+          3
+        ]
+      }
+    },
+    "cards": [
+      {
+        "at": "00:14",
+        "model": "Sol",
+        "title": "Find where work waits before changing the process",
+        "body": "Review a recent delayed handoff with both teams. Compare when the work was ready, when the next team had what it needed, and when that team started.",
+        "say": "I’d start with one delayed handoff. If the next team had everything it needed but still couldn’t start, a better handoff checklist won’t fix the wait."
+      },
+      {
+        "at": "01:16",
+        "model": "Sol",
+        "title": "Friday is realistic for a trial if approval comes in time",
+        "body": "If approval comes in time, limit Friday’s trial to one handoff. Check if the receiving team can identify and start the next step without asking.",
+        "say": "Friday looks realistic for one handoff if approval comes in time. The test is whether the receiving team can start the next step without asking."
+      },
+      {
+        "at": "01:34",
+        "model": "Sol",
+        "title": "Confirm when the lead can decide",
+        "body": "A free time on the lead’s calendar does not confirm when the lead can approve the change. Confirm what the lead needs to review and whether they can decide before the trial.",
+        "say": "The calendar shows when the lead is free. We still need to know what they need to review and whether they can decide before Friday’s trial."
+      },
+      {
+        "at": "01:58",
+        "model": "Sol",
+        "title": "A trial passes when the receiving team can act without asking",
+        "body": "Use a real handoff to check whether the receiving team knows who acts next and what to do, without asking. Record the time from handoff to first action and compare it with a similar handoff before the trial, if that time is known.",
+        "say": "The trial works if the receiving team knows who acts next and starts without asking. Compare the wait with a similar handoff to see if the change also saves time."
+      },
+      {
+        "at": "02:20",
+        "model": "Sol",
+        "title": "Check a different handoff before expanding",
+        "body": "If the trial team finishes without help, the result applies to its workflow. Before expanding, check whether a team with a different handoff can identify its next action and who does it without help.",
+        "say": "If the trial passes, let’s use Monday’s review to identify one handoff that works differently and check it before expanding."
+      }
+    ]
+  }
+]

@@ -2,6 +2,8 @@
 
 A private, silent thinking partner for working alone or talking with others. Cue never speaks, posts to a call or labels speakers on a mixed microphone.
 
+[See what Cue said in seven replays of the same conversation](evals/README.md), including where it missed the point and how long replies took.
+
 ## Run
 
 Use Node 20+ (tested on 26.7), npm and desktop Chrome. From this directory:
