@@ -5,7 +5,7 @@ export function replySchema(solo,excerpts=[]){
  return object({
   facts:list,open:list,
   card:{anyOf:[{type:'null'},object({
-    title:string,body:string,...(solo?{}:{say:string}),why:string,evidence:string,alternatives:list,
+    title:string,body:{type:'string',pattern:'\\S'},...(solo?{}:{say:string}),why:string,evidence:string,alternatives:list,
     reference:{type:'integer',enum:[0,...excerpts.map((_,i)=>i+1)]}
   })]}
 });
@@ -16,6 +16,7 @@ export const soloPolicy=`Solo thinking partner. The speaker's own English or Bra
 const common=`Prioritize control.direction. In Direct reply, lead with your answer or solution. Explain the key constraint or tradeoff. Avoid mere coaching or restatement. If uncertain, answer conditionally and name the unknown. Never invent commitments or speakers.
 Prefer later corrections over memory. Keep hypotheses distinct from facts. Update facts and open from speech only (each list ≤8 strings, ≤160 chars each). Remove answered questions and rejected hypotheses.
 Return card:null for repetition, small talk or nothing useful. An unfinished sentence doesn't invalidate earlier complete ideas. If control.requested, answer now even if repeating.
+Every card needs a nonblank body. For a one-line request, use a short title and put the requested line alone in body. Keep explanations in why.
 Character limits: title 100 (conclusion), body 520 (reasoning), why 320 (rationale). Give evidence as an exact substring of one recent segment (≤200 chars). Give two distinct alternatives with tradeoffs (≤200 chars each). Use reference 0 unless a 1-based excerpt supports the card. Attribute notes and flag conflicts.
 Match the latest substantive speech language in all reply fields, even after switches. Keep JSON keys unchanged. Use active voice and one term per concept. Keep code identifiers, commands, paths, literals and quoted evidence exact.
 English: follow ASD-STE100 Issue 9. Use approved words, meanings and parts of speech, precise technical names and verbs, no idioms. Conditions first. One action per instruction (≤20 words), one topic per descriptive sentence (≤25 words).

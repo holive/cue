@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validate, ReplyValidationError } from '../advice.mjs';
+import { replySchema, validate, ReplyValidationError } from '../advice.mjs';
 import { Session } from '../session.mjs';
 
 const context={recent:['The first line.', 'Two open tabs.'],excerpts:[],profile:'solo'};
@@ -83,4 +83,23 @@ test('a late rejection names the last segment the writer saw, not the newest spe
   });
   assert.ok(!events.some(e=>e.type==='advice'));
   assert.deepEqual(s.memory,{facts:[],open:[],prior:[]});
+});
+
+test('reply schemas and validation require a nonblank body even for one-line answers',()=>{
+  const code='[...changes.keys()].sort((a, b) => a - b)';
+  for(const profile of ['solo','conversation']){
+    const schema=replySchema(profile==='solo');
+    const {body}=schema.properties.card.anyOf[1].properties;
+    const pattern=new RegExp(body.pattern);
+    const reply=text=>({...result,card:{...card,title:'Numeric order',body:text}});
+    const ctx={...context,profile};
+    for(const blank of ['','   ','\n\t']){
+      assert.equal(pattern.test(blank),false);
+      assert.throws(()=>validate(reply(blank),ctx),/Body is blank/);
+    }
+    for(const text of [code,'First line\nSecond line']){
+      assert.ok(pattern.test(text));
+      assert.equal(validate(reply(text),ctx).card.body,text);
+    }
+  }
 });
