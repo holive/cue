@@ -93,9 +93,17 @@ printf '%s\n' 'Friday is reserved for the trial.' > knowledge/trial/scope.md
 
 Select **Local · trial**. Direct text/Markdown files only, 1 MB total per folder. Keep one fact per line. Retrieval ranks shared words locally and may miss synonyms. References display the actual file or note, line and excerpt. Switching sources drops derived memory. Previously saved cards keep their original evidence.
 
-With advice enabled, OpenAI receives up to 12 recent segments, bounded facts, unresolved questions, previous suggestion titles, steering, and up to three matching 500-character excerpts. No audio leaves the Mac. The model treats speech and documents as data. Check suggestions against evidence, as exact quote validation cannot guarantee sound reasoning or eliminate prompt injection.
+With advice enabled, OpenAI receives up to 12 recent segments, bounded facts, unresolved questions, previous suggestion titles, the last displayed reply, steering, and up to three matching 500-character excerpts. No audio leaves the Mac. The model treats speech and documents as data. Check suggestions against evidence, as exact quote validation cannot guarantee sound reasoning or eliminate prompt injection.
 
 Live skips punctuation-only clips and recognized sound labels such as `[BLANK_AUDIO]`, `(keyboard typing)` and `[Música de fundo]` before updating the transcript or contacting Luna. See **Session → Input and reliability → Non-speech clips skipped**. Whisper still runs locally on those clips. Cue keeps clips with words alongside a sound label. Lyrics, background conversations and invented words can still trigger checks.
+
+## Conversation memory
+
+Cue asks the reply model to keep the current spoken objective first in its existing facts list. Luna receives up to two leading facts alongside the number of new segments. The reply model sees the last displayed title and explanation to help it recognize repeated advice. A changed constraint or deeper question can still warrant a reply. Use **Reply now** to ask again.
+
+Facts can update even when the reply model returns no card. A Luna wait alone does not create new facts. If speech advances during generation, a reviewed card can still appear without replacing the saved facts with its earlier draft. Goals can be missed or go stale.
+
+To check this behavior, run **Replay demo lines** in Conversation with General selected. When the team proposes finishing without help, look for a useful way to check whether delays also fell. A good answer can acknowledge both goals. Check that a new approval requirement gets attention and that Cue avoids repeating an unchanged Friday proposal. The replay uses real model calls and results can vary.
 
 ## Two-model workflow
 

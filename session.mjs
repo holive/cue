@@ -306,7 +306,9 @@ export class Session {
         const freshCount=Math.min(5,this.segments-this.checked);
         this.checked=this.segments;
         const route=await this.stage(job,'monitor',{
-          ...(solo?{freshCount,lastReply:this.memory.lastReply,dismissed:this.memory.dismissed}:{}),
+          freshCount,
+          ...(solo?{lastReply:this.memory.lastReply,dismissed:this.memory.dismissed}
+            :{facts:context.memory.facts.slice(0,2)}),
           control:context.control,recent:context.recent.slice(-5),
           prior:context.memory.prior,open:context.memory.open,
           excerpts:context.excerpts.slice(0,2)
@@ -358,11 +360,12 @@ export class Session {
         }
         job.signal.throwIfAborted();
         this.send({type:'advice',card,...tiers[tier],version:this.version??0});
-        this.memory={...this.memory,facts,open,prior:[...prior,card.title].slice(-8)};
-        if(solo){
-          const {title,body,alternatives,why}=card;
-          this.memory.lastReply={title,body,alternatives,why};
-        }
+        // A review approves the card for display. Its older snapshot can
+        // miss a correction, so only refresh Conversation facts when current.
+        const {title,body,alternatives,why}=card;
+        const lastReply=solo?{title,body,alternatives,why}:{title,body};
+        this.memory={...this.memory,...(solo||covered===this.revision?{facts,open}:{}),
+          prior:[...prior,title].slice(-8),lastReply};
       } else {
         this.send({type:'quiet',duplicate:!!card});
         if(covered===this.revision)this.memory={...this.memory,facts,open,prior};

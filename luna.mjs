@@ -33,9 +33,9 @@ _astraHigh only for exceptionally hard problems. Judge follow-ups in context.`,
 }
 
 export const tasks={
-  monitor:monitor(`Judge latest speech against context, prior replies and focus.
-invite for a substantive question, counterpoint, solution, overlooked risk, faulty assumption or correction, even mid-monologue without a question or pause.
-wait for greetings, filler, repetition, answered points or insufficient context.`,['invite','wait']),
+  monitor:monitor(`Judge the last freshCount new segments in context. At zero reassess steering and notes. New speech supersedes stale facts.
+invite for unanswered questions, overlooked risks, plans that miss a stated goal, solutions or changed implications even mid-monologue.
+wait for filler, insufficient context or paraphrases of prior advice. Allow deeper follow-ups.`,['invite','wait']),
   review:task(`show if the candidate still helps after newer speech, including elaboration. drop if answered, misleading, invalidated by correction or off topic. Never rewrite.`,['show','drop'])
 };
 
