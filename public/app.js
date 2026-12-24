@@ -1,5 +1,6 @@
 import { Microphone } from './mic.js';
 import { SessionClock } from './clock.js';
+import { soloReplays, replayChecks } from './replays.js';
 let live=null;
 import { topics, lines, bases, referenceIndex, modes } from "./data.js";
 const $=id=>document.getElementById(id);
@@ -152,7 +153,7 @@ function setControls(){
    $('replyNow').hidden=!live.model;
    $('replyNow').disabled=!running||live.busy||!live.transcript.length;
    if($('modal').open && $('stats'))renderDiagnostics();
-   $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.input==='solo-demo'?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.model?'':live.status,live.audio,live.gap,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome].filter(Boolean).join(' · ');
+   $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.replay?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.model?'':live.status,live.audio,live.gap,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome].filter(Boolean).join(' · ');
  }
  $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
 }
@@ -168,7 +169,11 @@ function togglePause(){if(ended)return;if(live)return pauseLive();if(!running&&i
 $('pause').onclick=togglePause;
 $('focus').onclick=()=>{focusMode=!focusMode;setControls();if(live)renderLive();if(!focusMode)renderFeed()};
 $('prev').onclick=()=>change(idx-1);
-$('next').onclick=()=>live?send({type:'next'}):change(idx+1);
+$('next').onclick=()=>{
+ if(!live)return change(idx+1);
+ live.manual=true;
+ send({type:'next'});
+};
 $('talk').onclick=()=>{tab='talk';renderFeed()};
 $('saved').onclick=()=>{tab='saved';renderFeed()};
 $('speed').onclick=()=>{const rates=[1,1.5,2,0.5];rate=rates[(rates.indexOf(rate)+1)%rates.length];setControls()};
@@ -285,7 +290,7 @@ $('listenNow').onclick=()=>startLive('live',$('homeLanguage').value,true);
 $('localStart').onclick=()=>startLive('live',$('homeLanguage').value,false);
 $('replays').onclick=()=>{
  $('live').click();
- $('input').value='solo-demo';
+ $('input').value='solo-peak';
  $('language').value=$('homeLanguage').value;
  $('input').onchange();
 };
@@ -414,7 +419,7 @@ function showLatest(log){
 function appendScriptLine(text){
  const entry=document.createElement('article');
  entry.className='reply scripted';
- entry.innerHTML='<div class="byline"><strong>Programmer · scripted</strong><time>'+time(seconds)+'</time></div><p class="analysis"></p>';
+ entry.innerHTML='<div class="byline"><strong>Programmer · Scripted line '+live.stats.segments+'</strong><time>'+time(seconds)+'</time></div><p class="analysis"></p>';
  entry.lastElementChild.textContent=text;
  appendEntry(entry);
 }
@@ -513,11 +518,30 @@ function renderDiagnostics(){
   total:reports(live.tokens,d.replyReports+d.lunaReports),
   coverage:(d.replyReports+d.lunaReports)+' of '+(d.requests+d.checks+d.reviews),
   source:bases[base].name,profile:live.profile==='solo'?'Solo':'Conversation',
-  input:{live:'Microphone',script:'Demo replay',correction:'Friday replay','solo-demo':'Programming replay'}[live.input],
+  input:live.replay?.name??{live:'Microphone',script:'Team handoff',correction:'Friday replay'}[live.input],
   capture:live.input==='live'?(live.active?'On':'Off'):d.segments+' / '+(live.total??'—'),
   audio:time(d.bytes/32000),filtered:d.filtered,gaps:d.gaps,retries:d.retries,errors:d.errors,
   sessions:d.sessions??'—',recent:d.lastSegment==null?'—':time(d.lastSegment)
  };
+ const checks=$('replayChecks');
+ if(checks){
+  const changed=live.manual || base!==0;
+  const summary=live.complete&&!changed&&!d.errors&&live.model
+   ? replayChecks(live.replay.turns,d.outcomes) : null;
+  checks.querySelector('dl').hidden=!summary;
+  if(summary){
+   Object.assign(values,summary);
+   const reported=d.lunaReports+d.replyReports;
+   values.tokensPerLine=reported&&reported===d.checks+d.requests+d.reviews
+    ? numberFormat.format(Math.round(live.tokens/d.segments)) : '—';
+  }
+  const note=changed?'Run again on General without pausing, skipping, steering or requesting a reply.'
+   : d.errors||live.offline?'This run had a session issue. Retry before comparing results.'
+   : !summary?'Checks appear after the last decision. Let the script play automatically.'
+   : 'Time includes scheduling for questions with replies. Tokens include all calls. Check each reply for accuracy.';
+  const hint=checks.querySelector('p');
+  if(hint.textContent!==note)hint.textContent=note;
+ }
  const panel=$('stats');
  panel.querySelectorAll('[data-stat]').forEach(node=>{
   const value=String(values[node.dataset.stat]??'');
@@ -568,6 +592,11 @@ $('diagnostics').onclick=()=>{
   <p id="sessionIssue" hidden>Latest issue · <span data-stat="issue"></span></p>
   <div class="totals">${rows(live.advice?{segments:'Segments',shown:'Replies shown',latency:'Last reply time'}:
    {segments:'Segments',recent:'Last segment',...(mic?{gaps:'Audio gaps'}:{capture:'Lines played'})})}</div>
+  ${live.replay&&live.advice?`<details id="replayChecks"><summary>Replay checks</summary>${rows({
+   answered:'Questions with a reply',missed:'Missed question lines',interrupted:'Replies during holds',interruptLines:'Interrupted lines',
+   ...(live.replay.turns.includes('open')?{offered:'Unprompted reply lines'}:{}),questionTime:'Mean wait for an answer',
+   tokensPerLine:'Tokens per scripted line'
+  })}<p></p></details>`:''}
   ${live.advice?group('Reply decisions',{checks:'Luna checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
   ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).map(([key,label])=>['time_'+key,label])),
@@ -592,23 +621,28 @@ $('replyNow').onclick=()=>{
  if(!live?.model||live.busy||!running)return;
  $('replyNow').disabled=true;
  $('steerToggle').click();
+ live.manual=true;
  send({type:'reply'});
 };
 
 $('live').onclick=()=>{
- modal('Start a session','<label class="setting">Mode<select id="profile"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label><p id="profileHint"></p><label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="solo-demo">Replay demo live</option><option value="script">Replay demo lines</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
- const profile=$('profile');
+ modal('Start a session','<label class="setting">Mode<select id="profile"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label><p id="profileHint"></p><label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="solo-peak">Replay demo lines</option><option value="solo-demo">Replay demo live</option><option value="script">Replay team handoff</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
+ const profile=$('profile'),input=$('input');
  profile.onchange=()=>{
-  if(profile.value==='conversation'&&$('input').value==='solo-demo')$('input').value='script';
-  $('profileHint').textContent=$('input').value==='solo-demo'
-   ? 'A programmer investigates duplicate orders. Five scripted lines, no microphone. Codex replies live. Choose Português for the Brazilian Portuguese script, or Auto for English.'
+  if(profile.value==='conversation'&&soloReplays[input.value])input.value='script';
+  if(profile.value==='solo'&&['script','correction'].includes(input.value))input.value='solo-peak';
+  const replay=soloReplays[input.value];
+  $('profileHint').textContent=replay
+   ? replay.hint+' No microphone. Auto plays English. Choose Português for Brazilian Portuguese.'
+   : input.value==='script'?'The original 16-line conversation about delays between teams. English only.'
+   : input.value==='correction'?'Three lines about what is due Friday. English only.'
    : profile.value==='solo'
    ? 'Think aloud or ask questions directly. Say “let me finish” to hold replies, then ask for input when ready.'
    : 'Get private advice and suggested wording while talking with others. Only the on-screen controls steer Cue.';
  };
  profile.onchange();
- $('input').onchange=()=>{
-  if($('input').value!=='live')profile.value=$('input').value==='solo-demo'?'solo':'conversation';
+ input.onchange=()=>{
+  if(input.value!=='live')profile.value=soloReplays[input.value]?'solo':'conversation';
   profile.onchange();
  };
  $('begin').onclick=()=>startLive($('input').value,$('language').value,true);
@@ -624,6 +658,8 @@ function resetPending(){
 }
 function updateControl(event){
  if(!live)return;
+ // Pausing to read a finished run doesn't change the result.
+ if(!['pause','resume'].includes(event.type)||!live.complete||live.busy||live.due)live.manual=true;
  resetPending();
  send({...event,version:++live.version});
 }
@@ -649,7 +685,9 @@ function startLive(input,language,advice){
  stats.fallbacks=0;
  stats.timings={};
  stats.discards=Object.fromEntries(Object.keys(discardLabels).map(reason=>[reason,0]));
- const session=live={stats,profile,input,advice,ws,clock:new SessionClock(),mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
+ const replay=soloReplays[input];
+ if(replay&&advice)stats.outcomes=[];
+ const session=live={stats,profile,input,replay,advice,ws,clock:new SessionClock(),mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
  $('suggestion').setAttribute('role','log');
@@ -722,7 +760,7 @@ function startLive(input,language,advice){
     if(base)sourceChanged();
     if(live.status==='Connecting…')live.status='Checking Codex…';
     if(input==='live')listen();
-    else if(input==='solo-demo')send({type:'next'});
+    else if(replay)send({type:'next'});
     else {
      send({type:'next'});
      live.timer=setInterval(()=>{if(live===session&&running&&!session.complete)send({type:'next'})},8000);
@@ -731,7 +769,7 @@ function startLive(input,language,advice){
    case 'complete':live.complete=true;clearInterval(live.timer);break;
    case 'final':
     stats.segments++;stats.lastSegment=seconds;
-    if(input==='solo-demo')appendScriptLine(msg.text);
+    if(replay)appendScriptLine(msg.text);
     live.transcript.push([seconds,msg.text]);
     if(live.transcript.length>150)live.transcript.shift();
     renderFeed();break;
@@ -789,7 +827,10 @@ function startLive(input,language,advice){
     appendReply(msg.card,msg.model);
     activity('Reply shown'+(live.stage==='review'?' after a relevance check':''));break;
   }
-  if(input==='solo-demo'){
+  if(replay){
+   if(advice&&!session.manual&&['advice','wait','quiet'].includes(msg.type)){
+    stats.outcomes.push({line:stats.segments,seconds:msg.type==='advice'?seconds-stats.lastSegment:null});
+   }
    clearTimeout(session.timer);
    // Leave room to read each response. A wait decision, missing model,
    // or transcript-only run must also advance without a click.

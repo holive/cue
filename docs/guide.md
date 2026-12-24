@@ -102,21 +102,24 @@ Select **Local · trial**. Cue reads text and Markdown files directly in that fo
 
 ## Replays and checks
 
-Open **Replay options** and choose an **Input**. All three replays use scripted text. You can try them without a microphone or Whisper. **Start with Codex** generates live replies using your subscription. **Transcript only** plays the script locally without replies.
+Open **Replay options** to start with the Solo coding session. All four replays use scripted text, so you can run them without a microphone or Whisper. **Start with Codex** generates replies using your subscription. **Transcript only** plays the script locally without replies.
 
 | Input | What to watch for |
 | --- | --- |
-| **Replay demo lines** | Conversation mode, 16 lines. Select **General**. Does Cue distinguish readiness from approval? Does it stop suggesting a calendar check once someone volunteers? Does it ask whether handoff delays actually fell? |
-| **Replay Friday correction** | Conversation mode, one line every eight seconds. Only the trial is due Friday. Check whether later advice reflects the correction. Earlier cards remain visible. |
-| **Replay demo live** | Solo mode, five lines. A programmer reads a duplicate-order ticket, checks the logs, rules out a double click and investigates a PostgreSQL race. The last question asks for a deterministic regression test. |
+| **Replay demo lines** (default) | Solo, 15 lines. A programmer debugs a JavaScript audience report. Can Cue spot a flawed AI suggestion, help with syntax and remember the tie rule after a correction? |
+| **Replay demo live** | Solo, five lines. The original checkout bug goes from a suspected double click to a PostgreSQL race and a request for a deterministic regression test. |
+| **Replay team handoff** | Conversation, 16 lines. The original handoff replay. Does Cue distinguish readiness from approval and check whether the delay actually fell? |
+| **Replay Friday correction** | Conversation, three lines. Only the trial is due Friday. Check whether later advice reflects the correction. |
 
-For **Replay demo live**, **Auto** and **English** play the English script. **Português (Brasil)** plays the Portuguese version. Lines appear in the main log about eight seconds after the previous turn finishes, even when Luna stays quiet. You can pause, resume or exit focus to use **Next line**. Results remain until End or session expiry.
+For both Solo replays, **Auto** and **English** play English. Choose **Português (Brasil)** for Brazilian Portuguese. Each numbered line appears about eight seconds after the previous decision finishes, including silent turns. The Conversation scripts run in English every eight seconds, even while Cue is thinking. You can pause, resume or exit focus to use **Next line**.
+
+For a comparison, keep **General** and let each Solo script run automatically with Codex. After the last decision, open **Session → Replay checks**. Review the [coding checkpoints](../evals/solo.md) before ending the session. The browser counts replies, interruptions, wait time and tokens without an extra model call. It clears the results at End.
 
 ### Command-line checks
 
 `npm test` uses fixtures and never starts the real Codex CLI. Both checks below use your signed-in subscription. Read the printed replies against each scenario’s criteria to judge their substance.
 
-- `node scripts/check-conversation.mjs` runs eight synthetic conversations and two draft reviews. It checks whether Cue speaks on the final turn. One case plays the first 14 demo lines in five groups and checks memory after each group. Others check for silence when both measures are covered and for a switch to billing when the topic changes.
+- `node scripts/check-conversation.mjs` runs eight synthetic conversations and two draft reviews. It checks whether Cue speaks on the final turn. One case plays the first 14 team handoff lines in five groups and checks memory after each group. Others check for silence when both measures are covered and for a switch to billing when the topic changes.
 - `node scripts/check-conversation.mjs --quality` runs three conversations in English and Portuguese and two draft reviews. Check that the original speaker keeps the call and Joana keeps the measurement. In the database case, expect a reply, silence for a paraphrase, then advice about a new email risk. The script checks those decisions and reports sentence counts.
 
 The [evaluation history](../evals/README.md) includes the original cards, timing and token counts. Results vary between runs.

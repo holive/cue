@@ -1,4 +1,4 @@
-import { checkout } from './solo-replay.mjs';
+import { audience, checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
@@ -10,6 +10,7 @@ import { lines, modes } from './public/data.js';
 
 export const script = lines.map(line => line[2].replaceAll('*', ''));
 export const correction = ['We need everything Friday.', 'What is due Friday?', 'Only the trial is due Friday.'];
+const soloScripts = new Map([['solo-peak',audience],['solo-demo',checkout]]);
 
 export class Session {
   constructor(send, services = {}) {
@@ -31,15 +32,17 @@ export class Session {
     if (!event || this.closed) throw Error();
     if (event.type === 'end') return this.end();
     if (!this.input) {
-      if (event.type !== 'start' || !['live','script','correction','solo-demo'].includes(event.input)
+      const programming=soloScripts.get(event.input);
+      if (event.type !== 'start' || (!programming && !['live','script','correction'].includes(event.input))
           || typeof event.advice !== 'boolean') throw Error();
-      const profile=event.profile===undefined?(['live','solo-demo'].includes(event.input)?'solo':'conversation'):event.profile;
+      const defaultProfile=programming || event.input==='live' ? 'solo' : 'conversation';
+      const profile=event.profile===undefined?defaultProfile:event.profile;
       if(!['solo','conversation'].includes(profile))throw Error();
-      if(event.input==='solo-demo' && (profile!=='solo' || !['auto','pt','en'].includes(event.language??'auto')))throw Error();
+      if(programming && (profile!=='solo' || !['auto','pt','en'].includes(event.language??'auto')))throw Error();
       this.control.profile=profile;
       this.segments=this.checked=0;
       this.input = event.input;
-      this.replay = {script,correction,'solo-demo':checkout[event.language==='pt'?'pt':'en']}[this.input];
+      this.replay = programming ? programming[event.language==='pt'?'pt':'en'] : {script,correction}[this.input];
       this.index = 0;
       this.send({type:'started', input:this.input,profile,total:this.replay?.length,folders:folders()});
       this.startServices(event);
@@ -159,7 +162,8 @@ export class Session {
     if (event.advice && this.services.engine) {
       this.engine=this.services.engine;
       this.connect();
-    } else this.send({type:'status',text:event.advice?'Codex unavailable':'Advice off'});
+    } else if(event.advice) this.send({type:'status',failed:true,text:'Codex unavailable'});
+    else this.send({type:'status',text:'Advice off'});
   }
 
   async connect(){

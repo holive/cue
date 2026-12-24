@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Session, script } from '../session.mjs';
+import { audience, checkout } from '../solo-replay.mjs';
+import { replayChecks, soloReplays } from '../public/replays.js';
+
+test('both coding replays match their checkpoints in either language and Auto selects English', () => {
+  for (const [input,source] of [['solo-peak',audience],['solo-demo',checkout]]) {
+    const {turns}=soloReplays[input];
+    for (const language of ['en','pt','auto']) {
+      const events=[];
+      const s=new Session(event=>events.push(event));
+      s.receive({type:'start',input,language,advice:false});
+      assert.equal(events[0].profile,'solo');
+      assert.equal(events[0].total,turns.length);
+      assert.equal(s.audio,undefined);
+      assert.equal(s.engine,undefined);
+      s.receive({type:'next'});
+      s.receive({type:'pause'});
+      s.receive({type:'next'});
+      assert.equal(s.index,1);
+      s.receive({type:'resume'});
+      for(let i=0;i<turns.length;i++)s.receive({type:'next'});
+      const lines=events.filter(e=>e.type==='final').map(e=>e.text);
+      assert.deepEqual(lines,source[language==='pt'?'pt':'en']);
+      assert.equal(events.filter(e=>e.type==='complete').length,1);
+      assert.ok(!events.some(e=>e.type==='advice'));
+      s.end();
+    }
+    for(const invalid of [{profile:'conversation'},{language:'invalid'}]){
+      assert.throws(()=>new Session(()=>{}).receive({type:'start',input,advice:false,...invalid}));
+    }
+  }
+  assert.equal(audience.en.length,15);
+  assert.match(audience.pt[0],/primeiro segundo/);
+  assert.match(audience.en[0],/earliest second/);
+  assert.equal(checkout.en.length,5);
+  assert.match(checkout.en[3],/PostgreSQL/);
+  assert.match(checkout.pt[4],/regressão/);
+  assert.equal(script.length,16);
+  assert.match(script[0],/losing time/);
+});
+
+test('a missing engine reports a failure and keeps the script available',()=>{
+  const events=[];
+  const s=new Session(event=>events.push(event));
+  s.receive({type:'start',input:'solo-peak',advice:true});
+  s.receive({type:'next'});
+  assert.ok(events.some(e=>e.type==='status'&&e.failed));
+  assert.equal(events.find(e=>e.type==='final').text,audience.en[0]);
+  s.end();
+});
+
+test('the audience replay uses normal Solo windows and sends no future lines or scoring hints',async t=>{
+  const monitors=[],answers=[];
+  const engine={
+    ready:async()=>'fixture',
+    decide:async(stage,context)=>{
+      assert.equal(stage,'monitor');
+      monitors.push(context);
+      return [1,6,11].includes(monitors.length)?'hold':
+        [2,7,12].includes(monitors.length)?'wait':'respond_solMedium';
+    },
+    ask:async context=>{
+      answers.push(context);
+      return {facts:[],open:[],card:null};
+    }
+  };
+  let idle;
+  const s=new Session(e=>{if(e.type==='idle')idle()},{engine,delay:0,interval:0});
+  t.after(()=>s.end());
+  s.receive({type:'start',input:'solo-peak',language:'en',advice:true});
+  for(let i=0;i<audience.en.length;i++){
+    const previous=answers.length;
+    await new Promise(resolve=>{idle=resolve;s.receive({type:'next'})});
+    const spoken=audience.en.slice(0,i+1);
+    assert.deepEqual(monitors[i].recent,spoken.slice(-5));
+    const answered=answers.length>previous;
+    assert.equal(answered,![1,2,6,7,11,12].includes(i+1));
+    if(answered)assert.deepEqual(answers.at(-1).recent,spoken.slice(-12));
+    for(const context of answered?[monitors[i],answers.at(-1)]:[monitors[i]]){
+      assert.equal(context.control.profile,'solo');
+      assert.ok(!('turns' in context || 'replay' in context));
+      for(const line of audience.en.slice(i+1))assert.ok(!JSON.stringify(context).includes(line));
+    }
+  }
+  assert.ok(monitors[2].control.holding);
+  assert.equal(answers.length,9);
+});
+
+test('replay checks separate missed questions, interruptions, and volunteered advice',()=>{
+  const {turns}=soloReplays['solo-peak'];
+  const outcomes=turns.map((kind,i)=>({line:i+1,seconds:kind==='ask'?2:null}));
+  outcomes[1].seconds=30; // interrupted a hold
+  outcomes[3].seconds=4; // volunteered advice
+  outcomes[4].seconds=null; // missed the syntax question
+  outcomes[7].seconds=8;
+  assert.deepEqual(replayChecks(turns,outcomes),{
+    answered:'6 / 7',missed:'5',interrupted:'1 / 6',interruptLines:'2',offered:'4',questionTime:'3.0 s'
+  });
+  assert.equal(replayChecks(turns,outcomes.slice(0,-1)),null);
+  outcomes[1].line=1;
+  assert.equal(replayChecks(turns,outcomes),null);
+  const short=soloReplays['solo-demo'].turns;
+  assert.deepEqual(replayChecks(short,short.map((_,i)=>({line:i+1,seconds:null}))),{
+    answered:'0 / 4',missed:'2, 3, 4, 5',interrupted:'0 / 1',interruptLines:'None',offered:'—',questionTime:'—'
+  });
+});
+
+// Check the answer key independently of the event sweep in the spoken solution.
+test('the reference cases distinguish a half-open boundary, overlapping tabs and the first peak',()=>{
+  function trace(visits){
+    const samples=[];
+    for(let t=0;t<Math.max(...visits.map(v=>v[2]));t++){
+      const active=visits.filter(([,start,end])=>start<=t&&t<end);
+      samples.push(new Set(active.map(([id])=>id)).size);
+    }
+    const peak=Math.max(...samples);
+    return [peak,samples.indexOf(peak)];
+  }
+  assert.deepEqual(trace([['Ana',2,10],['Ben',10,12]]),[1,2]);
+  const tabs=[['Ana',1,9],['Ana',3,5],['Ben',6,7]];
+  assert.deepEqual(trace(tabs),[2,6]);
+  assert.deepEqual(trace([...tabs,['Cy',8,10]]),[2,6]);
+});
