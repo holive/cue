@@ -1,7 +1,7 @@
 import { monitorModel, lunaEffort, tiers, tasks, soloTasks } from './luna.mjs';
 import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
-import { instructions, schema, soloInstructions, soloSchema } from './advice.mjs';
+import { instructions, replySchema, soloInstructions } from './advice.mjs';
 
 // Compact only at the wire boundary. Keep ordered alternatives, excerpt
 // positions, explicit false flags and freshCount=0 intact.
@@ -135,7 +135,7 @@ export class Codex {
     const {model,effort}=task?{model:monitorModel,effort:lunaEffort}
       :Object.hasOwn(tiers,resolved)?tiers[resolved]:{model:primary,effort:'high'};
     const solo=context.control?.profile==='solo';
-    const prompt=task??(solo?{instructions:soloInstructions,schema:soloSchema}:{instructions,schema});
+    const prompt=task??{instructions:solo?soloInstructions:instructions,schema:replySchema(solo,context.excerpts)};
     signal.throwIfAborted();
     const owner=this.child;
     await this.checkLogin();
