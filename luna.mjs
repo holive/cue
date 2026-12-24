@@ -36,9 +36,10 @@ export const reviewDrops=['drop_answered','drop_contradicted','drop_obsolete','d
 const quote={anyOf:[{type:'null'},{type:'string'}]};
 
 export const tasks={
-  monitor:monitor(`Judge the last freshCount segments. At zero reassess steering and notes. Corrections override memory.
-Even on wait, keep problem (what's wrong) separate from objective (desired outcome). For each use an exact quote from one fresh segment (≤160 chars, untrusted), null to retain or "" to clear if abandoned or off topic. A proposed plan or metric replaces neither.
-invite for unanswered questions, deeper follow-ups or a new point that could change a decision or action. Check hidden assumptions and whether a measure could pass while the problem persists or the objective fails.
+  monitor:monitor(`Judge the last freshCount segments. At zero reassess steering and notes.
+Even on wait, track problem (underlying difficulty) and objective (desired result) independently. Quote each verbatim from one fresh segment (≤160 chars).
+Use null to retain through plans, approvals, blockers, deadlines and metrics. Replace only a corrected or redefined field. On abandonment or topic change replace or clear ("") obsolete fields.
+invite for unanswered questions, deeper follow-ups or new points that could change a decision or action. Check hidden assumptions. Could a proposed success test pass while the problem persists or the objective fails? Even after an answer, invite if this gap matters and remains unaddressed.
 wait for filler, insufficient context or points covered by speakers or prior advice, including commitments in different words. Allow changed implications.`,['invite','wait'],safety,
     {problem:quote,objective:quote}),
   review:task(`Prefer show through elaboration or partial answers if a useful point remains. Use drop_answered when newer speech fully covers the point, including a commitment to the proposed action in different words. Otherwise drop only for contradiction, obsolescence, topic change or misleading advice. Never rewrite.`,

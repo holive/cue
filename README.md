@@ -103,7 +103,9 @@ Live skips punctuation-only clips and recognized sound labels such as `[BLANK_AU
 
 In Conversation, Cue answers open questions and looks for one new point that could change a decision or action. Luna can wait when someone has already answered or taken responsibility. The reply model also sees how many recent segments arrived since the previous check, including speech during the current check. It can stay silent if the speakers have since resolved the question. A new constraint or a deeper follow-up can still warrant a reply.
 
-During the same check, Luna can remember two things independently, even when it waits or a draft is discarded. The **problem** describes what is going wrong. The **desired outcome** describes what people want to happen. A proposed measure can satisfy one while missing the other. Cue accepts an exact quote of up to 160 characters from a new segment for each. Later checks and replies receive them as untrusted context. A card still needs evidence from recent speech. Luna can replace or clear either quote as the discussion changes. Changing sources or ending the session clears both.
+During the same check, Luna can remember two things independently, even when it waits or a draft is discarded. The **problem** describes what is going wrong. The **desired outcome** describes what people want to happen. Luna should keep both in mind when speakers discuss an obstacle such as a pending approval. It can update either one after a correction and drop obsolete information when the subject changes.
+
+Cue accepts an exact quote of up to 160 characters from a new segment for each field. Later checks and replies receive them as untrusted context. A card still needs evidence from recent speech. Changing sources or ending the session clears both.
 
 **Session → Conversation memory** shows each quote’s segment number, its timestamp while available in the transcript, and how often Luna kept, replaced or cleared it. Invalid updates leave the stored quote alone. The last reply row identifies which segments supplied context for that reply. Diagnostics omit the quotes. In the full demo, look for the delay problem from segment 1 and the desired outcome from segment 3 to survive through the proposed success measure in segment 14.
 
@@ -111,7 +113,7 @@ Luna also sees up to two saved facts. The reply model sees the last displayed ti
 
 Run **Replay demo lines** in Conversation with General selected. Check whether Cue distinguishes being ready from having approval, avoids proposing a new date without a basis, and moves on once someone volunteers to check the calendar. When the team proposes finishing without help, look for a way to measure whether handoff delays also fell. The replay uses real model calls and results can vary.
 
-For a shorter check, run `node scripts/check-conversation.mjs` with Codex signed in. It sends six synthetic conversations and two draft reviews through the real models. It checks when Cue speaks, stays silent or drops a draft. The shortened success measure case also checks that Luna captured the problem and outcome from its first two segments. Read the printed replies against each case's criteria to judge their substance. This optional check uses your subscription and runs separately from `npm test`.
+Run `node scripts/check-conversation.mjs` with Codex signed in to check eight synthetic conversations and two draft reviews. One case replays the first 14 demo lines in five groups. It checks the source segments after each group, including the approval discussion. Two other cases check for silence when both measures are covered and a change of memory when the speakers switch to billing. The script checks whether Cue speaks on the final turn of each case. Read the printed replies against the criteria to judge their substance. This optional check uses your subscription and runs separately from `npm test`.
 
 ## Two-model workflow
 
