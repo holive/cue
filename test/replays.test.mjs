@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session, script } from '../session.mjs';
 import { audience, checkout } from '../solo-replay.mjs';
-import { replayChecks, soloReplays } from '../public/replays.js';
+import { replayChecks, replayOutcome, soloReplays } from '../public/replays.js';
 
 test('both coding replays match their checkpoints in either language and Auto selects English', () => {
   for (const [input,source] of [['solo-peak',audience],['solo-demo',checkout]]) {
@@ -96,15 +96,62 @@ test('replay checks separate missed questions, interruptions, and volunteered ad
   outcomes[4].seconds=null; // missed the syntax question
   outcomes[7].seconds=8;
   assert.deepEqual(replayChecks(turns,outcomes),{
-    answered:'6 / 7',missed:'5',interrupted:'1 / 6',interruptLines:'2',offered:'4',questionTime:'3.0 s'
+    answered:'6 / 7',missed:'5',interrupted:'1 / 6',interruptLines:'2',offered:'4',rejectedLines:'None',questionTime:'3.0 s'
   });
   assert.equal(replayChecks(turns,outcomes.slice(0,-1)),null);
   outcomes[1].line=1;
   assert.equal(replayChecks(turns,outcomes),null);
   const short=soloReplays['solo-demo'].turns;
   assert.deepEqual(replayChecks(short,short.map((_,i)=>({line:i+1,seconds:null}))),{
-    answered:'0 / 4',missed:'2, 3, 4, 5',interrupted:'0 / 1',interruptLines:'None',offered:'—',questionTime:'—'
+    answered:'0 / 4',missed:'2, 3, 4, 5',interrupted:'0 / 1',interruptLines:'None',offered:'—',rejectedLines:'None',questionTime:'—'
   });
+});
+
+test('a completed Solo replay preserves coverage and timing after five validation failures',async t=>{
+  const {turns}=soloReplays['solo-peak'];
+  const outcomes=[],rejected=[],waits=new Map([[4,14],[8,15],[9,11],[10,11]]);
+  let idle,line=0,attempts=0;
+  const s=new Session(event=>{
+    if(event.type==='final')line++;
+    if(event.type==='rejected')rejected.push(event);
+    const outcome=replayOutcome(event,line,waits.get(line)??30);
+    if(outcome)outcomes.push(outcome);
+    if(event.type==='idle')idle();
+  },{
+    delay:0,interval:0,
+    engine:{
+      ready:async()=>'fixture',
+      decide:async()=>turns[line-1]==='hold'?'hold':turns[line-1]==='ask'?'respond_solMedium':'invite_solMedium',
+      ask:async context=>{
+        attempts++;
+        return {facts:[],open:[],card:{title:'Test '+line,body:'Check both results.',why:'Both matter.',
+          evidence:waits.has(line)?context.recent.at(-1):'private rejected text',
+          alternatives:['First','Second'],reference:0}};
+      }
+    }
+  });
+  t.after(()=>s.end());
+  s.receive({type:'start',input:'solo-peak',advice:true});
+  for(const _ of turns)await new Promise(resolve=>{idle=resolve;s.receive({type:'next'})});
+  assert.equal(attempts,9);
+  assert.deepEqual(rejected.map(e=>e.segment),[3,5,13,14,15]);
+  assert.ok(rejected.every(e=>e.reason.includes('Evidence')));
+  assert.doesNotMatch(JSON.stringify({outcomes,rejected}),/private rejected text/);
+  assert.deepEqual(replayChecks(turns,outcomes),{
+    answered:'2 / 7',missed:'3, 5, 13, 14, 15',interrupted:'0 / 6',interruptLines:'None',
+    offered:'4, 10',rejectedLines:'3, 5, 13, 14, 15',questionTime:'13.0 s'
+  });
+});
+
+test('rejections on holds and unprompted lines are neither shown replies nor deliberate waits',()=>{
+  const plan=['hold','open','ask'];
+  const outcomes=plan.map((_,i)=>replayOutcome({type:'rejected',segment:i+1},99,15));
+  const summary=replayChecks(plan,outcomes);
+  assert.equal(summary.rejectedLines,'1, 2, 3');
+  assert.equal(summary.interrupted,'0 / 1');
+  assert.equal(summary.offered,'None');
+  assert.equal(summary.missed,'3');
+  assert.equal(summary.questionTime,'—');
 });
 
 // Check the answer key independently of the event sweep in the spoken solution.
