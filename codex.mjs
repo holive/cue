@@ -102,7 +102,7 @@ export class Codex {
     const job=this.threads.get(params?.threadId);
     if(!job)return;
     if(method==='item/completed' && params.item.type==='agentMessage') job.text=params.item.text;
-    if(method==='thread/tokenUsage/updated')job.tokens=params.tokenUsage.total.totalTokens;
+    if(method==='thread/tokenUsage/updated')job.usage=params.tokenUsage?.total;
     if(method==='turn/completed'){
       if(params.turn.status==='completed')job.resolve(job.text);
       else {
@@ -164,7 +164,7 @@ export class Codex {
           if(signal.aborted) return interrupt();
         }).catch(job.reject);
       const text=await done;
-      if(Number.isSafeInteger(job.tokens))usage(job.tokens);
+      if(Number.isSafeInteger(job.usage?.totalTokens) && job.usage.totalTokens>=0)usage?.(job.usage.totalTokens,job.usage);
       return JSON.parse(text);
     } finally {
       clearTimeout(timer);

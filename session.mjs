@@ -15,6 +15,7 @@ export class Session {
   constructor(send, services = {}) {
     this.send = send;
     this.services = services;
+    this.usageByModel=new Map();
     this.revision = 0;
     // Pausing invalidates in-flight work but does not make settled input new.
     this.settled = false;
@@ -236,12 +237,23 @@ export class Session {
   // Retrying a late Luna call must never launch another reply turn.
   async stage(job,stage,context,tier){
     const {signal}=job;
-    const usage=tokens=>{
-      if(!this.closed)this.send({type:'usage',stage,tokens});
+    const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
+    const usage=(tokens,details)=>{
+      if(this.closed)return;
+      const counts=this.usageByModel.get(route.model)??{reports:0,complete:0};
+      counts.reports++;
+      const fields=['inputTokens','cachedInputTokens','outputTokens','reasoningOutputTokens'];
+      // Use matching reports for the numerator and denominator.
+      if(fields.every(k=>Number.isSafeInteger(details?.[k]) && details[k]>=0)
+          && details.cachedInputTokens<=details.inputTokens){
+        counts.complete++;
+        for(const k of fields)counts[k]=(counts[k]??0)+details[k];
+      }
+      this.usageByModel.set(route.model,counts);
+      this.send({type:'usage',stage,tokens,model:route.model,counts:{...counts,share:counts.inputTokens?counts.cachedInputTokens/counts.inputTokens:null}});
     };
     for(;;){
       signal.throwIfAborted();
-      const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
       this.send({type:'thinking',stage,tier,...route});
       try {
         const result=stage==='answer'
@@ -400,6 +412,7 @@ export class Session {
   end() {
     if (this.closed) return;
     this.closed = true;
+    this.usageByModel.clear();
     this.stopClock();
     clearTimeout(this.reconnect);
     clearTimeout(this.retire);

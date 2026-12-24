@@ -499,6 +499,17 @@ function renderDiagnostics(){
   const value=String(values[node.dataset.stat]??'');
   if(node.textContent!==value)node.textContent=value;
  });
+ const breakdown=$('modelUsage');
+ if(breakdown && breakdown.reports!==d.replyReports+d.lunaReports){
+  breakdown.reports=d.replyReports+d.lunaReports;
+  breakdown.innerHTML=Array.from(d.usage,([model,c])=>{
+   const rate=c.share!=null?(100*c.share).toFixed(1)+'%':'—';
+   const entries={'Input':c.inputTokens,'Cached input':c.cachedInputTokens,'Cached share':rate,
+    'Output':c.outputTokens,'Reasoning':c.reasoningOutputTokens,'Detailed reports':c.complete+' of '+c.reports};
+   return '<strong>'+escapeText(model)+'</strong><dl>'+Object.entries(entries).map(([label,value])=>
+    '<div><dt>'+label+'</dt><dd>'+(typeof value==='string'?value:reports(value,c.complete))+'</dd></div>').join('')+'</dl>';
+  }).join('')||'<p>Waiting for usage reports.</p>';
+ }
  $('sources').disabled=!live.ready;
  $('sessionIssue').hidden=!d.issue;
  const history=$('activity');
@@ -533,6 +544,7 @@ $('diagnostics').onclick=()=>{
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
   ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
+  ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
   ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
   <details id="activityGroup"><summary>Recent activity</summary><ol id="activity"></ol></details>
  </div>`);
@@ -595,7 +607,7 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
+ const stats={usage:new Map(),checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
  const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
@@ -682,6 +694,7 @@ function startLive(input,language,advice){
     live.due=0;live.outcome='';live.busy=true;break;
    case 'idle':live.busy=false;break;
    case 'usage':
+    if(msg.counts)stats.usage.set(msg.model,msg.counts);
     live.tokens+=msg.tokens;
     if(!msg.stage||msg.stage==='answer'){stats.replyReports++;stats.replyTokens+=msg.tokens}
     else {stats.lunaReports++;stats.lunaTokens+=msg.tokens}

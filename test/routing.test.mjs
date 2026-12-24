@@ -197,3 +197,39 @@ test('new Conversation speech bypasses a stale low recommendation, retries retai
     assert.deepEqual(attempts,newer?['astraHigh','astraHigh']:['solLow','solLow']);
   }
 });
+
+test('usage takes the latest cumulative update once per thread',async()=>{
+  const {client,signal}=recordingClient();
+  const call=client.call, reports=[];
+  client.call=async(method,params)=>{
+    if(method==='turn/start'){
+      for(const totalTokens of [25,120]){
+        const total={totalTokens,inputTokens:100,cachedInputTokens:50,outputTokens:20,reasoningOutputTokens:10};
+        client.message({method:'thread/tokenUsage/updated',params:{threadId:params.threadId,tokenUsage:{total}}});
+      }
+    }
+    return call(method,params);
+  };
+  await client.ask({},signal,(tokens,details)=>reports.push([tokens,details.cachedInputTokens]));
+  assert.deepEqual(reports,[[120,50]]);
+});
+
+test('cache share is weighted per model across efforts and excludes incomplete reports',async t=>{
+  const reports=[];
+  const s=new Session(e=>{if(e.type==='usage')reports.push(e)});
+  t.after(()=>s.end());
+  const updates=[
+    [100,100],[900,0],[100],[0,0],[200,50],[100,0]
+  ];
+  const emit=usage=>{
+    const [inputTokens,cachedInputTokens]=updates.shift();
+    usage(inputTokens+20,{inputTokens,cachedInputTokens,outputTokens:20,reasoningOutputTokens:5});
+  };
+  s.engine={ask:async(_,signal,usage)=>emit(usage),decide:async(stage,_,signal,usage)=>emit(usage)};
+  for(const tier of ['solLow','solMedium','solLow','astraMedium','astraHigh',undefined])
+    await s.stage(new AbortController(),tier?'answer':'review',{},tier);
+  assert.deepEqual(reports.map(e=>e.counts.share),[1,0.1,0.1,null,0.25,0]);
+  assert.deepEqual(reports[2].counts,{reports:3,complete:2,inputTokens:1000,cachedInputTokens:100,
+    outputTokens:40,reasoningOutputTokens:10,share:0.1});
+  assert.deepEqual([...s.usageByModel.keys()],['gpt-6.2-sol',astra,luna.model]);
+});
