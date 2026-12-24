@@ -1,4 +1,4 @@
-# <img src="docs/cue.svg" width="32" height="32" alt="" align="absmiddle"> Cue
+# <img src="docs/cue.svg" width="30" height="30" alt="" align="absmiddle"> Cue
 
 **A second opinion you don’t have to ask for.**
 
