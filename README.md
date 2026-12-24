@@ -1,12 +1,14 @@
-# Cue
+# <img src="docs/cue.svg" width="32" height="32" alt="" align="absmiddle"> Cue
 
 **A second opinion you don’t have to ask for.**
 
-Cue listens while you think out loud or talk with someone. It shows short suggestions on screen and can stay quiet when you’ve already worked out the answer.
+Cue listens as you think out loud or talk with someone. It can flag an assumption, suggest a follow-up question, or stay quiet when you’ve already figured it out. Suggestions appear privately on your screen.
 
-Cue runs locally on your Mac and uses your existing Codex subscription for live suggestions. **No API keys or extra subscriptions required.**
+Live suggestions use Whisper on your Mac for transcription and your existing Codex subscription for replies. **No API keys or extra subscriptions required.**
 
 ![Cue’s offline demo in focus mode suggesting “What needs to be ready by Friday?” above the steering controls](docs/cue-focus.png)
+
+In focus mode, choose **Why?** to see what prompted a suggestion or **Alternatives** to explore another approach. Exit focus to see the transcript alongside it.
 
 ## What Cue caught
 
