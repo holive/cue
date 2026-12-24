@@ -10,7 +10,7 @@ const cases=[
     check:'Answer the question directly.'},
   {name:'Uncertain deadline',lines:['We need the final artwork before printing. Nobody knows when it will arrive.', 'What delivery date can we promise?'],
     check:'Explain what sets the earliest delivery date without inventing a date or duration.'},
-  {name:'Success measure',lines:[script[0],script[12],script[13]],
+  {name:'Success measure',lines:[script[0],script[2],script[12],script[13]],sources:[1,2],
     check:'Distinguish finishing without help from reducing delays. Suggest a way to check the delay.'},
   {name:'Changed constraint',lines:['A Ana vai aprovar o pedido hoje.', 'A Ana entrou de férias e só volta depois do prazo.'],
     check:'Explain the approval risk in Portuguese without assuming someone else can approve.'}
@@ -32,7 +32,7 @@ async function run(lines){
     });
     const outcome=events.find(e=>['wait','quiet','advice'].includes(e.type));
     if(!outcome)throw Error('No valid decision or reply');
-    return outcome;
+    return {outcome,memory:events.find(e=>e.type==='memory')};
   } finally {
     session?.end();
   }
@@ -40,12 +40,17 @@ async function run(lines){
 
 try{
   await engine.ready();
-  for(const {name,lines,check} of cases){
-    const {type,card}=await run(lines);
+  for(const {name,lines,check,sources} of cases){
+    const {outcome:{type,card},memory}=await run(lines);
     const match=Boolean(card)===Boolean(check);
     if(!match)process.exitCode=1;
     console.log('\n%s — %s (%s)',name,check?'expect a reply':'expect silence',type);
     console.log(lines.join('\n'));
+    if(sources){
+      const actual=[memory?.problem.segment,memory?.objective.segment];
+      console.log('Problem and outcome segments — expected %s, got %s',sources.join(', '),actual.join(', '));
+      if(actual.some((segment,i)=>segment!==sources[i]))process.exitCode=1;
+    }
     if(check)console.log(check);
     if(card)console.log(card);
   }

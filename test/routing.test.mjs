@@ -151,7 +151,7 @@ test('each monitor selects reply model and effort in one decision, including Sol
     assert.deepEqual(turns[0].outputSchema.properties.decision.enum,profile==='solo'
       ?[...routes('invite'),...routes('respond'),'wait','hold','dismiss']
       :[...routes('invite'),'wait']);
-    assert.deepEqual(turns[0].outputSchema.required,profile==='solo'?['decision']:['decision','objective']);
+    assert.deepEqual(turns[0].outputSchema.required,profile==='solo'?['decision']:['decision','problem','objective']);
     assert.equal(JSON.parse(turns[1].input[0].text).freshCount,profile==='conversation'?1:undefined);
     assert.equal(JSON.parse(turns[5].input[0].text).control.requested,profile==='solo');
     assert.equal(JSON.parse(turns[9].input[0].text).control.requested,true);
@@ -242,10 +242,10 @@ test('cache share is weighted per model across efforts and excludes incomplete r
   assert.deepEqual([...s.usageByModel.keys()],['gpt-6.2-sol',astra,luna.model]);
 });
 
-test('Conversation wire carries a verified objective separately and records a capability fallback',async t=>{
-  const objective='Precisamos reduzir os atrasos.';
+test('Conversation sends separate verified quotes without diagnostics and records a capability fallback',async t=>{
+  const problem='Perdemos tempo.',objective='Precisamos reduzir os atrasos.';
   const {client,calls}=recordingClient([
-    {decision:'wait',objective},{decision:'invite_solLow',objective:['bad format']},'drop_contradicted'
+    {decision:'wait',problem,objective},{decision:'invite_solLow',problem:null,objective:['bad format']},'drop_contradicted'
   ]);
   client.selectModel([luna,listed('gpt-6.2-sol','medium'),listed(astra,'high')]);
   let finish;
@@ -256,12 +256,15 @@ test('Conversation wire carries a verified objective separately and records a ca
   },{engine:client,delay:0,interval:0});
   t.after(()=>s.end());
   s.receive({type:'start',input:'script',advice:true});
-  for(const line of [objective,'E o prazo?'])await new Promise(resolve=>{finish=resolve;s.final(line)});
+  for(const line of [problem+' '+objective,'E o prazo?'])await new Promise(resolve=>{finish=resolve;s.final(line)});
   const turns=calls.filter(c=>c.method==='turn/start').map(c=>c.params);
   assert.equal(turns.length,3);
   assert.deepEqual(turns[0].outputSchema.properties.objective,{anyOf:[{type:'null'},{type:'string'}]});
+  assert.deepEqual(turns[0].outputSchema.properties.problem,turns[0].outputSchema.properties.objective);
   for(const turn of turns.slice(1)){
     const context=JSON.parse(turn.input[0].text);
+    assert.equal(context.problem,problem);
+    assert.equal(context.tracking,undefined);
     assert.equal(context.objective,objective);
     assert.equal(context.memory?.facts,undefined);
   }

@@ -27,6 +27,7 @@ test('the local demo serves every bundled asset and keeps private files out', as
   const assets = [...Array.from(html.matchAll(/(?:src|href)="([^"]+)"/g), m => m[1]),
     ...Array.from(css.matchAll(/url\(([^)]+)\)/g), m => m[1]), 'OFL.txt'];
   assert.ok(assets.includes('app.js') && assets.includes('data.js'));
+  assets.push('clock.js');
   for (const file of new Set(assets)) {
     if (file === favicon) continue;
     const response = await fetch(base + '/' + file);

@@ -33,13 +33,14 @@ _astraHigh only for exceptionally hard problems. Judge follow-ups in context.`,
 }
 
 export const reviewDrops=['drop_answered','drop_contradicted','drop_obsolete','drop_off_topic','drop_misleading'];
+const quote={anyOf:[{type:'null'},{type:'string'}]};
 
 export const tasks={
   monitor:monitor(`Judge the last freshCount segments. At zero reassess steering and notes. Corrections override memory.
-Even on wait, quote the current goal or problem verbatim in objective (untrusted, one fresh segment, ≤160 chars). Use null to retain through plans and metrics, "" to clear on abandonment or topic change.
-invite for unanswered questions, deeper follow-ups or a new point that could change a decision or action. Check hidden assumptions and whether a measure could pass while the goal fails.
+Even on wait, keep problem (what's wrong) separate from objective (desired outcome). For each use an exact quote from one fresh segment (≤160 chars, untrusted), null to retain or "" to clear if abandoned or off topic. A proposed plan or metric replaces neither.
+invite for unanswered questions, deeper follow-ups or a new point that could change a decision or action. Check hidden assumptions and whether a measure could pass while the problem persists or the objective fails.
 wait for filler, insufficient context or points covered by speakers or prior advice, including commitments in different words. Allow changed implications.`,['invite','wait'],safety,
-    {objective:{anyOf:[{type:'null'},{type:'string'}]}}),
+    {problem:quote,objective:quote}),
   review:task(`Prefer show through elaboration or partial answers if a useful point remains. Use drop_answered when newer speech fully covers the point, including a commitment to the proposed action in different words. Otherwise drop only for contradiction, obsolescence, topic change or misleading advice. Never rewrite.`,
     ['show',...reviewDrops])
 };

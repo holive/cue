@@ -196,7 +196,11 @@ export class Session {
     // Re-read folders even on reselection. The files may have changed.
     const source=select(event);
     if(this.folder===event.folder && isDeepStrictEqual(this.source,source))return;
-    this.objective=undefined;
+    this.problem=this.objective=undefined;
+    if(this.tracking){
+      this.tracking=undefined;
+      this.send({type:'memory',reset:true});
+    }
     this.folder=event.folder;
     this.source=source;
     this.memory={facts:[],open:[],prior:[]};
@@ -232,17 +236,37 @@ export class Session {
     const recent=this.recent.slice(-12);
     const excerpts=retrieve(this.source,[...recent.slice(-3),this.control.direction].join(' '));
     const context={recent,control:{...this.control,requested:!!this.requested},memory:this.memory,excerpts:excerpts.map(e=>e.text)};
+    if(this.problem)context.problem=this.problem;
     if(this.objective)context.objective=this.objective;
     return {context,recent,excerpts,profile:this.control.profile,revision:this.revision};
   }
 
   // A monitor can keep listening without ever generating a reply. Only
   // accept words from that check, never from notes, drafts or later speech.
-  updateObjective(value,recent,freshCount){
-    if(!freshCount || typeof value!=='string')return;
-    if(value==='')this.objective=undefined;
-    else if(value.length<=160 && value.trim() && recent.slice(-freshCount).some(line=>line.includes(value)))
-      this.objective=value;
+  updateMemory(result,recent,freshCount){
+    if(!freshCount)return;
+    const fresh=recent.slice(-freshCount);
+    const tracking=this.tracking??={};
+    for(const field of ['problem','objective']){
+      const stats=tracking[field]??={segment:null,kept:0,replaced:0,cleared:0,ignored:0};
+      const value=result[field];
+      if(value==null || value===this[field]){
+        if(this[field])stats.kept++;
+      }else if(value===''){
+        if(this[field])stats.cleared++;
+        this[field]=undefined;
+        stats.segment=null;
+      }else{
+        const index=typeof value==='string' && value.trim() && value.length<=160
+          ? fresh.findLastIndex(line=>line.includes(value)) : -1;
+        if(index<0){stats.ignored++;continue}
+        if(this[field])stats.replaced++;
+        this[field]=value;
+        // checked is fixed at monitor start, even if more speech has arrived.
+        stats.segment=this.checked-freshCount+index+1;
+      }
+    }
+    this.send({type:'memory',problem:{...tracking.problem},objective:{...tracking.objective}});
   }
 
   // A single job owns the entire decision → reply → relevance sequence.
@@ -327,13 +351,13 @@ export class Session {
         const result=await this.stage(job,'monitor',{
           freshCount,
           ...(solo?{lastReply:this.memory.lastReply,dismissed:this.memory.dismissed}
-            :{facts:context.memory.facts.slice(0,2),objective:this.objective}),
+            :{facts:context.memory.facts.slice(0,2),problem:this.problem,objective:this.objective}),
           control:context.control,recent,
           prior:context.memory.prior,open:context.memory.open,
           excerpts:context.excerpts.slice(0,2)
         });
         job.signal.throwIfAborted();
-        if(!solo)this.updateObjective(result.objective,recent,freshCount);
+        if(!solo)this.updateMemory(result,recent,freshCount);
         const route=typeof result==='string'?result:result.decision;
         const [decision,requestedTier]=route.split('_');
         if(Object.hasOwn(tiers,requestedTier)){
@@ -367,7 +391,7 @@ export class Session {
       // Include any answer the speakers supplied while Luna was deciding.
       if(!solo && !requested)
         snapshot.context.freshCount=Math.min(snapshot.recent.length,this.segments-previouslyChecked);
-      // Only Luna can capture an objective. Leave speech that arrived
+      // Only Luna can capture the problem and objective. Leave speech that arrived
       // mid-check or before Reply now fresh for the next ordinary monitor.
       if(solo)this.checked=this.segments;
       this.requested=false;
@@ -453,7 +477,7 @@ export class Session {
     this.invalidate();
     this.audio?.reset();
     this.recent = [];
-    this.objective=undefined;
+    this.tracking=this.problem=this.objective=undefined;
     this.control = this.source = this.memory = null;
     this.send({type:'ended'});
   }

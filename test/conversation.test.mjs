@@ -95,12 +95,13 @@ test('display approval after new speech does not commit outdated Conversation fa
   assert.deepEqual(monitors.at(-1).facts,['Reduce delays']);
 });
 
-test('16 demo lines retain the initial problem through waits and dropped drafts with no committed facts',async t=>{
-  const objective='We keep losing time between teams.';
+test('16 demo lines retain both the problem and the outcome through waits and dropped drafts',async t=>{
+  const problem='We keep losing time between teams.',objective=script[2];
   const next={type:'next'};
   const {s,turn,monitors,answers,events}=conversation(t,c=>({
     decision:[4,7,10,13,15].includes(script.indexOf(c.recent.at(-1)))?'invite_solLow':'wait',
-    objective:c.recent.length===1?objective:null
+    problem:c.recent.length===1?problem:null,
+    objective:c.recent.at(-1)===script[2]?objective:null
   }),c=>{
     if(s.index<16)s.receive(next);
     return {...quiet(['Unconfirmed draft']),card:suggestion(c.recent.at(-1))};
@@ -110,11 +111,67 @@ test('16 demo lines retain the initial problem through waits and dropped drafts 
   assert.equal(answers.length,5);
   assert.equal(events.filter(e=>e.type==='superseded'&&e.reason==='answered').length,4);
   assert.equal(events.filter(e=>e.type==='advice').length,1);
-  assert.ok(monitors.slice(1).every(c=>c.objective===objective&&!c.facts.length));
-  assert.ok(answers.every(c=>c.objective===objective&&!c.memory.facts.length));
+  assert.ok(monitors.slice(1).every(c=>c.problem===problem&&!c.facts.length));
+  assert.ok(monitors.slice(3).every(c=>c.objective===objective));
+  assert.ok(answers.every(c=>c.problem===problem&&c.objective===objective&&!c.memory.facts.length));
   assert.deepEqual(answers[3].recent,script.slice(2,14));
+  assert.deepEqual(answers.at(-1).recent,script.slice(4));
+  const checks=events.filter(e=>e.type==='memory');
+  assert.equal(checks.length,12);
+  assert.equal(checks[0].problem.kept,0);
+  assert.deepEqual(checks.at(-1).problem,{segment:1,kept:11,replaced:0,cleared:0,ignored:0});
+  assert.deepEqual(checks.at(-1).objective,{segment:3,kept:9,replaced:0,cleared:0,ignored:0});
   assert.equal(events.filter(e=>e.type==='timing'&&e.stage==='review').length,4);
-  assert.ok(!JSON.stringify(events.filter(e=>!['final','partial'].includes(e.type))).includes(objective));
+  const diagnostics=JSON.stringify(events.filter(e=>!['final','partial'].includes(e.type)));
+  for(const quote of [problem,objective])assert.ok(!diagnostics.includes(quote));
+});
+
+test('independent corrections, invalid quotes, clearing, source changes and manual replies',async t=>{
+  const problem='The queue stalls.',objective='Reduce waiting.',other='Keep costs flat.';
+  const updates=[
+    {problem,objective},{problem:'made up',objective:other},{problem:null,objective:''},
+    {problem:'',objective:null},{problem,objective},{}
+  ];
+  const {s,turn,events,answers}=conversation(t,()=>({decision:'invite_solLow',...updates.shift()}),()=>quiet([]));
+  await turn(problem,objective);
+  await turn(other);
+  await turn({type:'reply'});
+  assert.equal(answers[2].problem,problem);
+  assert.equal(answers[2].objective,other);
+  await turn('Forget the budget.');
+  assert.equal(s.problem,problem);
+  assert.equal(s.objective,undefined);
+  await turn('New topic.');
+  assert.equal(s.problem,undefined);
+  const report=events.filter(e=>e.type==='memory').at(-1);
+  assert.deepEqual(report.problem,{segment:null,kept:1,replaced:0,cleared:1,ignored:1});
+  assert.deepEqual(report.objective,{segment:null,kept:0,replaced:1,cleared:1,ignored:0});
+  await turn(problem,objective);
+  await turn({type:'source',name:'New',body:'Other notes'});
+  assert.deepEqual(events.filter(e=>e.type==='memory').at(-1),{type:'memory',reset:true});
+  assert.equal(answers.at(-1).problem,undefined);
+  assert.equal(answers.at(-1).objective,undefined);
+  updates.push({problem,objective});
+  await turn(problem,objective);
+  assert.equal(s.problem,problem);
+  s.end();
+  assert.equal(s.problem,undefined);
+  assert.equal(s.objective,undefined);
+  assert.equal(s.tracking,undefined);
+});
+
+test('memory anchors refer to the checked segment even when more speech arrives mid-check',async t=>{
+  const {s,turn,events}=conversation(t,c=>{
+    if(c.recent.length===1)s.final('Later speech');
+    return {decision:'wait',problem:'Slow queue',objective:'Later speech'};
+  },assert.fail);
+  await turn('Slow queue');
+  const first=events.find(e=>e.type==='memory');
+  assert.equal(first.problem.segment,1);
+  assert.equal(first.objective.ignored,1);
+  assert.equal(s.objective,undefined);
+  await turn('Continue.');
+  assert.equal(events.filter(e=>e.type==='memory').at(-1).objective.segment,2);
 });
 
 test('objective updates require fresh verbatim speech and never qualify as recent evidence',async t=>{
@@ -186,10 +243,12 @@ test('invalidating a pending monitor prevents late memory or routing changes',as
   for(const event of [{type:'pause'},{type:'source',name:'New',body:'Notes'},{type:'steer',mode:'Direct reply',direction:'New'}]){
     const {s,turn,answers}=conversation(t,()=>{
       s.receive(event);
-      return {decision:'invite_solMedium',objective:'Late'};
+      return {decision:'invite_solMedium',problem:'Late',objective:'Late'};
     },assert.fail);
     await turn('Late');
     assert.equal(s.objective,undefined);
+    assert.equal(s.problem,undefined);
+    assert.equal(s.tracking,undefined);
     assert.equal(s.checked,0);
     assert.equal(answers.length,0);
     s.end();

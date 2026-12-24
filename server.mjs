@@ -11,6 +11,7 @@ const files = new Map([
   ['style.css', 'text/css; charset=utf-8'],
   ['mic.js', 'text/javascript'], ['pcm.js', 'text/javascript'],
   ['app.js', 'text/javascript; charset=utf-8'],
+  ['clock.js', 'text/javascript; charset=utf-8'],
   ['data.js', 'text/javascript; charset=utf-8'],
   ['OFL.txt', 'text/plain; charset=utf-8'],
   ['DMSans_400Regular.ttf', 'font/ttf'],

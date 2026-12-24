@@ -1,4 +1,5 @@
 import { Microphone } from './mic.js';
+import { SessionClock } from './clock.js';
 let live=null;
 import { topics, lines, bases, referenceIndex, modes } from "./data.js";
 const $=id=>document.getElementById(id);
@@ -143,7 +144,7 @@ function setControls(){
  $('focus').innerHTML=focusMode?icon('reduce')+'Exit focus':icon('focus')+'Focus mode';
  $('focus').setAttribute('aria-pressed',focusMode);
  $('pause').innerHTML=running?icon('pause')+'Pause':icon('play')+(!live&&idx===lines.length-1?'Replay':'Resume');
- $('time').textContent=time(seconds);$('speed').textContent=String(rate)+'×';
+ $('time').textContent=time(live?live.clock.seconds():seconds);$('speed').textContent=String(rate)+'×';
  $('prev').disabled=idx===0;$('next').disabled=live ? live.complete||!running : idx===lines.length-1;
  if(live) {
    $('pause').disabled=!live.ready;
@@ -297,16 +298,16 @@ $('tryDemo').onclick=()=>{
 if(location.hash==='#demo'){history.replaceState(null,'',location.pathname);$('tryDemo').click()}
 let prior=performance.now();
 setInterval(()=>{
- const now=performance.now(),dt=Math.min((now-prior)/1000,.5);prior=now;
  if(live){
-  if(running&&live.ready)seconds+=dt;
-  if($('modal').open && $('stats') && live.lastSecond!==Math.floor(seconds)){
-   live.lastSecond=Math.floor(seconds);
+  const elapsed=Math.floor(live.clock.seconds());
+  if($('modal').open && $('stats') && live.lastSecond!==elapsed){
+   live.lastSecond=elapsed;
    renderDiagnostics();
   }
-  $('time').textContent=time(seconds);
+  $('time').textContent=time(elapsed);
   return;
  }
+ const now=performance.now(),dt=Math.min((now-prior)/1000,.5);prior=now;
  if(!running||ended||$('modal').open||document.hidden)return;
  seconds+=dt*rate;
  if(idx+1<lines.length&&seconds>=lines[idx+1][0])change(idx+1,false);
@@ -479,15 +480,27 @@ const stages={queue:'Scheduling wait',monitor:'Luna check',answer:'Reply generat
 const numberFormat=new Intl.NumberFormat('en');
 function renderDiagnostics(){
  const d=live.stats;
+ const sourceOf=slot=>{
+  if(!slot?.segment)return '—';
+  const index=live.transcript.length-(d.segments-slot.segment)-1;
+  const at=live.transcript[index]?.[0];
+  return 'Segment '+slot.segment+(at==null?'':' · '+time(at));
+ };
+ const memoryHistory=slot=>slot?slot.kept+' kept · '+slot.replaced+' replaced · '+slot.cleared+' cleared':'—';
+ const {problem,objective}=d.memory??{};
  const duration=ms=>ms==null?'—':(ms/1000).toFixed(1)+' s';
  const reports=(tokens,count)=>count?numberFormat.format(tokens):'—';
  const values={
-  state:sessionState(),elapsed:time(seconds),segments:d.segments,shown:live.sequence,
+  state:sessionState(),elapsed:time(live.clock.seconds()),segments:d.segments,shown:live.sequence,
   last:!live.advice?'Transcript only. Model requests are off.':d.events.length?
    d.events[0].at+' · '+d.events[0].label:'No decisions yet',issue:d.issue,
   latency:duration(d.lastLatency),average:duration(d.timed?d.totalLatency/d.timed:null),
   checks:d.checks,waits:d.waits,reviews:d.reviews,attempts:d.requests,
   quiet:d.quiet,duplicates:d.duplicates,stale:d.stale,rejected:d.rejected,
+  problem:sourceOf(problem),problemChanges:memoryHistory(problem),
+  objective:sourceOf(objective),objectiveChanges:memoryHistory(objective),
+  ignoredUpdates:(problem?.ignored??0)+(objective?.ignored??0),
+  replyMemory:d.replyMemory??'—',
   replyModel:d.replyModel||'—',monitor:d.monitor||'—',lunaEffort:d.lunaEffort||'—',
   replyEffort:d.replyEffort||'—',
   ...d.tiers,...d.discards,fallbacks:d.fallbacks,
@@ -559,6 +572,10 @@ $('diagnostics').onclick=()=>{
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
   ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).map(([key,label])=>['time_'+key,label])),
    'Each model attempt counts, including retries and discarded drafts. Scheduling wait runs from the first queued input to processing and can overlap a previous call.') : ''}
+  ${live.advice&&live.profile==='conversation'?group('Conversation memory',{
+   problem:'Problem',problemChanges:'Problem history',objective:'Desired outcome',objectiveChanges:'Outcome history',
+   ignoredUpdates:'Invalid updates ignored',replyMemory:'Sent for last shown reply'
+  },'Numbers identify transcript segments. Kept counts later checks that retained a quote. Changing the knowledge base resets these counts.') : ''}
   ${live.advice?group('Why drafts were superseded',discardRows) : ''}
   ${live.advice?group('Routes chosen by Luna',{pick_solLow:'Sol low',pick_solMedium:'Sol medium',pick_astraMedium:'Astra medium',pick_astraHigh:'Astra high',fallbacks:'Tier unavailable'},
    'Counts per automatic reply attempt, including retries. See Models and usage for actual attempts, including Reply now.') : ''}
@@ -632,7 +649,7 @@ function startLive(input,language,advice){
  stats.fallbacks=0;
  stats.timings={};
  stats.discards=Object.fromEntries(Object.keys(discardLabels).map(reason=>[reason,0]));
- const session=live={stats,profile,input,advice,ws,mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
+ const session=live={stats,profile,input,advice,ws,clock:new SessionClock(),mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
  $('suggestion').setAttribute('role','log');
@@ -651,6 +668,8 @@ function startLive(input,language,advice){
  ws.onclose=()=>{if(live===session)finishLive('Local connection closed.')};
  ws.onmessage=e=>{
   if(live!==session)return;
+  // Stamp the transcript, cards and activity at receipt, even between repaints.
+  seconds=session.clock.seconds();
   const msg=JSON.parse(e.data);
   if(['rejected','retry','gap'].includes(msg.type)||msg.failed){
    stats.errors++;
@@ -664,10 +683,12 @@ function startLive(input,language,advice){
     $('attention').hidden=false;break;
    case 'active':$('attention').hidden=true;break;
    case 'pause':
+    live.clock.pause();
     running=false;live.mic.stop();live.active=false;live.audio='';
     $('attention').hidden=true;renderMain();break;
    case 'inactive':live.outcome='Auto-paused · Resume to continue';break;
    case 'resume':
+    live.clock.resume();
     running=true;live.outcome='';
     if(input==='live')listen();
     renderMain();break;
@@ -678,6 +699,10 @@ function startLive(input,language,advice){
     stats.stale++;
     activity('Draft skipped · '+discardLabels[reason]);break;
    }
+   case 'memory':
+    stats.memory=msg.reset?null:msg;
+    if(msg.reset)stats.replyMemory=null;
+    break;
    case 'timing':{
     if(Object.hasOwn(stages,msg.stage)&&Number.isFinite(msg.ms)&&msg.ms>=0){
      const sample=stats.timings[msg.stage]??={total:0,count:0};
@@ -692,6 +717,7 @@ function startLive(input,language,advice){
     if(msg.profile!==profile)return finishLive('The server needs a restart to use this mode.');
     send({type:'visibility',visible:!document.hidden});
     for(const folder of msg.folders)bases.push({name:'Local · '+folder,folder});
+    live.clock.resume();
     live.ready=true;$('base').disabled=false;
     if(base)sourceChanged();
     if(live.status==='Connecting…')live.status='Checking Codex…';
@@ -750,6 +776,11 @@ function startLive(input,language,advice){
    case 'advice':
     live.outcome='';
     if(!running||msg.version!==live.version)return;
+    if(profile==='conversation'){
+     const {problem,objective}=stats.memory??{};
+     stats.replyMemory=[problem?.segment&&'Problem #'+problem.segment,objective?.segment&&'Outcome #'+objective.segment]
+      .filter(Boolean).join(' · ')||'Neither';
+    }
     if(stats.started!=null){
      stats.lastLatency=performance.now()-stats.started;
      stats.totalLatency+=stats.lastLatency;
@@ -783,6 +814,7 @@ async function listen(){
 function pauseLive(){
  if(!live.ready)return;
  if(running){
+  live.clock.pause();
   live.mic.stop();
   live.active=running=false;
   updateControl({type:'pause'});
