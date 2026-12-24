@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from '../session.mjs';
-import { schema,soloSchema } from '../advice.mjs';
+import { replySchema } from '../advice.mjs';
 
 const start={type:'start',input:'live',advice:true,language:'auto'};
 function fixture(t,decisions,profile){
@@ -70,8 +70,8 @@ test('Conversation keeps its own schema and suggested wording across text steeri
   await speak('The customer saw two orders.');
   assert.equal(calls[0].control.profile,'conversation');
   assert.equal(events.find(e=>e.type==='advice').card.say,'Can we compare IDs?');
-  assert.equal(schema.properties.card.anyOf[1].required.includes('say'),true);
-  assert.equal(soloSchema.properties.card.anyOf[1].required.includes('say'),false);
+  assert.equal(replySchema(false).properties.card.anyOf[1].required.includes('say'),true);
+  assert.equal(replySchema(true).properties.card.anyOf[1].required.includes('say'),false);
   assert.throws(()=>new Session(()=>{}).receive({...start,profile:'unknown'}));
 });
 

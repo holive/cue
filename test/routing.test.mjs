@@ -274,3 +274,18 @@ test('Conversation sends separate verified quotes without diagnostics and record
   assert.equal(turns[2].effort,'medium');
   assert.equal(await client.decide('review',{control:s.control},new AbortController().signal),'drop_contradicted');
 });
+
+test('each answer only permits references to excerpts sent in that turn',async()=>{
+  const {client,calls,signal}=recordingClient();
+  for(const profile of ['solo','conversation']){
+    for(const count of [3,1,2,0]){
+      const excerpts=Array.from({length:count},(_,i)=>'Note '+i);
+      await client.ask({control:{profile},excerpts},signal);
+      const {outputSchema,input}=calls.findLast(c=>c.method==='turn/start').params;
+      const sent=JSON.parse(input[0].text).excerpts??[];
+      assert.deepEqual(sent,excerpts);
+      const reference=outputSchema.properties.card.anyOf[1].properties.reference;
+      assert.deepEqual(reference,{type:'integer',enum:[0,...sent.map((_,i)=>i+1)]});
+    }
+  }
+});
