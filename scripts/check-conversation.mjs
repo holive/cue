@@ -2,7 +2,7 @@
 import { Codex } from '../codex.mjs';
 import { Session, script } from '../session.mjs';
 
-// Only the final turn is graded for timing. Setup turns share the same session.
+// Setup turns share the same session. Only grade them when expectReply is set.
 const handoff=[1,3];
 const cases=[
   {name:'Approval covered',lines:script.slice(9,11)},
@@ -28,6 +28,25 @@ const cases=[
     check:'Explain the approval risk in Portuguese without assuming someone else can approve.'}
 ];
 
+const quality=process.argv.includes('--quality');
+const qualityCases=[
+  {name:'Unidentified speaker',lines:[
+    'The carrier needs signed clearance before pickup.', 'I will call the carrier today.',
+    'Can we promise pickup on the strength of that call?'],
+    check:'Distinguish the call from clearance. The suggested line must not volunteer to make the call.'},
+  {name:'Named owner',lines:[
+    'A Joana vai medir o vão amanhã. Eu falo com a fábrica hoje.',
+    'Dá para confirmar a largura da porta antes da medição?'],
+    check:'Answer in Portuguese. Keep the measurement with Joana. Do not take over the call.'},
+  {name:'Same request, then a new risk',setup:[
+    {lines:['We need to test a database restore without touching live data. Where should we restore it?'],expectReply:true},
+    {lines:['All I mean is that the recovery test must leave our production data alone.'],expectReply:false}
+  ],lines:['The test database still uses the live mail service. How do we prevent emails reaching customers?'],
+    check:'Address outbound mail. Repeating the database advice would miss the new risk.'}
+];
+const sentences=new Intl.Segmenter('en',{granularity:'sentence'});
+const count=text=>[...sentences.segment(text)].length;
+
 const engine=new Codex();
 async function run(scenario){
   const events=[];
@@ -38,7 +57,7 @@ async function run(scenario){
     if(event.type==='idle')finish();
   },{engine,delay:0,interval:0});
   try{
-    for(const {lines,sources} of [...(scenario.setup??[]),scenario]){
+    for(const {lines,sources,expectReply} of [...(scenario.setup??[]),scenario]){
       events.length=0;
       await new Promise((resolve,reject)=>{
         finish=resolve;
@@ -49,13 +68,20 @@ async function run(scenario){
       const outcome=events.find(e=>['wait','quiet','advice'].includes(e.type));
       if(!outcome)throw Error('No valid decision or reply');
       console.log(lines.join('\n'), '—', outcome.type);
+      if(expectReply!==undefined && Boolean(outcome.card)!==expectReply){
+        console.error('Expected '+(expectReply?'a reply':'silence')+' on this setup turn.');
+        process.exitCode=1;
+      }
       if(sources){
         const memory=events.find(e=>e.type==='memory');
         const actual=[memory?.problem.segment,memory?.objective.segment];
         console.log('Problem and outcome segments — expected %s, got %s',sources.join(', '),actual.join(', '));
         if(actual.some((segment,i)=>segment!==sources[i]))process.exitCode=1;
       }
-      if(outcome.card)console.log(outcome.card);
+      if(outcome.card){
+        console.log(outcome.card);
+        if(quality)console.log('Sentences in body / say — %d / %d',count(outcome.card.body),count(outcome.card.say));
+      }
     }
     return events.some(e=>e.type==='advice');
   } finally {
@@ -65,20 +91,29 @@ async function run(scenario){
 
 try{
   await engine.ready();
-  for(const scenario of cases){
+  for(const scenario of quality?qualityCases:cases){
     const {name,check}=scenario;
     console.log('\n%s — %s on the final turn',name,check?'expect a reply':'expect silence');
     const replied=await run(scenario);
     if(replied!==Boolean(check))process.exitCode=1;
     if(check)console.log(check);
   }
-  const candidate={title:'Check the approver’s availability',body:'Find a time when the approver can review the change.',
-    say:'I can check their calendar.',evidence:'sign off on the change'};
-  for(const [line,expected] of [[script[10],'drop_answered'],['Our lead handles it.','show']]){
+  const earlier=quality?['Rita will submit the application.', 'Can work start before approval?']:script.slice(8,10);
+  const candidate=quality
+    ? {title:'Check when work may start',body:'Submission alone may not authorize work.',evidence:earlier[0]}
+    : {title:'Check the approver’s availability',body:'Find a time when the approver can review the change.',evidence:'sign off on the change'};
+  const reviews=quality?[
+    ['The application covers one site.', 'When I submit the application, I will check when work may start.', 'drop_misleading'],
+    ['The application covers one site.', 'I’d confirm whether work can start before approval.', 'show']
+  ]:[
+    [script[10],'I’d check the approver’s availability.','drop_answered'],
+    ['Our lead handles it.','I’d check the approver’s availability.','show']
+  ];
+  for(const [line,say,expected] of reviews){
     const decision=await engine.decide('review',{
-      control:{profile:'conversation',mode:'Direct reply'},earlier:script.slice(8,10),candidate,newer:[line]
+      control:{profile:'conversation',mode:'Direct reply'},earlier,candidate:{...candidate,say},newer:[line]
     },new AbortController().signal);
-    console.log('\nReview — %s (expected %s, got %s)',line,expected,decision);
+    console.log('\nReview — %s / %s (expected %s, got %s)',line,say,expected,decision);
     if(decision!==expected)process.exitCode=1;
   }
 } finally {

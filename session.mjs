@@ -349,8 +349,8 @@ export class Session {
         this.checked=this.segments;
         const recent=context.recent.slice(-5);
         const result=await this.stage(job,'monitor',{
-          freshCount,
-          ...(solo?{lastReply:this.memory.lastReply,dismissed:this.memory.dismissed}
+          freshCount,lastReply:context.memory.lastReply,
+          ...(solo?{dismissed:context.memory.dismissed}
             :{facts:context.memory.facts.slice(0,2),problem:this.problem,objective:this.objective}),
           control:context.control,recent,
           prior:context.memory.prior,open:context.memory.open,

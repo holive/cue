@@ -50,10 +50,62 @@ test('Friday replay keeps the stated objective available when both transcript wi
   assert.equal(last.freshCount,1);
   assert.deepEqual(last.facts,facts.slice(0,2));
   assert.deepEqual(last.prior,['Test one handoff']);
-  assert.equal(last.lastReply,undefined);
+  assert.deepEqual(last.lastReply,{title:'Test one handoff',body:suggestion('').body});
   assert.deepEqual(answers[1].recent,script.slice(2,14));
   assert.deepEqual(answers[1].memory.facts,facts);
   assert.deepEqual(answers[1].memory.lastReply,{title:'Test one handoff',body:suggestion('').body});
+  assert.equal(events.filter(e=>e.type==='advice').length,1);
+});
+
+test('only displayed advice informs the next comparison, even through waits and silent answers',async t=>{
+  const first={...suggestion('Where can we test?'),title:'Choose a safe target',body:'Restore to an isolated database.'};
+  const followUp={...suggestion('Could it send emails?'),title:'Disable outbound mail',body:'Route email to a test inbox.'};
+  const shown=({title,body})=>({title,body});
+  const decisions=['invite_solLow','wait','invite_solLow','invite_solLow','invite_solMedium','wait'];
+  const drafts=[first,null,{...first,body:'This duplicate was never displayed.'},followUp];
+  const {turn,monitors,answers,events}=conversation(t,()=>decisions.shift(),
+    ()=>({...quiet([]),card:drafts.shift()}));
+
+  await turn('Where can we test?');
+  await turn('The live database must be safe.');
+  await turn('Just keep the live database safe.');
+  await turn('An isolated database sounds good.');
+  await turn('Could it send emails?');
+  await turn('Okay.');
+  assert.equal(monitors[0].lastReply,undefined);
+  for(const c of monitors.slice(1,5))assert.deepEqual(c.lastReply,shown(first));
+  assert.deepEqual(answers.at(-1).memory.lastReply,shown(first));
+  assert.deepEqual(monitors.at(-1).lastReply,shown(followUp));
+  assert.deepEqual(events.filter(e=>e.type==='quiet').map(e=>e.duplicate),[false,true]);
+  assert.deepEqual(events.filter(e=>e.type==='advice').map(e=>e.card.title),[first.title,followUp.title]);
+  assert.deepEqual([monitors.length,answers.length],[6,4]);
+
+  decisions.push('wait');
+  await turn({type:'source',name:'Other',body:'A separate project.'});
+  assert.equal(monitors.at(-1).lastReply,undefined);
+  assert.deepEqual(monitors.at(-1).prior,[]);
+});
+
+test('a misleading promise stopped in review never replaces the last displayed advice',async t=>{
+  const evidence='Rita will submit the application.';
+  const safe={...suggestion(evidence),title:'Check the start date',body:'Approval may be required before work begins.',
+    say:'I’d confirm when work can start.'};
+  const promise={...safe,title:'Ask when filing',say:'When I submit it, I will ask.'};
+  const decisions=['invite_solLow','invite_solLow','wait'];
+  const reviews=[];
+  const {s,turn,monitors,events}=conversation(t,()=>decisions.shift(),c=>{
+    if(!c.memory.lastReply)return {...quiet([]),card:safe};
+    s.final('The application covers one site.');
+    return {...quiet(['I will submit it.']),card:promise};
+  },c=>{reviews.push(c);return 'drop_misleading'});
+  await turn(evidence);
+  await turn('What else needs checking?');
+  await turn('Okay.');
+  assert.deepEqual(reviews.map(r=>r.candidate.say),[promise.say]);
+  assert.ok(reviews[0].earlier.includes(evidence));
+  assert.equal(events.find(e=>e.type==='superseded').reason,'misleading');
+  assert.deepEqual(monitors.at(-1).lastReply,{title:safe.title,body:safe.body});
+  assert.deepEqual(monitors.at(-1).facts,[]);
   assert.equal(events.filter(e=>e.type==='advice').length,1);
 });
 
