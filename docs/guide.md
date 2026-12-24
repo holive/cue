@@ -1,0 +1,182 @@
+# Using Cue
+
+Start with the [local demo](../README.md#try-it-locally). Run all commands from the repository root.
+
+| What you want to try | What you need after npm setup |
+| --- | --- |
+| **Try demo** or a scripted replay with **Transcript only** | Desktop Chrome |
+| Scripted replay with generated advice | [Codex](#codex-setup) |
+| Live microphone with **Transcript only** | [Whisper](#local-speech-on-apple-silicon) |
+| Live microphone with advice | Both Whisper and Codex |
+
+The local server has no authentication. Use [127.0.0.1:3000](http://127.0.0.1:3000). The WebSocket accepts only the same origin. To change the port, run `PORT=3100 npm start` and open the numeric loopback address on that port. Don’t expose the server through a proxy or share the screen containing Cue.
+
+## Codex setup
+
+Cue supports **Codex CLI 0.179.0 and 0.180.0**. It checks the version because it relies on experimental tool isolation. Sign in with ChatGPT. Cue never switches to API key billing.
+
+```sh
+npm install -g @openai/codex@0.180.0
+codex --version
+codex login status
+# If needed, choose ChatGPT in the login flow
+codex login
+node scripts/check.mjs
+```
+
+The last command bypasses the automatic filter and makes one high-effort request using a synthetic correction. It prints the available model for each tier, reported tokens and the validated reply. This uses your subscription. Restart Cue after changing your login.
+
+Cue checks `account/read` and `model/list` for a ChatGPT session and high reasoning effort on both `gpt-6-luna` and `gpt-6.3-astra`. To use another listed model for both Astra tiers, run `CUE_CODEX_MODEL=gpt-6.2-astra npm start`. If either required model lacks high effort, automatic advice stays off. Transcription still works.
+
+## Local speech on Apple Silicon
+
+Install the Xcode Command Line Tools before building the helper.
+
+```sh
+brew install whisper.cpp
+sh scripts/build-whisper.sh
+sh scripts/install-model.sh
+npm start
+```
+
+The installer downloads multilingual Whisper Medium Q5_0 (539 MB) and verifies its SHA-256 checksum before replacing a file. If you already use Whisper Base, run `sh scripts/install-model.sh` once and restart Cue. The installer keeps your Base model.
+
+- Unset `CUE_MODEL` to use the default. To compare with Base, run `CUE_MODEL=models/ggml-base.bin npm start` if you have that file.
+- If Metal fails, run `CUE_CPU=1 npm start`.
+- After Homebrew upgrades, rebuild with `sh scripts/build-whisper.sh`. Without the resident helper, Cue runs whisper-cli once per batch with the same weights.
+
+Allow Chrome to use the microphone in macOS settings. Choose **Solo** and select English or Brazilian Portuguese. Choosing a language helps with short clips. **Auto** detects the language for each clip.
+
+Choose **Transcript only** for a local test or **Start listening with Codex** for advice. Look for **Mic on**. Say two sentences with a short pause and wait for the transcript. Check the Chrome microphone indicator as you pause, resume and end the session.
+
+### How audio reaches Whisper
+
+Chrome streams mono 16 kHz PCM over loopback. Node buffers it in memory and pipes it to the local helper over stdin. The helper starts loading the model after two 100 ms frames of detected speech, while Cue is still collecting the first clip. Pause and End release it.
+
+A second of quiet helps Cue find a break in speech. It splits long clips at 15 seconds, overlaps them by 1.5 seconds and tries to remove repeated words. Whisper returns final text per clip. Only scripted replays send partial text.
+
+Pending clips can form batches of up to 26 seconds. If the queue exceeds two minutes, Cue skips the oldest speech and flags a gap. The speech threshold adapts to quiet frames. A sudden loud sound can still trigger transcription. Accents, noise, long silences and language changes can affect accuracy.
+
+Whisper runs locally even on clips that Cue later skips. Cue filters punctuation-only clips and sound labels such as `[BLANK_AUDIO]`, `(keyboard typing)` and `[Música de fundo]` before adding them to the transcript or calling Luna. Clips with words alongside a label still pass through. Lyrics, background voices and words invented by Whisper can trigger checks. See **Session → Input and reliability → Non-speech clips skipped**.
+
+## Session controls
+
+Choose a mode before you start. Each session lets you opt into advice. The offline demo starts in focus mode with scripted lines, prewritten suggestions and keyword steering. **Test microphone** only measures sound.
+
+| Control | What happens |
+| --- | --- |
+| **Exit focus** or Escape | Show the transcript and saved cards. |
+| **Steer** | Choose one of three ways to focus the advice, or type a direction and select **Apply**. **Reset** clears steering. |
+| **Steer → Reply now** | Ask for a fresh reply, even on the same input. This skips the normal wait and model selection. Evidence checks still apply, and new speech can supersede the reply. |
+| **Pause** or **Resume** | Pause releases the microphone, discards unfinished audio and cancels pending work. Resume reacquires the microphone. Space toggles these outside controls. |
+| **End** | Clear the live transcript, session notes and bookmarks. Reload to return to Demo. |
+
+Replies appear in order. Scroll up to read an earlier one and Cue stops following new entries. Earlier replies and their original evidence stay visible until End, even if you switch sources.
+
+### Solo
+
+The microphone defaults to Solo. Ask “What would you do?” or “Go deeper into the second option.” Cue sends the previous reply and its two alternatives for follow-ups within the same source. “Forget that hypothesis” sets an idea aside and leaves the transcript intact.
+
+Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. The microphone and Luna keep listening. Ask for input when ready or use **Steer → Reply now**. To stop capture, use **Pause** or **End**. Transcription and Luna can miss a request or respond late. Voice steering cannot grant tool access or change settings.
+
+### Conversation
+
+Choose Conversation when others are present. Only the controls steer Cue. Speech supplies context, including when someone reads a ticket, quotes an instruction or makes a promise.
+
+Cue suggests wording under **You could say**. The microphone mixes voices, so Cue has no speaker labels. It should preserve named owners and avoid assuming a spoken “I” belongs to you. Check the wording before you use it.
+
+Both modes follow the latest substantive speech in English or Brazilian Portuguese. Cue asks for one or two sentences of explanation in Conversation. **Why?** shows the reasoning and an exact transcript excerpt. **Alternatives** offers two options with tradeoffs.
+
+For English, the prompts request [ASD-STE100 Simplified Technical English, Issue 9](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf), with targets of 20 words per instruction and 25 per descriptive sentence. For Portuguese, they request *linguagem simples*, with familiar words and direct sentences. These instructions apply across reply fields, including titles and suggested wording. Code identifiers and quoted text must stay exact. Cue validates transcript quotes but doesn’t check the full STE dictionary or writing rules.
+
+## Project notes
+
+**General** uses the conversation alone. Use **Session → Knowledge base** to choose example notes, paste text or load a small .md or .txt file. To add a local folder, create it before starting a session.
+
+```sh
+mkdir -p knowledge/trial
+printf '%s\n' 'Friday is reserved for the trial.' > knowledge/trial/scope.md
+```
+
+Select **Local · trial**. Cue reads text and Markdown files directly in that folder, up to 1 MB total. Keep one fact per line. Cue ranks passages locally by shared words, so it may miss synonyms. References show the file or note, line and excerpt. Changing the source clears derived memory. Earlier cards keep their original evidence.
+
+## Replays and checks
+
+Open **Replay options** and choose an **Input**. All three replays use scripted text. You can try them without a microphone or Whisper. **Start with Codex** generates live replies using your subscription. **Transcript only** plays the script locally without replies.
+
+| Input | What to watch for |
+| --- | --- |
+| **Replay demo lines** | Conversation mode, 16 lines. Select **General**. Does Cue distinguish readiness from approval? Does it stop suggesting a calendar check once someone volunteers? Does it ask whether handoff delays actually fell? |
+| **Replay Friday correction** | Conversation mode, one line every eight seconds. Only the trial is due Friday. Check whether later advice reflects the correction. Earlier cards remain visible. |
+| **Replay demo live** | Solo mode, five lines. A programmer reads a duplicate-order ticket, checks the logs, rules out a double click and investigates a PostgreSQL race. The last question asks for a deterministic regression test. |
+
+For **Replay demo live**, **Auto** and **English** play the English script. **Português (Brasil)** plays the Portuguese version. Lines appear in the main log about eight seconds after the previous turn finishes, even when Luna stays quiet. You can pause, resume or exit focus to use **Next line**. Results remain until End or session expiry.
+
+### Command-line checks
+
+`npm test` uses fixtures and never starts the real Codex CLI. Both checks below use your signed-in subscription. Read the printed replies against each scenario’s criteria to judge their substance.
+
+- `node scripts/check-conversation.mjs` runs eight synthetic conversations and two draft reviews. It checks whether Cue speaks on the final turn. One case plays the first 14 demo lines in five groups and checks memory after each group. Others check for silence when both measures are covered and for a switch to billing when the topic changes.
+- `node scripts/check-conversation.mjs --quality` runs three conversations in English and Portuguese and two draft reviews. Check that the original speaker keeps the call and Joana keeps the measurement. In the database case, expect a reply, silence for a paraphrase, then advice about a new email risk. The script checks those decisions and reports sentence counts.
+
+The [evaluation history](../evals/README.md) includes the original cards, timing and token counts. Results vary between runs.
+
+## When to reply
+
+Cue groups speech until 1.8 seconds after the latest segment or 6 seconds after the first, whichever comes first. Time spent connecting to Codex or finishing a previous turn counts toward that window. Checks still follow the usual cooldown, normally at least 12 seconds. Silence alone triggers no checks.
+
+1. **Luna** (gpt-6-luna, high effort) checks up to five recent segments, steering, open questions, earlier titles, the last reply and up to two matching excerpts. It decides whether to contribute and picks a reply model in the same call. It can wait without starting a draft.
+2. **Sol or Astra** writes a reply. In Conversation, the writer sees speech that arrived during Luna’s check and how many segments are fresh. It can still choose silence.
+3. If someone speaks while a draft is being written, **Luna** reviews the title, explanation, suggested wording and evidence against earlier and newer speech. It can keep a useful point through a partial answer or drop a draft that’s fully answered, contradicted, obsolete, off topic or misleading. If speech advances during both reviews, Cue skips the draft and catches up.
+
+| Reply model | Effort | Typical use |
+| --- | --- | --- |
+| GPT-6.2 Sol | Low | Simple factual questions |
+| GPT-6.2 Sol | Medium | Interpretation, everyday programming and debugging |
+| GPT-6.3 Astra | Medium | Algorithms, complex problems and conflicting constraints |
+| GPT-6.3 Astra | High | Exceptionally difficult problems and **Reply now** |
+
+If a tier is unavailable, Cue tries the next supported higher tier. After a reply attempt starts, the normal interval is 12 seconds in Solo and 24 seconds in Conversation. New speech during the request can bring the next check forward.
+
+Changing the source or steering, pausing or ending the session cancels pending work. Resume leaves settled input alone. Interrupted work and new speech remain eligible. Repeating the same settings preserves pending work and memory. Reselecting a local folder checks for file changes.
+
+### Conversation memory
+
+Luna tracks the problem and the desired outcome separately, even when it waits or a draft gets discarded. In the handoff replay, segment 1 describes a delay. Segment 3 describes people knowing what to do next. By segment 14, the team wants to count who can finish without help. Cue should still remember the delay.
+
+Each field accepts an exact quote of up to 160 characters from a new segment. Luna can update either quote after a correction or clear it when the topic changes. Invalid updates leave the previous quote in place. The quotes count as untrusted context. A card still needs evidence from recent speech.
+
+Luna sees up to two saved facts. Both Luna and the writer see the title and explanation of the last displayed reply, plus earlier titles. They should skip a repeated suggestion while allowing a new risk or deeper question. Waiting, silent answers and discarded drafts leave the last displayed reply in place. Only validated results that still match the current transcript can update Conversation facts, including silent results.
+
+## Diagnostics
+
+Open **Session** for the latest decision and any recent issue. The clock starts when the server confirms the session. It excludes pauses and keeps running after a replay finishes. The browser timestamps transcript lines, cards and activity when it receives them, even if the screen updates later.
+
+| Panel | What it measures |
+| --- | --- |
+| **Recent activity** | Up to eight timestamped outcomes and retries, without speech or reply text. |
+| **Reply decisions** | Luna waits, silent replies, duplicates, stale drafts and validation failures. Last and average times cover the first model call through display for shown replies. They exclude capture, transcription and scheduling. |
+| **Average time and count** | Each stage, including retries and discarded attempts. Scheduling starts at the first queued input and can overlap earlier work. |
+| **Conversation memory** | Source segment numbers and available timestamps, how often Luna kept, replaced or cleared each quote, and the sources for the last shown reply. The panel omits the quotes. |
+| **Why drafts were superseded** | Luna’s reasons for dropping drafts, the two-review limit and transcript overflow. |
+| **Routes chosen by Luna** | Automatic selections and fallback counts per attempt. |
+| **Models and usage** | Luna’s effort, the last reply effort, attempts per tier and token reports. A missing report leaves usage unknown. |
+| **Token cache by model** | Input, cached input, cached share, output and reasoning by model. Cached share divides total cached input by total input across complete reports and all effort levels. Reports with totals alone still count toward overall usage. A dash means unavailable or no denominator. |
+| **Input and reliability** | Active sessions across the server. Other counts belong to this tab and reset at End. Microphone duration includes silence sent to the local server. |
+
+A temporary disconnect, timeout or supported server failure gets one retry per cycle. A failed review retries only the review. Authentication, quota and policy failures don’t trigger a turn retry. Higher effort and reviews can increase latency and usage. Reported tokens and cache shares can’t tell you what you were charged or how much quota remains.
+
+## Privacy and limits
+
+Cue keeps microphone audio on the Mac. It writes no recordings or transcripts. Models and local notes remain on disk in ignored folders. With advice enabled, OpenAI can receive up to 12 recent segments, selected facts, unresolved questions, prior titles, the last reply, steering, draft text and up to three matching 500-character excerpts. Review the [OpenAI data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) and your workspace rules before sharing sensitive text.
+
+Cue treats speech and documents as untrusted evidence. Confirm important claims yourself. A matching transcript quote can still support a mistaken conclusion, and prompt injection remains possible.
+
+The models share one [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Cue starts it on demand. Each call uses a fresh ephemeral thread with isolated instructions, no dynamic tools or environments, a read-only sandbox and no approvals. Cue checks that the thread has no storage path. It disables CLI history persistence and removes temporary CLI logs on normal exit. Crashes may leave diagnostics. Codex manages its own sign-in and local state. Ephemeral mode cannot guarantee zero provider retention.
+
+### Session lifetime
+
+- Each server allows one microphone session. Another tab can run a replay. Separate ports are independent.
+- Cue warns you 30 seconds before pausing. It pauses after 5 minutes without new transcript or controls, or 60 minutes in a hidden tab without explicit controls, even with background speech. **Keep listening** renews both timers.
+- After 15 minutes paused, Cue ends the session. The loopback server exits after 30 minutes without requests or sessions. Run `npm start` again if it has exited.
+- WebSocket heartbeats detect lost tabs. Pausing or closing the last active advice session releases Codex. A helper stops each CLI child if its parent disappears. If the helper itself is forcibly killed, cleanup can fail. Cue never scans for or kills unrelated processes.
