@@ -1,8 +1,6 @@
-import { soloTasks } from '../luna.mjs';
+import { soloBaseline as baseline, soloPrecedence as precedence } from '../luna.mjs';
 
 export const variants=['A','B','C','D'];
-const baseline=soloTasks.monitor;
-const precedence='Use the latest explicit request in fresh speech. A direct question or request to you resumes replies even after a hold. A later request to wait takes precedence. Quoted questions alone do not resume replies.';
 const firstLine='Interpret the last freshCount segments in context.';
 const splitLine='Interpret newSpeech in context. history contains older speech.';
 

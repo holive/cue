@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cases} from '../evals/monitor-cases.mjs';
 import {variants,prepare,score,measure,report} from '../evals/monitor-lab.mjs';
-import {soloTasks,monitorModel,lunaEffort} from '../luna.mjs';
+import {soloBaseline,soloTasks,monitorModel,lunaEffort} from '../luna.mjs';
 import {Codex} from '../codex.mjs';
 import {Session} from '../session.mjs';
 
 test('paired Solo cases preserve the speech window, separate fresh segments and hide labels',()=>{
   assert.equal(cases.length,40);
   assert.equal(new Set(cases.map(c=>c.id+c.lang)).size,40);
-  const original=structuredClone(soloTasks.monitor);
+  const original=structuredClone(soloBaseline);
   for(const sample of cases){
     const {context,id,lang,expected}=sample;
     assert.equal(cases.find(c=>c.id===id&&c.lang!==lang).expected,expected);
@@ -31,7 +31,7 @@ test('paired Solo cases preserve the speech window, separate fresh segments and 
         ?choices.filter(x=>x==='hold'||x.startsWith('respond_')):choices);
     }
   }
-  assert.deepEqual(soloTasks.monitor,original);
+  assert.deepEqual(soloBaseline,original);
 });
 
 test('gate predictions match real Session behavior with and without a previous hold',async()=>{
@@ -102,4 +102,14 @@ test('report distinguishes blocked invites, interruptions, unstable results and 
   assert.match(summary,/2\/4\s+1\s+1\s+1\s+2\s+1\/2\s+1\/1\s+100\s+100\s+-\s+\(0\/4\)/);
   assert.match(summary,/peak-8 ask invite_solMedium FN/);
   assert.match(summary,/pause hold respond_solLow FP/);
+});
+
+test('live Solo uses B plus classification only, leaving the original comparison intact',()=>{
+  const a=prepare('A',cases[0].context).task;
+  const b=prepare('B',cases[0].context).task;
+  assert.doesNotMatch(a.instructions,/A direct question or request to you resumes/);
+  assert.match(b.instructions,/A direct question or request to you resumes/);
+  assert.equal(soloTasks.monitor.instructions,b.instructions+
+    '\nClassify the request and estimate its difficulty without solving the underlying problem.');
+  assert.deepEqual(soloTasks.monitor.schema,a.schema);
 });

@@ -10,11 +10,13 @@ npm run eval:monitor
 
 The first command checks the plan offline. The second makes 12 calls for the missed question about overlapping tabs. The last runs 40 inputs across four variants, totaling 160 sequential calls. At three seconds per call that takes about eight minutes. Live runs use subscription quota. Choose one command for the scope you need. Use `--lang pt` or `--lang en` to restrict the language. Repeat a full run with `--repeat 3` for 480 calls.
 
+The app uses B plus an instruction to classify without solving the problem. The four comparison prompts remain unchanged.
+
 ## What changes
 
 | Variant | Experiment |
 | --- | --- |
-| A | Current Solo monitor, unchanged |
+| A | Original Solo monitor before the precedence rule |
 | B | Same input and decision options with an explicit precedence rule for new requests and pauses |
 | C | Split the recent window into history and newSpeech. Keep the original decision options |
 | D | Same as C during normal speech. During a hold, ask only whether to remain paused or respond at a chosen effort |
