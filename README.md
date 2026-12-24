@@ -4,6 +4,8 @@
 
 Cue listens while you think out loud or talk with someone. It shows short suggestions on screen and can stay quiet when you’ve already worked out the answer.
 
+![Cue’s offline demo in focus mode suggesting “What needs to be ready by Friday?” above the steering controls](docs/cue-focus.png)
+
 ## What Cue caught
 
 In a [scripted replay](evals/README.md), two teams want to cut delays when work changes hands. They plan to check whether people can finish without asking for help.
