@@ -136,6 +136,11 @@ export class Codex {
       :Object.hasOwn(tiers,resolved)?tiers[resolved]:{model:primary,effort:'high'};
     const solo=context.control?.profile==='solo';
     const prompt=task??(solo?{instructions:soloInstructions,schema:soloSchema}:{instructions,schema});
+    return this.runTurn(prompt,context,signal,usage,{model,effort});
+  }
+
+  // The monitor benchmark and the app use the same isolated turn protocol.
+  async runTurn(prompt,context,signal,usage,{model,effort}){
     signal.throwIfAborted();
     const owner=this.child;
     await this.checkLogin();

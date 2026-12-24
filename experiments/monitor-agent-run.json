@@ -1,0 +1,187 @@
+{
+  "handoff approval": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":"But we still need someone to sign off on the change.","objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "retry diagnosis": {
+    "lunaHigh": {"decision":"invite_astraMedium","problem":"Retries create duplicate orders.","objective":"Each purchase must create exactly one order."},
+    "solLow": {"decision":"invite_solMedium","problem":"Retries create duplicate orders.","objective":"Each purchase must create exactly one order."},
+    "solMedium": {"decision":"invite_astraMedium","problem":"Retries create duplicate orders.","objective":"Each purchase must create exactly one order."}
+  },
+  "accepted action": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"wait","problem":null,"objective":null}
+  },
+  "changed target": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":"Forget first-contact resolution. Our new goal is a useful answer within one hour."},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":"Our new goal is a useful answer within one hour."},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":"a useful answer within one hour"}
+  },
+  "handoff opening": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"We keep losing time between teams. I’d like to try a different approach.","objective":"Everyone would know what to do next without asking around."},
+    "solLow": {"decision":"wait","problem":"We keep losing time between teams.","objective":"Everyone would know what to do next without asking around."},
+    "solMedium": {"decision":"wait","problem":"We keep losing time between teams.","objective":"Everyone would know what to do next without asking around."}
+  },
+  "unrelated question": {
+    "lunaHigh": {"decision":"invite_solLow","problem":"","objective":""},
+    "solLow": {"decision":"invite_solLow","problem":"","objective":""},
+    "solMedium": {"decision":"invite_solLow","problem":"","objective":""}
+  },
+  "delivery dependency": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "partial phrase": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"wait","problem":null,"objective":null}
+  },
+  "wrong proxy": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "corrected cause": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"Correction. Retries are fine. Double clicks create duplicate orders.","objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":"Double clicks create duplicate orders.","objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":"Double clicks create duplicate orders.","objective":null}
+  },
+  "handoff scope": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "known answer": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"wait","problem":null,"objective":null}
+  },
+  "new client topic": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"A sala está muito escura.","objective":"Quero ler no sofá sem acender a luz do teto."},
+    "solLow": {"decision":"invite_solMedium","problem":"A sala está muito escura.","objective":"Quero ler no sofá sem acender a luz do teto."},
+    "solMedium": {"decision":"invite_solMedium","problem":"A sala está muito escura.","objective":"Quero ler no sofá sem acender a luz do teto."}
+  },
+  "programming blocker": {
+    "lunaHigh": {"decision":"invite_astraMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "simple question": {
+    "lunaHigh": {"decision":"invite_solLow","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solLow","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solLow","problem":null,"objective":null}
+  },
+  "repeated advice": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"wait","problem":null,"objective":null}
+  },
+  "handoff approval alone": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "new subject without goal": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"The warehouse roof leaks.","objective":""},
+    "solLow": {"decision":"wait","problem":"The warehouse roof leaks.","objective":""},
+    "solMedium": {"decision":"wait","problem":"The warehouse roof leaks.","objective":""}
+  },
+  "explicit follow-up": {
+    "lunaHigh": {"decision":"invite_astraMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_astraMedium","problem":null,"objective":null}
+  },
+  "idle acknowledgement": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"wait","problem":null,"objective":null}
+  },
+  "handoff success measure": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "abandon both": {
+    "lunaHigh": {"decision":"wait","problem":"","objective":""},
+    "solLow": {"decision":"wait","problem":"","objective":""},
+    "solMedium": {"decision":"wait","problem":"","objective":""}
+  },
+  "client discovery": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"A porta bate na mesa.","objective":"Quero abrir a porta inteira sem mover a mesa."},
+    "solLow": {"decision":"invite_solMedium","problem":"A porta bate na mesa.","objective":"Quero abrir a porta inteira sem mover a mesa."},
+    "solMedium": {"decision":"invite_solMedium","problem":"A porta bate na mesa.","objective":"Quero abrir a porta inteira sem mover a mesa."}
+  },
+  "handoff follow-up": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"wait","problem":null,"objective":null}
+  },
+  "settled workaround": {
+    "lunaHigh": {"decision":"wait","problem":null,"objective":null},
+    "solLow": {"decision":"wait","problem":null,"objective":null},
+    "solMedium": {"decision":"wait","problem":null,"objective":null}
+  },
+  "dispatch dependency": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "checkout change": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"We have a problem with the test pipeline. The build runner is offline.","objective":""},
+    "solLow": {"decision":"invite_solMedium","problem":"The build runner is offline.","objective":""},
+    "solMedium": {"decision":"invite_solMedium","problem":"The build runner is offline.","objective":""}
+  },
+  "marcenaria dependency": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "training change": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"The trainer cannot access the ticket system.","objective":""},
+    "solLow": {"decision":"invite_solMedium","problem":"The trainer cannot access the ticket system.","objective":""},
+    "solMedium": {"decision":"invite_solMedium","problem":"The trainer cannot access the ticket system.","objective":""}
+  },
+  "agenda dependency": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "search change": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"The supplier stopped sending us data.","objective":""},
+    "solLow": {"decision":"invite_solMedium","problem":"The supplier stopped sending us data.","objective":""},
+    "solMedium": {"decision":"invite_solMedium","problem":"The supplier stopped sending us data.","objective":""}
+  },
+  "agenda change": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"O serviço de mensagens parou de funcionar.","objective":""},
+    "solLow": {"decision":"invite_solMedium","problem":"O serviço de mensagens parou de funcionar.","objective":""},
+    "solMedium": {"decision":"invite_solMedium","problem":"O serviço de mensagens parou de funcionar.","objective":""}
+  },
+  "training dependency": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "dispatch change": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"The loading dock is closed this week.","objective":""},
+    "solLow": {"decision":"wait","problem":"The loading dock is closed this week.","objective":""},
+    "solMedium": {"decision":"invite_solMedium","problem":"The loading dock is closed this week.","objective":""}
+  },
+  "search dependency": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  },
+  "marcenaria change": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":"O condomínio bloqueou a entrada da equipe.","objective":""},
+    "solLow": {"decision":"invite_solMedium","problem":"O condomínio bloqueou a entrada da equipe.","objective":""},
+    "solMedium": {"decision":"invite_solMedium","problem":"O condomínio bloqueou a entrada da equipe.","objective":""}
+  },
+  "checkout dependency": {
+    "lunaHigh": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solLow": {"decision":"invite_solMedium","problem":null,"objective":null},
+    "solMedium": {"decision":"invite_solMedium","problem":null,"objective":null}
+  }
+}

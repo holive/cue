@@ -113,6 +113,10 @@ Run **Replay demo lines** in Conversation with General selected. Check whether C
 
 For a shorter check, run `node scripts/check-conversation.mjs` with Codex signed in. It sends six synthetic conversations and two draft reviews through the real models. It checks when Cue speaks, stays silent or drops a draft. The shortened success measure case also checks that Luna captured the problem and outcome from its first two segments. Read the printed replies against each case's criteria to judge their substance. This optional check uses your subscription and runs separately from `npm test`.
 
+## Comparing conversation monitors
+
+Run `node scripts/benchmark-monitors.mjs` to score the recorded Luna High, Sol Low and Sol Medium responses offline. The [experiment report](experiments/monitor-comparison.md) describes the results, limitations and opt-in live runs. The app still uses Luna High for monitoring and review.
+
 ## Two-model workflow
 
 Luna always uses **high** reasoning effort. Sol uses **low** or **medium** and Astra uses **medium** or **high**. They share one lazy [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Every call gets a fresh ephemeral thread with isolated instructions, no dynamic tools, no environments, read-only sandbox and no approvals. Cue checks that the thread has no storage path. If either model lacks high effort, automatic replies stay off. The transcript remains available.
