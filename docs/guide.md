@@ -157,6 +157,8 @@ Open **Session** for the latest decision and any recent issue. The clock starts 
 
 | Panel | What it measures |
 | --- | --- |
+| **Replay checks** | Which Solo questions received a reply, which lines had rejected drafts, interruptions, unsolicited replies, mean wait and tokens per line. Rejected drafts count as undelivered. |
+| **Validation failures** | The first failed rule for each of the last 20 rejections. The line (or microphone segment) is the last one the writer received, even if someone spoke again while it was answering. The panel shows field names and limits without copying the draft or speech. |
 | **Recent activity** | Up to eight timestamped outcomes and retries, without speech or reply text. |
 | **Reply decisions** | Luna waits, silent replies, duplicates, stale drafts and validation failures. Last and average times cover the first model call through display for shown replies. They exclude capture, transcription and scheduling. |
 | **Average time and count** | Each stage, including retries and discarded attempts. Scheduling starts at the first queued input and can overlap earlier work. |

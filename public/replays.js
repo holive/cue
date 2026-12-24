@@ -17,8 +17,13 @@ export const soloReplays = {
   }
 };
 
-// Each automatic Solo turn settles before the next line. Null is an explicit
-// wait or silent answer. Never count incomplete or failed turns as silence.
+export function replayOutcome(event,line,elapsed) {
+  if(!['advice','wait','quiet','rejected'].includes(event.type))return null;
+  return {line:event.segment??line,type:event.type,seconds:event.type==='advice'?elapsed:null};
+}
+
+// Each automatic Solo turn settles before the next line. Null elapsed time
+// means no reply reached the screen. Track rejections separately from silence.
 export function replayChecks(plan, outcomes) {
   if (outcomes.length !== plan.length ||
       plan.some((_,i) => outcomes[i]?.line !== i+1)) return null;
@@ -34,6 +39,7 @@ export function replayChecks(plan, outcomes) {
     interrupted: interruptions.length+' / '+holds.length,
     interruptLines: numbers(interruptions),
     offered: open.length ? numbers(open.filter(replied)) : '—',
+    rejectedLines: numbers(outcomes.filter(t => t.type==='rejected')),
     questionTime: answers.length ? (latency/answers.length).toFixed(1)+' s' : '—'
   };
 }

@@ -2,7 +2,7 @@ import { audience, checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
-import { validate } from './advice.mjs';
+import { ReplyValidationError, validate } from './advice.mjs';
 import { Speech, isSoundOnly, model } from './audio.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
@@ -242,7 +242,7 @@ export class Session {
     const context={recent,control:{...this.control,requested:!!this.requested},memory:this.memory,excerpts:excerpts.map(e=>e.text)};
     if(this.problem)context.problem=this.problem;
     if(this.objective)context.objective=this.objective;
-    return {context,recent,excerpts,profile:this.control.profile,revision:this.revision};
+    return {context,recent,excerpts,profile:this.control.profile,revision:this.revision,segment:this.segments};
   }
 
   // A monitor can keep listening without ever generating a reply. Only
@@ -405,8 +405,11 @@ export class Session {
       let validated;
       try {
         validated=validate(result,snapshot);
-      } catch {
-        this.send({type:'rejected'});
+      } catch(error) {
+        // Later speech can arrive while the writer is working. Attribute a
+        // failure to the last segment it received and never forward raw errors.
+        const reason=error instanceof ReplyValidationError?error.message:'Unexpected validation error';
+        this.send({type:'rejected',segment:snapshot.segment,reason});
         return;
       }
       const {facts,open,card}=validated;

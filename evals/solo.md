@@ -5,10 +5,12 @@ Can Cue help a programmer check their reasoning without taking over? Both [scrip
 ## Compare runs
 
 1. Leave the knowledge base on **General** and open **Replay options**. Use **Replay demo lines** for peak audience or **Replay demo live** for checkout. Keep the language fixed across runs.
-2. Select **Start with Codex**. Let playback advance automatically. Pause, **Next line**, steering, source changes or **Reply now** can change which words a reply addresses. The panel excludes altered runs and runs with session issues.
-3. Wait for the last decision. Copy **Session → Replay checks** and the cards before ending the session. Record the commit, language and actual model tiers. Repeat each script on both versions. Compare changes within the same script first.
+2. Select **Start with Codex**. Let playback advance automatically. Pause, **Next line**, steering, source changes or **Reply now** can change which words a reply addresses. The panel excludes altered runs, incomplete runs and sessions with connection issues or retries.
+3. Wait for the last decision. Copy **Session → Replay checks**, **Validation failures** (if present) and the cards before ending the session. Record the commit, language and actual model tiers. Repeat each script on both versions. Compare changes within the same script first.
 
 The [browser checks](../public/replays.js) count visible replies to direct questions and interruptions on lines where the programmer asked for time. A direct question with no reply counts as a miss. The peak audience script also has two opportunities for unsolicited advice. A reply on those lines might be helpful or redundant.
+
+Validation failures keep their line numbers in the results. If Cue rejects a draft on a direct question, that line appears under both **Missed question lines** and **Rejected lines**. Count it once. A rejected draft during a hold never reached the screen, so it counts as a rejection and zero interruptions. The first failed rule tells you why Cue withheld the draft. Its technical accuracy remains unknown.
 
 | Script | Questions | Lines to stay quiet | Opportunities to volunteer advice |
 | --- | ---: | ---: | ---: |

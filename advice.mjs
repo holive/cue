@@ -36,17 +36,43 @@ Answer the user directly. Volunteer independent hypotheses, discriminating tests
 Respect requests to wait until ready or asked. Resolve follow-ups like "the second option" using memory.lastReply and its ordered alternatives. Never promote earlier guesses to facts.
 ${common}`;
 
-const valid=(s,max)=>typeof s==='string' && s.trim() && s.length<=max;
-const strings=(a,n,max)=>Array.isArray(a)&&a.length<=n&&a.every(x=>valid(x,max));
+// These messages reach diagnostics. Use only fixed labels, counts and limits.
+export class ReplyValidationError extends Error {}
+
+function checkText(label,value,max) {
+  if(typeof value!=='string')throw new ReplyValidationError(`${label} must be text`);
+  if(!value.trim())throw new ReplyValidationError(`${label} is blank`);
+  if(value.length>max)throw new ReplyValidationError(`${label} has ${value.length} characters (limit ${max})`);
+}
+
+function checkList(label,items,limit,maxLength,exact=false) {
+  if(!Array.isArray(items))throw new ReplyValidationError(`${label}s must be a list`);
+  if(exact ? items.length!==limit : items.length>limit)
+    throw new ReplyValidationError(`${label}s · expected ${exact?'exactly':'at most'} ${limit} (received ${items.length})`);
+  items.forEach((item,i)=>checkText(`${label} ${i+1}`,item,maxLength));
+}
+
 export function validate(result,context) {
   const solo=context.profile==='solo';
+  if(!result||typeof result!=='object'||Array.isArray(result))throw new ReplyValidationError('Expected a reply object');
   const {facts,open,card}=result;
-  if(!strings(facts,8,160)||!strings(open,8,160)) throw Error();
+  checkList('Fact',facts,8,160);
+  checkList('Open question',open,8,160);
   if(card===null) return {facts,open,card};
+  if(!card||typeof card!=='object'||Array.isArray(card))throw new ReplyValidationError('Expected a card object or null');
   const {title,body,say,why,evidence,alternatives,reference}=card;
-  if(!valid(title,100)||!valid(body,520)||(!solo&&!valid(say,240))||!valid(why,320)||!valid(evidence,200)
-    ||!context.recent.some(s=>s.includes(evidence))
-    ||!strings(alternatives,2,200)||alternatives.length!==2
-    ||!Number.isInteger(reference)||reference<0||reference>context.excerpts.length) throw Error();
+  checkText('Title',title,100);
+  checkText('Body',body,520);
+  if(!solo)checkText('Suggested wording',say,240);
+  checkText('Explanation',why,320);
+  checkText('Evidence',evidence,200);
+  if(!context.recent.some(s=>s.includes(evidence)))
+    throw new ReplyValidationError('Evidence is not an exact quote from a recent segment');
+  checkList('Alternative',alternatives,2,200,true);
+  if(!Number.isInteger(reference))throw new ReplyValidationError('Reference must be an integer');
+  if(reference<0||reference>context.excerpts.length)
+    throw new ReplyValidationError(context.excerpts.length
+      ? `Reference outside the allowed range (0–${context.excerpts.length})`
+      : 'Reference must be 0 when no notes matched');
   return {facts,open,card:{title,body,...(solo?{}:{say}),why,evidence,alternatives,note:context.excerpts[reference-1]}};
 }

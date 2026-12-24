@@ -1,6 +1,6 @@
 import { Microphone } from './mic.js';
 import { SessionClock } from './clock.js';
-import { soloReplays, replayChecks } from './replays.js';
+import { soloReplays, replayChecks, replayOutcome } from './replays.js';
 let live=null;
 import { topics, lines, bases, referenceIndex, modes } from "./data.js";
 const $=id=>document.getElementById(id);
@@ -526,7 +526,10 @@ function renderDiagnostics(){
  const checks=$('replayChecks');
  if(checks){
   const changed=live.manual || base!==0;
-  const summary=live.complete&&!changed&&!d.errors&&live.model
+  // Rejected drafts are observable delivery failures. Other session issues
+  // can leave us without a reliable decision for every line.
+  const blocked=live.offline||d.errors!==d.rejected;
+  const summary=live.complete&&!changed&&!blocked&&live.model
    ? replayChecks(live.replay.turns,d.outcomes) : null;
   checks.querySelector('dl').hidden=!summary;
   if(summary){
@@ -536,8 +539,9 @@ function renderDiagnostics(){
     ? numberFormat.format(Math.round(live.tokens/d.segments)) : '—';
   }
   const note=changed?'Run again on General without pausing, skipping, steering or requesting a reply.'
-   : d.errors||live.offline?'This run had a session issue. Retry before comparing results.'
+   : blocked?'This run had a session issue. Retry before comparing results.'
    : !summary?'Checks appear after the last decision. Let the script play automatically.'
+   : d.rejected?'Missed questions include rejected drafts. Mean wait covers displayed answers only. See Validation failures for each reason.'
    : 'Time includes scheduling for questions with replies. Tokens include all calls. Check each reply for accuracy.';
   const hint=checks.querySelector('p');
   if(hint.textContent!==note)hint.textContent=note;
@@ -560,6 +564,19 @@ function renderDiagnostics(){
  }
  $('sources').disabled=!live.ready;
  $('sessionIssue').hidden=!d.issue;
+ const failures=$('validationFailures');
+ if(d.rejected&&failures.count!==d.rejected){
+  failures.hidden=false;
+  failures.count=d.rejected;
+  failures.querySelector('dl').replaceChildren(...d.failures.map(({where,reason})=>{
+   const row=document.createElement('div'),label=document.createElement('dt'),detail=document.createElement('dd');
+   label.textContent=where;
+   detail.textContent=reason;
+   row.append(label,detail);
+   return row;
+  }));
+  failures.querySelector('p').hidden=d.rejected===d.failures.length;
+ }
  const history=$('activity');
  if(history.firstEntry!==d.events[0]){
   history.firstEntry=d.events[0];
@@ -594,9 +611,12 @@ $('diagnostics').onclick=()=>{
    {segments:'Segments',recent:'Last segment',...(mic?{gaps:'Audio gaps'}:{capture:'Lines played'})})}</div>
   ${live.replay&&live.advice?`<details id="replayChecks"><summary>Replay checks</summary>${rows({
    answered:'Questions with a reply',missed:'Missed question lines',interrupted:'Replies during holds',interruptLines:'Interrupted lines',
-   ...(live.replay.turns.includes('open')?{offered:'Unprompted reply lines'}:{}),questionTime:'Mean wait for an answer',
+   ...(live.replay.turns.includes('open')?{offered:'Unprompted reply lines'}:{}),rejectedLines:'Rejected lines',questionTime:'Mean wait for an answer',
    tokensPerLine:'Tokens per scripted line'
   })}<p></p></details>`:''}
+  <details id="validationFailures" hidden ${mic?'':'open'}><summary>Validation failures · <span data-stat="rejected"></span></summary>
+   <dl></dl><p hidden>Showing the last 20 failures.</p>
+  </details>
   ${live.advice?group('Reply decisions',{checks:'Luna checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
   ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).map(([key,label])=>['time_'+key,label])),
@@ -684,6 +704,7 @@ function startLive(input,language,advice){
  stats.selected={...stats.tiers};
  stats.fallbacks=0;
  stats.timings={};
+ stats.failures=[];
  stats.discards=Object.fromEntries(Object.keys(discardLabels).map(reason=>[reason,0]));
  const replay=soloReplays[input];
  if(replay&&advice)stats.outcomes=[];
@@ -709,9 +730,9 @@ function startLive(input,language,advice){
   // Stamp the transcript, cards and activity at receipt, even between repaints.
   seconds=session.clock.seconds();
   const msg=JSON.parse(e.data);
-  if(['rejected','retry','gap'].includes(msg.type)||msg.failed){
+  if(['retry','gap'].includes(msg.type)||msg.failed){
    stats.errors++;
-   stats.issue=msg.text||'Reply failed evidence or format checks';
+   stats.issue=msg.text||'Session issue';
   }
   switch(msg.type){
    case 'sessions':stats.sessions=msg.count;break;
@@ -779,7 +800,18 @@ function startLive(input,language,advice){
     if(msg.duplicate)stats.duplicates++;else stats.quiet++;
     live.outcome=msg.duplicate?'Already answered':'No new reply this time';
     activity(msg.duplicate?'Skipped a repeated answer':'The reply model had nothing to add');break;
-   case 'rejected':stats.rejected++;activity('Reply failed validation');live.outcome='Reply failed evidence or format checks';break;
+   case 'rejected':{
+    const where=(input==='live'?'Segment ':'Line ')+(msg.segment??stats.segments);
+    const reason=msg.reason||'Reply failed validation';
+    stats.errors++;
+    stats.rejected++;
+    stats.failures.push({where,reason});
+    if(stats.failures.length>20)stats.failures.shift();
+    stats.issue=where+' · '+reason;
+    live.outcome='Reply rejected · '+where;
+    activity(live.outcome);
+    break;
+   }
    case 'wait':activity(live.holding?'Replies on hold':'Luna chose to keep listening');stats.waits++;live.outcome='Listening';break;
    case 'thinking':
     if(!live.busy)stats.started=performance.now();
@@ -828,8 +860,9 @@ function startLive(input,language,advice){
     activity('Reply shown'+(live.stage==='review'?' after a relevance check':''));break;
   }
   if(replay){
-   if(advice&&!session.manual&&['advice','wait','quiet'].includes(msg.type)){
-    stats.outcomes.push({line:stats.segments,seconds:msg.type==='advice'?seconds-stats.lastSegment:null});
+   if(advice&&!session.manual){
+    const outcome=replayOutcome(msg,stats.segments,seconds-stats.lastSegment);
+    if(outcome)stats.outcomes.push(outcome);
    }
    clearTimeout(session.timer);
    // Leave room to read each response. A wait decision, missing model,
