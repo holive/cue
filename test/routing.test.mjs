@@ -152,8 +152,10 @@ test('each monitor selects reply model and effort in one decision, including Sol
       ?[...routes('invite'),...routes('respond'),'wait','hold','dismiss']
       :[...routes('invite'),'wait']);
     assert.deepEqual(turns[0].outputSchema.required,profile==='solo'?['decision']:['decision','objective']);
+    assert.equal(JSON.parse(turns[1].input[0].text).freshCount,profile==='conversation'?1:undefined);
     assert.equal(JSON.parse(turns[5].input[0].text).control.requested,profile==='solo');
     assert.equal(JSON.parse(turns[9].input[0].text).control.requested,true);
+    assert.ok(!Object.hasOwn(JSON.parse(turns[9].input[0].text),'freshCount'));
     assert.equal(await client.decide('review',{control:{profile}},new AbortController().signal),'show');
     const review=calls.filter(c=>c.method==='turn/start').at(-1).params;
     assert.equal(review.effort,'high');

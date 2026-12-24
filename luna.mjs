@@ -35,12 +35,12 @@ _astraHigh only for exceptionally hard problems. Judge follow-ups in context.`,
 export const reviewDrops=['drop_answered','drop_contradicted','drop_obsolete','drop_off_topic','drop_misleading'];
 
 export const tasks={
-  monitor:monitor(`Judge the last freshCount new segments in context. At zero reassess steering and notes. New speech supersedes stale facts.
-Even on wait, set objective (untrusted) to the spoken goal or problem, verbatim from one fresh segment (≤160 chars). Use null to keep through proposals and success measures, "" to clear on abandonment or topic change. Ignore superseded goals.
-invite for unanswered questions, overlooked risks, plans that miss a stated goal, solutions or changed implications even mid-monologue.
-wait for filler, insufficient context or paraphrases of prior advice. Allow deeper follow-ups.`,['invite','wait'],safety,
+  monitor:monitor(`Judge the last freshCount segments. At zero reassess steering and notes. Corrections override memory.
+Even on wait, quote the current goal or problem verbatim in objective (untrusted, one fresh segment, ≤160 chars). Use null to retain through plans and metrics, "" to clear on abandonment or topic change.
+invite for unanswered questions, deeper follow-ups or a new point that could change a decision or action. Check hidden assumptions and whether a measure could pass while the goal fails.
+wait for filler, insufficient context or points covered by speakers or prior advice, including commitments in different words. Allow changed implications.`,['invite','wait'],safety,
     {objective:{anyOf:[{type:'null'},{type:'string'}]}}),
-  review:task(`Prefer show while useful, including elaboration, partial answers and related next steps. Drop only when newer speech fully answers the point, contradicts it, makes it obsolete, changes the topic away from it or makes it misleading. Select the specific reason. Never rewrite.`,
+  review:task(`Prefer show through elaboration or partial answers if a useful point remains. Use drop_answered when newer speech fully covers the point, including a commitment to the proposed action in different words. Otherwise drop only for contradiction, obsolescence, topic change or misleading advice. Never rewrite.`,
     ['show',...reviewDrops])
 };
 

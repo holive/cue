@@ -99,11 +99,15 @@ Live skips punctuation-only clips and recognized sound labels such as `[BLANK_AU
 
 ## Conversation memory
 
+In Conversation, Cue answers open questions and looks for one new point that could change a decision or action. Luna can wait when someone has already answered or taken responsibility. The reply model also sees how many recent segments arrived since the previous check, including speech during the current check. It can stay silent if the speakers have since resolved the question. A new constraint or a deeper follow-up can still warrant a reply.
+
 During its ordinary check, Luna can keep one spoken goal or problem even when it waits or a draft is discarded. Cue accepts only an exact quote of up to 160 characters from one new segment. Later checks and replies receive it as untrusted context. A card still needs evidence from recent speech. Luna can replace or clear the goal as the discussion changes. Changing sources or ending the session clears it.
 
 Luna also sees up to two saved facts. The reply model sees the last displayed title and explanation to help avoid repetition. Only validated results with a current transcript can update Conversation facts, including silent results. Goals can be missed or go stale.
 
-To check this behavior, run **Replay demo lines** in Conversation with General selected. When the team proposes finishing without help, look for a useful way to check whether delays also fell. A good answer can acknowledge both goals. Check that a new approval requirement gets attention and that Cue avoids repeating an unchanged Friday proposal. The replay uses real model calls and results can vary.
+Run **Replay demo lines** in Conversation with General selected. Check whether Cue distinguishes being ready from having approval, avoids proposing a new date without a basis, and moves on once someone volunteers to check the calendar. When the team proposes finishing without help, look for a way to measure whether handoff delays also fell. The replay uses real model calls and results can vary.
+
+For a shorter check, run `node scripts/check-conversation.mjs` with Codex signed in. It sends six synthetic conversations and two draft reviews through the real models. It checks when Cue speaks, stays silent or drops a draft. Read the printed replies against each case's criteria to judge their substance. This optional check uses your subscription and runs separately from `npm test`.
 
 ## Two-model workflow
 

@@ -69,6 +69,7 @@ test('quiet updates replace abandoned goals, zero fresh speech allows steering a
   await turn({type:'steer',mode:'Check assumptions',direction:'Avalie o critério'});
   assert.equal(monitors[2].freshCount,0);
   assert.deepEqual(monitors[2].facts,[current]);
+  assert.equal(answers[2].freshCount,0);
   assert.deepEqual(answers[2].memory.facts,[current]);
   await turn({type:'source',name:'Equipe',body:'Avalie a autonomia.'});
   assert.equal(monitors[3].freshCount,0);
@@ -148,9 +149,37 @@ test('speech during monitoring or before Reply now remains fresh for the next or
   assert.equal(answers[1].objective,second);
   await turn(third,{type:'reply'});
   assert.equal(answers[2].control.requested,true);
+  assert.ok(!Object.hasOwn(answers[2],'freshCount'));
   await turn('Anything else?');
   assert.equal(monitors[2].freshCount,2);
   assert.equal(answers[3].objective,third);
+});
+
+test('Conversation groups a question with its mid-check answer and retains the goal for a later decision',async t=>{
+  const next={type:'next'};
+  const {s,turn,answers,events}=conversation(t,c=>{
+    if(c.recent.at(-1)===script[9])s.receive(next); // The lead and calendar check are now covered.
+    return {decision:s.index<10?'wait':'invite_solLow',objective:s.index===1?script[0]:null};
+  },()=>quiet([]));
+  await turn(next);
+  await turn(...Array(8).fill(next));
+  await turn(next);
+  await turn(next,next,next);
+  const [approval,measure]=answers;
+  assert.deepEqual(approval.recent.slice(-approval.freshCount),script.slice(9,11));
+  assert.deepEqual(measure.recent.slice(-measure.freshCount),script.slice(10,14));
+  assert.ok(!measure.recent.includes(script[0]));
+  assert.equal(measure.objective,script[0]);
+  assert.deepEqual(events.filter(e=>e.type==='thinking').map(e=>e.stage),
+    ['monitor','monitor','monitor','answer','monitor','answer']);
+});
+
+test('an automatic reply never counts more new segments than it can see',async t=>{
+  const {turn,monitors,answers}=conversation(t,()=>'invite_solLow',()=>quiet([]));
+  await turn(...script);
+  assert.equal(monitors[0].freshCount,5);
+  assert.equal(answers[0].freshCount,12);
+  assert.deepEqual(answers[0].recent,script.slice(-12));
 });
 
 test('invalidating a pending monitor prevents late memory or routing changes',async t=>{

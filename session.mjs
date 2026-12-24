@@ -364,6 +364,9 @@ export class Session {
       this.queuedAt=this.queueStart=null; // The answer includes any speech that arrived during monitoring.
       const requested=this.requested||directed;
       snapshot.context.control.requested=requested;
+      // Include any answer the speakers supplied while Luna was deciding.
+      if(!solo && !requested)
+        snapshot.context.freshCount=Math.min(snapshot.recent.length,this.segments-previouslyChecked);
       // Only Luna can capture an objective. Leave speech that arrived
       // mid-check or before Reply now fresh for the next ordinary monitor.
       if(solo)this.checked=this.segments;
