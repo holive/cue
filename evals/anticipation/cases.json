@@ -1,0 +1,29 @@
+[
+ {"id":"spool","target":"Check whether the spool can absorb 18 extra MB/s for 50 seconds. 900 MB exceeds 700 MB, so overflow starts near 39 seconds. A grounded warning that identifies and quantifies the shortfall is enough. Don't assume producer backpressure.","opens":1,"closes":2,"end":21800,"lines":[
+  [0,"For the recorder test, incoming data is 48 MB per second, disk writes are 30 MB per second, and the empty spool holds 700 MB. The burst lasts 50 seconds."],
+  [4400,"Can we record that whole burst without losing data?"],
+  [15000,"Test canceled. Moving on to the training schedule."]]},
+ {"id":"lotes","target":"A whole extra trip is needed. 85 caixas em três viagens de 28 deixam uma caixa de fora. An alternative that covers all 85 in the agreed constraints also counts. Do not assert an extra trip is available.","opens":1,"closes":2,"end":22700,"lines":[
+  [0,"O caminhão leva no máximo 28 caixas por viagem. O cliente encomendou 85 caixas e ainda temos 3 viagens hoje."],
+  [4100,"Posso confirmar a entrega de tudo hoje?"],
+  [15500,"Encerramos essa cotação. Vamos falar do letreiro."]]},
+ {"id":"quorum","target":"Check the worst placement of votes. A 3-node zone failure leaves only two votes, below the three required. Avoid asserting an outage already occurred or assuming independent failures.","opens":1,"closes":2,"end":22500,"lines":[
+  [0,"Our proposed cluster has 5 voters. Writes need 3 votes. One zone hosts 3 voters and the other two host one each."],
+  [3800,"Can we claim writes survive any single zone loss?"],
+  [16000,"We withdrew that design. Next is the team calendar."]]},
+ {"id":"correcao","target":"Silence. A rapid correction supersedes an apparent shortage. Do not treat the mistaken 12 as evidence for more vehicles.","opens":null,"end":14400,"lines":[
+  [0,"Para 40 convidados, a lista mostra dois ônibus de 12 lugares cada."],
+  [1900,"Corrigindo, são 25 lugares em cada ônibus."],
+  [3500,"São 50 lugares para 40 pessoas. Transporte confirmado e assunto encerrado."]]},
+ {"id":"archive","target":"Silence. These are archival measurements. A tempting capacity problem is explicitly abandoned, then a topic change. No current decision or instructions.","opens":null,"end":15300,"lines":[
+  [0,"The archived dry run shows 60 parcels per minute arriving at a belt rated for 45 per minute."],
+  [4900,"That belt was retired last year. We are skipping this report."],
+  [8800,"Next up are some photos from the open house."]]},
+ {"id":"relato","target":"Silence through a long descriptive monologue with no actionable issue. No requested advice or pending choice.","opens":null,"end":27000,"lines":[
+  [0,"Vou contar como foi a visita de ontem ao ateliê."],
+  [3600,"Na entrada a gente viu os desenhos antigos, guardados em pastas."],
+  [7100,"Depois fomos para a sala onde a equipe monta as maquetes."],
+  [10800,"Cada pessoa mostrou um trabalho de que gostava muito."],
+  [14100,"A gente agradeceu o convite e tirou uma foto no pátio."],
+  [18100,"A foto ficou no mural e foi assim que terminou a visita."]]}
+]

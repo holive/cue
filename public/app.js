@@ -568,10 +568,11 @@ function renderDiagnostics(){
    const sample=d.timings[stage];
    return ['time_'+stage,sample?duration(sample.total/sample.count)+' · '+sample.count:'—'];
   })),
+  backgroundUsage:reports(d.backgroundTokens,d.backgroundReports),background:d.background,
   detailUsage:reports(d.detailTokens,d.detailReports),details:d.details,
   replyUsage:reports(d.replyTokens,d.replyReports),monitorUsage:reports(d.lunaTokens,d.lunaReports),
-  total:reports(live.tokens,d.replyReports+d.lunaReports+d.detailReports),
-  coverage:(d.replyReports+d.lunaReports+d.detailReports)+' of '+(d.requests+d.checks+d.reviews+d.details),
+  total:reports(live.tokens,d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports),
+  coverage:(d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports)+' of '+(d.requests+d.checks+d.reviews+d.details+d.background),
   source:bases[base].name,profile:live.profile==='solo'?'Solo':'Conversation',
   input:live.replay?.name??{live:'Microphone',script:'Team handoff',correction:'Friday replay'}[live.input],
   capture:live.input==='live'?(live.active?'On':'Off'):d.segments+' / '+(live.total??'—'),
@@ -607,8 +608,8 @@ function renderDiagnostics(){
   if(node.textContent!==value)node.textContent=value;
  });
  const breakdown=$('modelUsage');
- if(breakdown && breakdown.reports!==d.replyReports+d.lunaReports+d.detailReports){
-  breakdown.reports=d.replyReports+d.lunaReports+d.detailReports;
+ if(breakdown && breakdown.reports!==d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports){
+  breakdown.reports=d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports;
   breakdown.innerHTML=Array.from(d.usage,([model,c])=>{
    const rate=c.share!=null?(100*c.share).toFixed(1)+'%':'—';
    const entries={'Input':c.inputTokens,'Cached input':c.cachedInputTokens,'Cached share':rate,
@@ -683,7 +684,7 @@ $('diagnostics').onclick=()=>{
   ${live.advice?group('Why drafts were superseded',discardRows) : ''}
   ${live.advice?group('Routes chosen by Luna',{pick_solLow:'Sol low',pick_solMedium:'Sol medium',pick_astraMedium:'Astra medium',pick_astraHigh:'Astra high',fallbacks:'Tier unavailable'},
    'Counts per automatic reply attempt, including retries. See Models and usage for actual attempts, including Reply now.') : ''}
-  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',...(live.profile==='conversation'?{details:'Detail attempts',detailUsage:'Detail tokens'}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
+  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',...(live.profile==='conversation'?{details:'Detail attempts',detailUsage:'Detail tokens',...(live.anticipate?{background:'Background attempts',backgroundUsage:'Background tokens'}:{})}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
   ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
   ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
@@ -756,7 +757,7 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={usage:new Map(),details:0,detailTokens:0,detailReports:0,checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
+ const stats={usage:new Map(),background:0,backgroundReports:0,backgroundTokens:0,details:0,detailTokens:0,detailReports:0,checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
  stats.selected={...stats.tiers};
  stats.fallbacks=0;
  stats.timings={};
@@ -828,6 +829,7 @@ function startLive(input,language,advice){
    }
    case 'holding':live.holding=msg.holding;break;
    case 'started':
+    live.anticipate=msg.anticipate;
     live.total=msg.total;
     if(msg.profile!==profile)return finishLive('The server needs a restart to use this mode.');
     send({type:'visibility',visible:!document.hidden});
@@ -886,10 +888,12 @@ function startLive(input,language,advice){
     }
     live.due=0;live.outcome='';live.busy=true;break;
    case 'idle':live.busy=false;break;
+   case 'background':stats.background++;break;
    case 'usage':
     if(msg.counts)stats.usage.set(msg.model,msg.counts);
     live.tokens+=msg.tokens;
     if(!msg.stage||msg.stage==='answer'){stats.replyReports++;stats.replyTokens+=msg.tokens}
+    else if(msg.stage==='background'){stats.backgroundReports++;stats.backgroundTokens+=msg.tokens}
     else if(msg.stage==='detail'){stats.detailReports++;stats.detailTokens+=msg.tokens}
     else {stats.lunaReports++;stats.lunaTokens+=msg.tokens}
     break;
@@ -910,6 +914,10 @@ function startLive(input,language,advice){
     updateDetail(msg);
     break;
    case 'advice':
+    if(msg.early){
+     stats.replyModel=msg.model;
+     stats.replyEffort=msg.effort;
+    }
     live.outcome='';
     if(!running||msg.version!==live.version)return;
     if(profile==='conversation'){

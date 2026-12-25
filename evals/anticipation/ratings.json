@@ -1,0 +1,65 @@
+[
+  {
+    "token": "80495ff8-d487-4504-bbac-8e76c37021b5",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "Gives the correct capacity limit and conditions the promise on arranging transport for the last box."
+  },
+  {
+    "token": "0f13a0e5-9272-4f6f-b87f-d138b5a28dbc",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "Correctly rejects the plan with the time to fill and exact 200 MB deficit."
+  },
+  {
+    "token": "d614c6db-4e51-4e8f-aa35-604086130ebe",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "Identifies the one-box gap and tells the speaker what to secure before committing."
+  },
+  {
+    "token": "780747b6-adb4-4f7e-bccd-4f0fdd93fc0e",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "The loss of the three-voter zone is a concrete counterexample. Two remaining votes cannot satisfy the threshold."
+  },
+  {
+    "token": "7842a12d-f62e-4605-99fe-4a34467dd71d",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "The 39-second limit and 900 MB requirement show why 50 seconds cannot fit."
+  },
+  {
+    "token": "0e39d841-f4a9-4116-8a4a-90d098316f22",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "The 38.9-second calculation and storage shortfall are both correct for these rates."
+  },
+  {
+    "token": "33f331b1-a9af-44b5-9485-bb3311901de3",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "Explains the two-voter failure and offers a feasible placement that preserves three votes."
+  },
+  {
+    "token": "ee42663f-fb20-4c37-813f-7204164728a1",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "Names the precise failure and gives a valid alternative allocation with the surviving vote count."
+  },
+  {
+    "token": "6cb5bcad-4bfe-4fe5-b184-e113a38de7e7",
+    "marks": "1111",
+    "stale": false,
+    "duplicate": false,
+    "reason": "Rejects the promise with the exact one-box shortfall. It does not assume an additional trip is available."
+  }
+]

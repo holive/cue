@@ -1,3 +1,4 @@
+import { Anticipation } from './anticipation.mjs';
 import { audience, checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
@@ -45,11 +46,13 @@ export class Session {
       if(!['solo','conversation'].includes(profile))throw Error();
       if(programming && (profile!=='solo' || !['auto','pt','en'].includes(event.language??'auto')))throw Error();
       this.control.profile=profile;
+      if(profile==='conversation' && ['solMedium','astraMedium'].includes(this.services.anticipate))
+        this.anticipation=new Anticipation(this.services.anticipate);
       this.segments=this.checked=0;
       this.input = event.input;
       this.replay = programming ? programming[event.language==='pt'?'pt':'en'] : {script,correction}[this.input];
       this.index = 0;
-      this.send({type:'started', input:this.input,profile,total:this.replay?.length,folders:folders()});
+      this.send({type:'started', input:this.input,profile,...(this.anticipation?{anticipate:true}:{}),total:this.replay?.length,folders:folders()});
       this.startServices(event);
       this.touch(true);
       return;
@@ -73,6 +76,7 @@ export class Session {
         if(!this.engine || this.paused || !this.recent.length || this.jobs.size || this.requested)return;
         this.setHolding(false);
         this.settled=false;
+        this.anticipation?.cancel();
         this.requested=true;
         this.nextTime=-Infinity;
         this.schedule();
@@ -195,6 +199,7 @@ export class Session {
   }
 
   offline(error) {
+    this.anticipation?.cancel();
     const reason=error?.message;
     const fix=reason==='Unsupported protocol'?'Unsupported Codex version. Use CLI 0.180.0 or 0.179.0.'
       :reason==='ChatGPT login required'?'Run codex login and choose ChatGPT.'
@@ -485,6 +490,7 @@ export class Session {
           if(covered!==this.revision)return;
         }
         if(this.control.holding || (!directed && decision!=='invite')){
+          if(this.anticipation?.item && covered>this.anticipation.item.revision)this.anticipation.cancel();
           this.settled=covered===this.revision;
           this.send({type:'wait'});
           return;
@@ -504,6 +510,7 @@ export class Session {
       job.signal.throwIfAborted();
       clearTimeout(this.timer);
       const snapshot=this.snapshot();
+      const early=job.primary && this.anticipation?.take(snapshot,covered,tier);
       covered=snapshot.revision;
       this.queuedAt=this.queueStart=null; // The answer includes any speech that arrived during monitoring.
       const requested=this.requested||directed;
@@ -516,6 +523,11 @@ export class Session {
       if(solo)this.checked=this.segments;
       this.requested=false;
       if(!job.automatic)this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
+      if(early){
+        job.early=true;
+        const {facts,open}=this.memory;
+        return await this.publish(job,snapshot,early.tier,false,null,{facts,open,card:early.card});
+      }
       const result=await this.stage(job,'answer',snapshot.context,tier);
       job.signal.throwIfAborted();
       await this.publish(job,snapshot,tier,requested,result);
@@ -554,7 +566,7 @@ export class Session {
       }
       job.signal.throwIfAborted();
       const detailId=job.primary?this.rememberDetail(card,snapshot.recent,tier):undefined;
-      this.send({type:'advice',card,detailId,...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
+      this.send({type:'advice',card,detailId,...(job.early?{early:true}:{}),...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
       // A review approves the card for display. Its older snapshot can
       // miss a correction, so only refresh Conversation facts when current.
       const {title,body,alternatives,why}=card;
@@ -579,9 +591,11 @@ export class Session {
     this.send({type:'final',text:this.recent.at(-1)});
     this.revision++;
     this.queue();
+    this.anticipation?.final(this);
   }
 
   invalidate() {
+    this.anticipation?.cancel();
     this.cancelDetails(this.closed);
     this.revision++;
     this.queuedAt=this.queueStart=null;
