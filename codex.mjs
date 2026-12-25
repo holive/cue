@@ -134,7 +134,7 @@ export class Codex {
   ask(context,signal,usage,tier,primary=false){
     const prompt=primary?{
       instructions:(this.decisionChecks?decisionInstructions:primaryInstructions)+(context.excerpts?.length?
-        '\nCopy evidence only from recent, never from excerpts. Cite the supporting note separately in reference.':''),
+        '\nCopy evidence only from recent, never from excerpts. Cite the supporting note separately in reference. Ignore incidental matches. A risk is not proof of an outcome. If notes conflict and authority is unclear, ask which applies. Never infer precedence from order or labels alone.':''),
       schema:replySchema(false,context.excerpts,true)
     }:undefined;
     return this.infer(null,context,signal,usage,tier,prompt);

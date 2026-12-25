@@ -1,7 +1,7 @@
 import { audience, checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
-import { folders, select, retrieve } from './knowledge.mjs';
+import { folders, select, createRetriever } from './knowledge.mjs';
 import { randomUUID } from 'node:crypto';
 import { ReplyValidationError, validate, validateDetail } from './advice.mjs';
 import { Speech, isSoundOnly, model } from './audio.mjs';
@@ -22,6 +22,7 @@ export class Session {
     // Pausing invalidates in-flight work but does not make settled input new.
     this.settled = false;
     this.source = [];
+    this.retrieve=createRetriever(this.source);
     this.memory = {facts:[],open:[],prior:[]};
     this.nextTime = -Infinity;
     this.jobs = new Set();
@@ -219,6 +220,7 @@ export class Session {
     this.cancelDetails(true);
     this.folder=event.folder;
     this.source=source;
+    this.retrieve=createRetriever(source);
     this.memory={facts:[],open:[],prior:[]};
     this.changed();
   }
@@ -259,7 +261,7 @@ export class Session {
 
   snapshot() {
     const recent=this.recent.slice(-12);
-    const excerpts=retrieve(this.source,[...recent.slice(-3),this.control.direction].join(' '));
+    const excerpts=this.retrieve([...recent.slice(-3),this.control.direction]);
     const context={recent,control:{...this.control,requested:!!this.requested},memory:this.memory,excerpts:excerpts.map(e=>e.text)};
     if(this.problem)context.problem=this.problem;
     if(this.objective)context.objective=this.objective;
@@ -612,7 +614,7 @@ export class Session {
     this.audio?.reset();
     this.recent = [];
     this.tracking=this.problem=this.objective=undefined;
-    this.control = this.source = this.memory = null;
+    this.control = this.source = this.retrieve = this.memory = null;
     this.send({type:'ended'});
   }
 }

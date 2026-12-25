@@ -1,0 +1,96 @@
+[
+  {
+    "name":"atelier",
+    "pins":[1,4,5],
+    "notes":[
+      "O prazo de entrega começa após a aprovação do projeto executivo.",
+      "O sinal de internet no salão oscila nos dias de chuva.",
+      "Vocês podem pagar o almoço hoje no caixa.",
+      "A montagem não inclui a ligação elétrica.",
+      "O pedido AB-042 sai em 2027-03-12.",
+      "O pedido AB-043 sai em 2027-03-16.",
+      "O executivo da conta atende às sextas.",
+      "A entrega do crachá é na recepção."
+    ],
+    "cases":[
+      ["deposit","Se eu pagar o sinal hoje, vocês já começam a contar os dias?",[1]],
+      ["delivery","Quando começa o prazo de entrega?",[1]],
+      ["scope","A montagem inclui a ligação elétrica?",[4]],
+      ["order","Qual a saída do AB-043?",[6]],
+      ["date","O que sai em 2027-03-12?",[5]],
+      ["unknown","Qual a saída do AB-044?",[]],
+      ["budget","Temos verba para uma segunda equipe?",[]],
+      ["refund","Se eu cancelar hoje, vocês devolvem o sinal?",[]]
+    ]
+  },
+  {
+    "name":"commerce",
+    "pins":[1,4,6],
+    "notes":[
+      "Orders have no unique constraint on idempotency_key.",
+      "The gateway retries DNS resolution twice at startup.",
+      "We charge by weight for air freight.",
+      "Invoices retain the unique key invoice_ref.",
+      "The archive retries expired uploads.",
+      "Backups expire after seven days.",
+      "Service token svc_v1 grants read access only.",
+      "Service token svc_v2 also permits writes."
+    ],
+    "cases":[
+      ["retry","If the gateway retries, can we charge twice?",[1]],
+      ["unique","Is there a unique key for orders?",[1]],
+      ["column","Is invoice_ref unique?",[4]],
+      ["denial","Can svc_v1 write?",[7]],
+      ["version","Can svc_v2 write?",[8]],
+      ["missing","Can svc_v3 write?",[]],
+      ["unrelated","How long is the lunch break?",[]],
+      ["billing","Do we charge for phone support?",[]]
+    ]
+  },
+  {
+    "name":"release",
+    "pins":[1,2,4],
+    "notes":[
+      "Revision A: Cedar launch needs sign-off from operations.",
+      "Revision B: Cedar launch does not need sign-off from operations.",
+      "Pine launch needs sign-off from sales.",
+      "A versão antiga não consegue ler os registros novos.",
+      "Para restaurar o banco, use o snapshot das 15h.",
+      "Trial due Friday.",
+      "The client may revoke access at any time.",
+      "Restoring passwords takes about five minutes."
+    ],
+    "cases":[
+      ["conflict","Does Cedar launch need sign-off from operations?",[1,2]],
+      ["revocation","Can the client revoke access?",[7]],
+      ["rollback","A versão antiga lê os registros novos?",[4]],
+      ["trial","Only the trial is due Friday.",[6]],
+      ["empty","When do we start the training?",[]],
+      ["ambiguous","How many clients signed up?",[]],
+      ["misleading","Can we use Cedar wood for the deck?",[]]
+    ]
+  },
+  {
+    "name":"logistics",
+    "pins":[1,2,6],
+    "notes":[
+      "Contrato inicial: o frete fica por conta da loja.",
+      "Aditivo: o frete fica por conta do comprador.",
+      "O seguro não cobre vidros.",
+      "Warehouse capacity is 70 pallets per shift.",
+      "A transportadora recolhe mercadoria no balcão.",
+      "O instalador precisa de autorização do condomínio.",
+      "Os elevadores fecham às 17h.",
+      "Shift leads get a monthly report."
+    ],
+    "cases":[
+      ["freight","O frete fica por conta de quem?",[1,2]],
+      ["covered","O seguro cobre vidros?",[3]],
+      ["elevator","Quando os elevadores fecham?",[7]],
+      ["capacity","How many pallets per shift?",[4]],
+      ["none","Quantas horas de chuva teremos amanhã?",[]],
+      ["related","Does the installer provide insurance?",[]],
+      ["nil","What should we do with this?",[]]
+    ]
+  }
+]

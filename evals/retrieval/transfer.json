@@ -1,0 +1,26 @@
+{
+  "atelier":[
+    ["countdown","What triggers the delivery countdown?",[1]],
+    ["wiring","A parte de colocar tomadas já vem com o serviço de montar os móveis?",[4]],
+    ["handover","Quando começa a correr o prazo se eu der a entrada?",[1]],
+    ["rent","Does the deposit cover the last month of rent?",[]]
+  ],
+  "commerce":[
+    ["replay","Se repetir a requisição, há risco de duplicar o pedido?",[1]],
+    ["ttl","Por quanto tempo guardamos as cópias de segurança?",[6]],
+    ["purge","When do backup copies expire?",[6]],
+    ["card","Can I update the address on my card?",[]]
+  ],
+  "release":[
+    ["reader","Can the legacy build read the new rows?",[4]],
+    ["dispute","Does operations have to approve the Cedar rollout?",[1,2]],
+    ["rights","O cliente consegue retirar a permissão?",[7]],
+    ["os","Has the old version passed the accessibility audit?",[]]
+  ],
+  "logistics":[
+    ["transport","Who pays for shipping?",[1,2]],
+    ["load","How much capacity do we have on each shift?",[4]],
+    ["permit","Preciso de aval do condomínio para instalar?",[6]],
+    ["sales","Who signed the insurance agreement?",[]]
+  ]
+}

@@ -104,7 +104,7 @@ mkdir -p knowledge/trial
 printf '%s\n' 'Friday is reserved for the trial.' > knowledge/trial/scope.md
 ```
 
-Select **Local · trial**. Cue reads text and Markdown files directly in that folder, up to 1 MB total. Keep one fact per line. Cue ranks passages locally by shared words, so it may miss synonyms. References show the file or note, line and excerpt. Changing the source clears derived memory. Earlier cards keep their original evidence.
+Select **Local · trial**. Cue reads text and Markdown files directly in that folder, up to 1 MB total. Keep one fact per line. Cue indexes only the selected source in session memory. It matches words, codes, dates and a small English and Portuguese vocabulary locally. It may miss unfamiliar wording or find related text that does not answer the question. Include exact names and identifiers. Put revision status, dates and exceptions on the same line as the fact they qualify. Long lines split every 500 characters. References show the original file or note, line and excerpt. Reselect a folder after editing it. Changing the source clears its search index and derived memory. Earlier cards keep their original evidence.
 
 ## Replays and checks
 
