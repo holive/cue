@@ -479,7 +479,7 @@ function sessionState(){
 const discardLabels={
  answered:'Point already resolved',contradicted:'Contradicted by a correction',obsolete:'No longer applicable',
  off_topic:'Topic changed',misleading:'Would mislead',review_limit:'Speech advanced through both reviews',
- overflow:'Too much speech to review',drop:'Dropped by Luna',hold:'Replies on hold'
+ replaced:'New information prompted another draft',overflow:'Too much speech to review',drop:'Dropped by Luna',hold:'Replies on hold'
 };
 const stages={queue:'Scheduling wait',monitor:'Luna check',answer:'Reply generation',review:'Relevance review'};
 const numberFormat=new Intl.NumberFormat('en');
@@ -599,7 +599,7 @@ $('diagnostics').onclick=()=>{
  const mic=live.input==='live';
  const discardRows={...discardLabels};
  if(live.profile==='solo'){
-  for(const key of ['answered','contradicted','obsolete','off_topic','misleading'])delete discardRows[key];
+  for(const key of ['answered','contradicted','obsolete','off_topic','misleading','replaced'])delete discardRows[key];
  }else delete discardRows.hold;
  modal('Session',`<div id="stats">
   <button id="sources">${icon('book')}Knowledge base <span data-stat="source"></span>${icon('down')}</button>
@@ -852,7 +852,7 @@ function startLive(input,language,advice){
       .filter(Boolean).join(' · ')||'Neither';
     }
     if(stats.started!=null){
-     stats.lastLatency=performance.now()-stats.started;
+     stats.lastLatency=msg.elapsed??(performance.now()-stats.started);
      stats.totalLatency+=stats.lastLatency;
      stats.timed++;
     }

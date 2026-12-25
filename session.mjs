@@ -22,7 +22,8 @@ export class Session {
     this.settled = false;
     this.source = [];
     this.memory = {facts:[],open:[],prior:[]};
-    this.nextTime = 0;
+    this.nextTime = -Infinity;
+    this.jobs = new Set();
     this.recent = [];
     this.control = { direction: '', mode: 'Direct reply' };
     this.visible=false;
@@ -60,11 +61,11 @@ export class Session {
         return;
       case 'keep':return;
       case 'reply':
-        if(!this.engine || this.paused || !this.recent.length || this.job || this.requested)return;
+        if(!this.engine || this.paused || !this.recent.length || this.jobs.size || this.requested)return;
         this.setHolding(false);
         this.settled=false;
         this.requested=true;
-        this.nextTime=0;
+        this.nextTime=-Infinity;
         this.schedule();
         return;
       case 'pause':
@@ -192,6 +193,7 @@ export class Session {
       :error?.transient?'Codex lost connection. Start a new session.'
       :'Codex request failed. Start a new session.';
     clearTimeout(this.timer);
+    for(const job of this.jobs)job.abort();
     this.engine=null;
     if(!this.closed) this.send({type:'status',failed:true,text:fix+' Transcript still active.'});
   }
@@ -227,10 +229,19 @@ export class Session {
   }
 
   schedule() {
-    if(this.settled || !this.connected || !this.engine || this.closed || this.paused || !this.recent.length || this.job) return;
+    if(this.settled || !this.connected || !this.engine || this.closed || this.paused || !this.recent.length) return;
+    if(!this.requested && this.queuedAt==null)return;
+    // Allow a fresh check beside a draft or review. Count even canceled
+    // calls until they return. Give a replaced monitor one full attempt.
+    const [active]=this.jobs;
+    if(this.jobs.size>=2 || (active && (!active.automatic || active.signal.aborted ||
+        (active.stage==='monitor' && active.replacement))))return;
     clearTimeout(this.timer);
     const now=Date.now();
-    const debounce=this.requested?0:Math.min(this.lastInput+(this.services.delay ?? 1800),this.queuedAt+6000)-now;
+    // A zero-delay replay can skip the idle wait, but do not interrupt
+    // work for each individual fragment inside the same burst.
+    const delay=active?1800:(this.services.delay ?? 1800);
+    const debounce=this.requested?0:Math.min(this.lastInput+delay,this.queuedAt+6000)-now;
     const wait=Math.max(debounce,this.nextTime-now,0);
     this.send({type:'queued',wait});
     this.timer=setTimeout(()=>this.run(),wait);
@@ -266,16 +277,17 @@ export class Session {
         if(index<0){stats.ignored++;continue}
         if(this[field])stats.replaced++;
         this[field]=value;
-        // checked is fixed at monitor start, even if more speech has arrived.
+        // Anchor to the monitor snapshot even if more speech has arrived.
         stats.segment=this.checked-freshCount+index+1;
       }
     }
     this.send({type:'memory',problem:{...tracking.problem},objective:{...tracking.objective}});
   }
 
-  // A single job owns the entire decision → reply → relevance sequence.
+  // Each job owns its decision → reply → relevance sequence and retry budget.
   // Retrying a late Luna call must never launch another reply turn.
   async stage(job,stage,context,tier){
+    job.stage=stage;
     const {signal}=job;
     const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
     const usage=(tokens,details)=>{
@@ -338,19 +350,31 @@ export class Session {
   async run() {
     if(this.queueStart!=null)this.send({type:'timing',stage:'queue',ms:performance.now()-this.queueStart});
     this.queuedAt=this.queueStart=null;
-    const job=this.job=new AbortController();
+    const [previous]=this.jobs;
+    const job=new AbortController();
+    const solo=this.control.profile==='solo';
+    job.automatic=!solo && !this.requested;
+    job.start=performance.now();
+    job.done=new Promise(resolve=>{job.finish=resolve});
+    this.jobs.add(job);
+    if(previous?.stage==='monitor'){
+      previous.abort();
+      job.replacement=true;
+    }
     const started=Date.now();
-    const previouslyChecked=this.checked;
+    job.before=this.checked;
     let covered=this.revision;
-    this.nextTime=started+(this.services.interval ?? 12000);
+    // Two starts can be close together. Under sustained speech replenish
+    // one start every six seconds. Writing and display never spend a start.
+    this.nextTime=job.automatic && this.services.interval==null
+      ? Math.max(started,this.nextTime+6000)
+      : started+(this.services.interval ?? 12000);
     try {
-      const solo=this.control.profile==='solo';
       let directed=false;
       let tier='astraHigh'; // Manual replies bypass Luna.
       if(!this.requested){
-        const {context}=this.snapshot();
+        const {context,segment}=this.snapshot();
         const freshCount=Math.min(5,this.segments-this.checked);
-        this.checked=this.segments;
         const recent=context.recent.slice(-5);
         const result=await this.stage(job,'monitor',{
           freshCount,lastReply:context.memory.lastReply,
@@ -361,6 +385,7 @@ export class Session {
           excerpts:context.excerpts.slice(0,2)
         });
         job.signal.throwIfAborted();
+        this.checked=segment;
         if(!solo)this.updateMemory(result,recent,freshCount);
         const route=typeof result==='string'?result:result.decision;
         const [decision,requestedTier]=route.split('_');
@@ -386,7 +411,19 @@ export class Session {
           return;
         }
       }
+      // Filler leaves useful work alone. An invitation can preempt a slow
+      // draft once. If invited again, let the replacement finish instead
+      // of repeatedly restarting it. Refresh transcript and history below.
+      if(previous && this.jobs.has(previous) && !previous.signal.aborted){
+        if(previous.replacedDraft)await previous.done;
+        else {
+          previous.abort();
+          job.replacedDraft=true;
+          this.send({type:'superseded',reason:'replaced'});
+        }
+      }
       job.signal.throwIfAborted();
+      clearTimeout(this.timer);
       const snapshot=this.snapshot();
       covered=snapshot.revision;
       this.queuedAt=this.queueStart=null; // The answer includes any speech that arrived during monitoring.
@@ -394,12 +431,12 @@ export class Session {
       snapshot.context.control.requested=requested;
       // Include any answer the speakers supplied while Luna was deciding.
       if(!solo && !requested)
-        snapshot.context.freshCount=Math.min(snapshot.recent.length,this.segments-previouslyChecked);
+        snapshot.context.freshCount=Math.min(snapshot.recent.length,this.segments-job.before);
       // Only Luna can capture the problem and objective. Leave speech that arrived
       // mid-check or before Reply now fresh for the next ordinary monitor.
       if(solo)this.checked=this.segments;
       this.requested=false;
-      this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
+      if(!job.automatic)this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
       const result=await this.stage(job,'answer',snapshot.context,tier);
       job.signal.throwIfAborted();
       let validated;
@@ -421,7 +458,7 @@ export class Session {
           return;
         }
         job.signal.throwIfAborted();
-        this.send({type:'advice',card,...tiers[tier],version:this.version??0});
+        this.send({type:'advice',card,...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
         // A review approves the card for display. Its older snapshot can
         // miss a correction, so only refresh Conversation facts when current.
         const {title,body,alternatives,why}=card;
@@ -432,17 +469,16 @@ export class Session {
         this.send({type:'quiet',duplicate:!!card});
         if(covered===this.revision)this.memory={...this.memory,facts,open,prior};
       }
-      this.settled=covered===this.revision;
+      if(covered===this.revision)this.settled=true;
     } catch(error) {
-      if(job.signal.aborted)this.checked=previouslyChecked;
-      else this.offline(error);
+      if(!job.signal.aborted)this.offline(error);
     } finally {
-      this.job=null;
-      if(!this.closed)this.send({type:'idle'});
-      if(covered!==this.revision && !this.closed){
-        this.nextTime=Math.min(this.nextTime,started+(this.services.catchUp ?? (this.control.profile==='solo'?6000:12000)));
-        this.schedule();
-      }
+      this.jobs.delete(job);
+      job.finish();
+      if(!this.closed && !this.jobs.size)this.send({type:'idle'});
+      if(covered!==this.revision && !this.closed && (!job.automatic || this.services.catchUp!=null))
+        this.nextTime=Math.min(this.nextTime,started+(this.services.catchUp ?? (solo?6000:12000)));
+      this.schedule();
     }
   }
 
@@ -463,7 +499,13 @@ export class Session {
     this.revision++;
     this.queuedAt=this.queueStart=null;
     this.requested=false;
-    this.job?.abort();
+    for(const job of this.jobs){
+      if(!job.signal.aborted){
+        this.checked=Math.min(this.checked,job.before);
+        this.settled=false;
+        job.abort();
+      }
+    }
     clearTimeout(this.timer);
     this.send({type:'clear'});
   }

@@ -126,7 +126,11 @@ The [evaluation history](../evals/README.md) includes the original cards, timing
 
 ## When to reply
 
-Cue groups speech until 1.8 seconds after the latest segment or 6 seconds after the first, whichever comes first. Time spent connecting to Codex or finishing a previous turn counts toward that window. Checks still follow the usual cooldown, normally at least 12 seconds. Silence alone triggers no checks.
+Cue groups speech until 1.8 seconds after the latest segment or 6 seconds after the first, whichever comes first. Time spent connecting to Codex or finishing a previous turn counts toward that window. Silence alone triggers no checks.
+
+**Automatic Conversation** can start two checks close together and regains one start every 6 seconds. A displayed card, silent answer or failed validation adds no delay. A check can run alongside an answer or review. If Luna waits, the pending draft still gets its usual relevance review. A new invitation can replace that draft. A slow check can also be replaced with one that sees the newer speech. Cue lets a replacement finish before replacing it again, so continuous speech cannot keep canceling the same work.
+
+Cue limits this work to two pending jobs, including cancellations still returning. A burst can therefore wait longer when both are busy or a replacement is finishing. The rate limit alone can add up to 6 seconds from arrival. A short decision window can still close first. More frequent checks can use more of your subscription, and canceled calls may lack usage reports. The [offline timing checks](#offline-scheduler-checks) show the tradeoff.
 
 1. **Luna** (gpt-6-luna, high effort) checks up to five recent segments, steering, open questions, earlier titles, the last reply and up to two matching excerpts. It decides whether to contribute and picks a reply model in the same call. It can wait without starting a draft.
 2. **Sol or Astra** writes a reply. In Conversation, the writer sees speech that arrived during Luna’s check and how many segments are fresh. It can still choose silence.
@@ -139,9 +143,30 @@ Cue groups speech until 1.8 seconds after the latest segment or 6 seconds after 
 | GPT-6.3 Astra | Medium | Algorithms, complex problems and conflicting constraints |
 | GPT-6.3 Astra | High | Exceptionally difficult problems and **Reply now** |
 
-If a tier is unavailable, Cue tries the next supported higher tier. After a reply attempt starts, the normal interval is 12 seconds in Solo and 24 seconds in Conversation. New speech during the request can bring the next check forward.
+If a tier is unavailable, Cue tries the next supported higher tier. Solo keeps its normal 12-second interval. An explicit **Reply now** still runs alone and bypasses the wait. After that manual request starts, the normal Conversation interval is 24 seconds. New speech during Solo or manual work can bring the next check forward.
 
 Changing the source or steering, pausing or ending the session cancels pending work. Resume leaves settled input alone. Interrupted work and new speech remain eligible. Repeating the same settings preserves pending work and memory. Reselecting a local folder checks for file changes.
+
+### Offline scheduler checks
+
+Run `node --test test/scheduler.test.mjs` with no microphone or Codex connection. The clock, decisions and inference delays are simulated. A 2-second check and 4-second writer produce the first card at 7.8 seconds. The speaker then adds a risk about live email near that first display. The test measures the wait from finalized speech to the **next check starting**.
+
+| New speech relative to first card | Before (bf06049) | Now |
+| --- | ---: | ---: |
+| 100 ms before | 6.1 s | 1.8 s |
+| 100 ms after | 19.9 s | 1.8 s |
+| 1 second after | 19.0 s | 1.8 s |
+
+Both versions make two checks and two writer calls for two distinct cards. Only the first case needs a review. A paraphrase gets no second card. A separate minute of one filler line per second triggers ten additional checks and no additional card. These fixtures do not estimate tokens, establish model accuracy or predict live delivery time.
+
+To verify the historical waits against the original code, run from the repository root with the base commit available locally.
+
+```sh
+baseline=$(mktemp -d)
+git archive bf0604925022f07351c5bef0c0ea044cb87af535 | tar -x -C "$baseline"
+cp test/scheduler.test.mjs "$baseline/test/"
+CUE_SCHEDULER_BASELINE=1 node --test --test-name-pattern="display boundary" "$baseline/test/scheduler.test.mjs"
+```
 
 ### Conversation memory
 
