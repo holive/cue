@@ -128,12 +128,13 @@ function renderMain(){
  if(live)$('steerToggle').querySelector('span').textContent=mode>=0?modes[mode]:direction?'Direction active':'Steer';
  $('others').innerHTML=!live&&showNotes?'<h3 class="smallhead">Other suggestions</h3>'+modes.map((_,i)=>i===mode?'':row(key(i))).join(''):'';
 }
+const channelLabel=channel=>channel==='tab'?'Meeting tab':channel==='mic'?'Microphone':channel==='unknown'?'Source uncertain':'';
 function renderFeed(){
  let feed=$('feed'),talk=tab==='talk';
  $('talk').setAttribute('aria-pressed',talk);$('saved').setAttribute('aria-pressed',!talk);
  $('count').textContent=marks.size;$('playback').hidden=!talk||live?.input==='live';
  if(live&&talk){
-  feed.innerHTML=live.transcript.map(([s,text])=>'<div class="line"><div class="words"><time>'+time(s)+'</time><p>'+escapeText(text)+'</p></div></div>').join('');
+  feed.innerHTML=live.transcript.map(([s,text,source])=>'<div class="line"><div class="words">'+(source?'<b>'+channelLabel(source)+'</b> ':'')+'<time>'+time(s)+'</time><p>'+escapeText(text)+'</p></div></div>').join('');
   feed.scrollTop=feed.scrollHeight;
   return;
  }
@@ -154,12 +155,14 @@ function setControls(){
  $('time').textContent=time(live?live.clock.seconds():seconds);$('speed').textContent=String(rate)+'×';
  $('prev').disabled=idx===0;$('next').disabled=live ? live.complete||!running : idx===lines.length-1;
  if(live) {
-   $('pause').disabled=!live.ready;
+   $('pause').disabled=!live.ready||!!live.transition;
+   $('shareTab').hidden=!(live.active&&live.profile==='conversation');
+   $('shareTab').textContent=live.sharing?'Stop tab audio':live.picking?'Cancel sharing':'Add tab audio';
    $('live').textContent=live.input==='live'?(running?(live.active?'Mic on':'Starting…'):'Mic off'):'Replay';
    $('replyNow').hidden=!live.model;
    $('replyNow').disabled=!running||live.busy||!live.transcript.length;
    if($('modal').open && $('stats'))renderDiagnostics();
-   $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.replay?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.model?'':live.status,live.audio,live.gap,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome].filter(Boolean).join(' · ');
+   $('connection').textContent=[live.profile==='solo'?'Solo':'Conversation',live.tabStatus,live.replay?(live.complete?'Script finished':'Replay '+live.stats.segments+'/'+(live.total||'…')):'',live.model?'':live.status,live.audio,live.gap,live.micIssue,live.holding?'Waiting for you to finish':'',live.busy?(live.stage==='answer'?'Thinking…':live.stage==='review'?'Checking relevance…':'Listening for context…'):live.outcome].filter(Boolean).join(' · ');
  }
  $('end').hidden=$('pause').hidden=ended;$('wave').hidden=ended;
 }
@@ -227,7 +230,7 @@ function detail(id,alt=false){
    c.status='loading';
    send({type:'detail',detailId:c.detailId});
   }
-  const evidence=alt&&!c.detailId?'':'<p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c);
+  const evidence=alt&&!c.detailId?'':'<p>Transcript · '+(c.channel?channelLabel(c.channel)+' · ':'')+escapeText(c.evidence)+'</p>'+reference(c);
   const details='<div id="detailText" role="status" data-card="'+id+'" data-view="'+(alt?'alt':'why')+'">'+detailText(c,alt)+'</div>';
   const toggle='<button data-'+(alt?'open':'alt')+'="'+id+'">'+(alt?'Why?':'Alternatives')+'</button>';
   modal(alt?'Alternatives':'Why this reply?',heading+body+details+evidence+toggle+bookmark(id));
@@ -543,7 +546,7 @@ function renderDiagnostics(){
   if(!slot?.segment)return '—';
   const index=live.transcript.length-(d.segments-slot.segment)-1;
   const at=live.transcript[index]?.[0];
-  return 'Segment '+slot.segment+(at==null?'':' · '+time(at));
+  return 'Segment '+slot.segment+(slot.channel?' · '+channelLabel(slot.channel):'')+(at==null?'':' · '+time(at));
  };
  const memoryHistory=slot=>slot?slot.kept+' kept · '+slot.replaced+' replaced · '+slot.cleared+' cleared':'—';
  const {problem,objective}=d.memory??{};
@@ -574,9 +577,9 @@ function renderDiagnostics(){
   total:reports(live.tokens,d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports),
   coverage:(d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports)+' of '+(d.requests+d.checks+d.reviews+d.details+d.background),
   source:bases[base].name,profile:live.profile==='solo'?'Solo':'Conversation',
-  input:live.replay?.name??{live:'Microphone',script:'Team handoff',correction:'Friday replay'}[live.input],
+  input:live.replay?.name??{live:live.sharing?'Microphone + tab':'Microphone',script:'Team handoff',correction:'Friday replay'}[live.input],
   capture:live.input==='live'?(live.active?'On':'Off'):d.segments+' / '+(live.total??'—'),
-  audio:time(d.bytes/32000),filtered:d.filtered,gaps:d.gaps,retries:d.retries,errors:d.errors,
+  audio:time(d.bytes/32000),tabAudio:time((d.tabBytes||0)/32000),echoes:d.echoes||0,filtered:d.filtered,gaps:d.gaps,retries:d.retries,errors:d.errors,
   sessions:d.sessions??'—',recent:d.lastSegment==null?'—':time(d.lastSegment)
  };
  const checks=$('replayChecks');
@@ -687,7 +690,7 @@ $('diagnostics').onclick=()=>{
   ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',...(live.profile==='conversation'?{details:'Detail attempts',detailUsage:'Detail tokens',...(live.anticipate?{background:'Background attempts',backgroundUsage:'Background tokens'}:{})}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
   ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
-  ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
+  ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Mic audio sent locally',...(live.profile==='conversation'?{tabAudio:'Tab audio sent locally',echoes:'Likely mic echoes skipped'}:{}),gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
   <details id="activityGroup"><summary>Recent activity</summary><ol id="activity"></ol></details>
  </div>`);
  $('sources').onclick=chooseBase;
@@ -799,11 +802,14 @@ function startLive(input,language,advice){
     $('attention').hidden=false;break;
    case 'active':$('attention').hidden=true;break;
    case 'pause':
+    live.transition=false;
     live.clock.pause();
-    running=false;live.mic.stop();live.active=false;live.audio='';
+    stopCapture();
+    running=false;live.audio='';
     $('attention').hidden=true;renderMain();break;
    case 'inactive':live.outcome='Auto-paused · Resume to continue';break;
    case 'resume':
+    live.transition=false;
     live.clock.resume();
     running=true;live.outcome='';
     if(input==='live')listen();
@@ -849,7 +855,7 @@ function startLive(input,language,advice){
    case 'final':
     stats.segments++;stats.lastSegment=seconds;
     if(replay)appendScriptLine(msg.text);
-    live.transcript.push([seconds,msg.text]);
+    live.transcript.push([seconds,msg.text,msg.channel]);
     if(live.transcript.length>150)live.transcript.shift();
     renderFeed();break;
    case 'clear':resetPending();break;
@@ -898,6 +904,7 @@ function startLive(input,language,advice){
     else {stats.lunaReports++;stats.lunaTokens+=msg.tokens}
     break;
    case 'filtered':stats.filtered++;break;
+   case 'echo':stats.echoes=(stats.echoes||0)+1;break;
    case 'gap':stats.gaps++;live.gap=msg.text;break;
    case 'audio':live.audio=running?msg.text:'';break;
    case 'status':
@@ -951,20 +958,90 @@ function startLive(input,language,advice){
   setControls();
  };
 }
+// Raw 100 ms mic frames remain compatible with the original protocol.
+// Only tab frames have a one-byte prefix, after an explicit start event.
+function audioFrame(session,buffer,tab=false){
+ if(live!==session||!running||session.ws.readyState!==WebSocket.OPEN)return;
+ if(session.ws.bufferedAmount>320000)return finishLive('Local connection fell behind.');
+ if(tab){
+  const frame=new Uint8Array(buffer.byteLength+1);
+  frame[0]=1;
+  frame.set(new Uint8Array(buffer),1);
+  session.ws.send(frame);
+  session.stats.tabBytes=(session.stats.tabBytes||0)+buffer.byteLength;
+  return;
+ }
+ session.ws.send(buffer);
+ session.stats.bytes+=buffer.byteLength;
+}
+
+function stopCapture(){
+ clearInterval(live.silence);
+ live.mic.stop();
+ live.active=live.sharing=live.picking=false;
+ live.tabStatus='';
+ if($('consentTab') && $('modal').open)closeModal();
+}
+
+function tabState(active,reason){
+ clearInterval(live.silence);
+ live.picking=false;
+ if(active || live.sharing)send({type:'tab',active});
+ live.sharing=active;
+ live.tabStatus=active?'Tab on · waiting for sound':reason+' · mic only';
+ if(active){
+  live.lastSound=0;
+  live.silence=setInterval(()=>{
+   const status=performance.now()-live.lastSound<5000&&live.lastSound?'Tab on':'Tab on · no recent sound';
+   if(live.tabStatus!==status){live.tabStatus=status;setControls()}
+  },1000);
+ }
+ setControls();
+}
+
+$('shareTab').onclick=()=>{
+ if(!live?.active)return;
+ if(live.sharing||live.picking){
+  live.mic.stopTab();
+  return tabState(false,'Tab off');
+ }
+ modal('Add meeting tab audio','<p>Get everyone’s agreement, including newcomers. Choose only the meeting tab and enable Share tab audio. Chrome asks to share video too. Cue immediately stops video and uses only audio.</p><p>All sound from that tab can reach the local transcript, even after navigation. '+(live.advice?'Recent text goes to OpenAI for replies. ':'')+'Microphone and tab labels show sources. Neither identifies people.</p><button id="consentTab" class="dark">Everyone agrees · Choose tab</button>');
+ $('consentTab').onclick=()=>{
+  closeModal();
+  if(!live?.active)return;
+  const session=live;
+  session.picking=true;
+  session.tabStatus='Choosing tab · mic only';
+  setControls();
+  session.mic.share(buffer=>{
+   if(new Int16Array(buffer).some(sample=>Math.abs(sample)>150))session.lastSound=performance.now();
+   audioFrame(session,buffer,true);
+  },tabState);
+ };
+};
+
 async function listen(){
  const session=live;
- const ok=await session.mic.start(buffer=>{
-  if(session.ws.bufferedAmount>320000)return finishLive('Local connection fell behind.');
-  if(session.ws.readyState===WebSocket.OPEN){session.ws.send(buffer);session.stats.bytes+=buffer.byteLength}
- },finishLive);
- if(ok&&live===session){live.active=true;setControls()}
+ const ok=await session.mic.start(buffer=>audioFrame(session,buffer),reason=>{
+  if(!session.active)return finishLive(reason);
+  pauseLive();
+  session.micIssue=reason+' Resume to retry.';
+  setControls();
+ });
+ if(ok&&live===session&&running&&session.mic.node){
+  live.active=true;
+  live.micIssue='';
+  if(live.profile==='conversation')live.tabStatus='Mic only';
+  setControls();
+ }
 }
 function pauseLive(){
- if(!live.ready)return;
+ if(!live.ready||live.transition)return;
+ live.transition=true;
  if(running){
   live.clock.pause();
-  live.mic.stop();
-  live.active=running=false;
+  stopCapture();
+  running=false;
   updateControl({type:'pause'});
  }else updateControl({type:'resume'});
  setControls();
@@ -972,7 +1049,7 @@ function pauseLive(){
 function finishLive(message){
  if(!live)return;
  clearInterval(live.timer);
- live.mic.stop();
+ stopCapture();
  send({type:'end'});
  live.ws.close();
  live=null;running=false;ended=true;marks.clear();

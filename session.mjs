@@ -14,6 +14,13 @@ export const script = lines.map(line => line[2].replaceAll('*', ''));
 export const correction = ['We need everything Friday.', 'What is due Friday?', 'Only the trial is due Friday.'];
 const soloScripts = new Map([['solo-peak',audience],['solo-demo',checkout]]);
 
+// Resolve a quote only against the speech window that supplied it.
+// A repeat on both inputs makes the channel ambiguous.
+function channelOf(text,recent,channels){
+  const matches=new Set(channels.filter((_,i)=>recent[i].includes(text)));
+  return matches.size===1?[...matches][0]:'unknown';
+}
+
 export class Session {
   constructor(send, services = {}) {
     this.send = send;
@@ -65,6 +72,10 @@ export class Session {
     if(Number.isSafeInteger(event.version)) this.version=event.version;
     if(['steer','source','keep','reply'].includes(event.type))this.touch(true);
     switch (event.type) {
+      case 'tab':
+        if(!this.channels || typeof event.active!=='boolean')throw Error();
+        if(!this.paused)this.audio.setTab(event.active);
+        return;
       case 'visibility':
         if(typeof event.visible!=='boolean')throw Error();
         this.visible=event.visible;
@@ -156,7 +167,9 @@ export class Session {
 
   samples(frame) {
     if (!this.audio || this.closed) throw Error();
-    if (!this.paused) this.audio.push(frame);
+    if(this.paused)return;
+    if(frame.length===3201 && frame[0]===1)return this.audio.push(frame.subarray(1),true);
+    this.audio.push(frame);
   }
 
   fail(text) {
@@ -170,8 +183,9 @@ export class Session {
       if (!this.services.recognize && !existsSync(model)) return this.fail(process.env.CUE_MODEL
         ? 'Whisper model missing. Check CUE_MODEL and restart Cue.'
         : 'Run sh scripts/install-model.sh in the Cue folder, then start Live again.');
-      this.audio = new Speech(event.language, text=>this.final(text), text=>this.fail(text), this.services.recognize,
-        (text,gap)=>this.send({type:gap?'gap':'audio',text}));
+      if(this.control.profile==='conversation')this.channels=[];
+      this.audio = new Speech(event.language,(text,channel)=>this.final(text,channel),text=>this.fail(text),this.services.recognize,
+        (text,gap,echo)=>this.send({type:echo?'echo':gap?'gap':'audio',text}));
     }
     if (event.advice && this.services.engine) {
       this.engine=this.services.engine;
@@ -268,6 +282,11 @@ export class Session {
     const recent=this.recent.slice(-12);
     const excerpts=this.retrieve([...recent.slice(-3),this.control.direction]);
     const context={recent,control:{...this.control,requested:!!this.requested},memory:this.memory,excerpts:excerpts.map(e=>e.text)};
+    if(this.channels){
+      context.channels=this.channels.slice(-12);
+      if(this.problem)context.problemChannel=this.tracking.problem.channel;
+      if(this.objective)context.objectiveChannel=this.tracking.objective.channel;
+    }
     if(this.problem)context.problem=this.problem;
     if(this.objective)context.objective=this.objective;
     return {context,recent,excerpts,profile:this.control.profile,revision:this.revision,segment:this.segments};
@@ -275,7 +294,7 @@ export class Session {
 
   // A monitor can keep listening without ever generating a reply. Only
   // accept words from that check, never from notes, drafts or later speech.
-  updateMemory(result,recent,freshCount){
+  updateMemory(result,recent,freshCount,channels){
     if(!freshCount)return;
     const fresh=recent.slice(-freshCount);
     const tracking=this.tracking??={};
@@ -288,6 +307,7 @@ export class Session {
         if(this[field])stats.cleared++;
         this[field]=undefined;
         stats.segment=null;
+        delete stats.channel;
       }else{
         const index=typeof value==='string' && value.trim() && value.length<=160
           ? fresh.findLastIndex(line=>line.includes(value)) : -1;
@@ -296,6 +316,7 @@ export class Session {
         this[field]=value;
         // Anchor to the monitor snapshot even if more speech has arrived.
         stats.segment=this.checked-freshCount+index+1;
+        if(channels)stats.channel=channelOf(value,fresh,channels.slice(-freshCount));
       }
     }
     this.send({type:'memory',problem:{...tracking.problem},objective:{...tracking.objective}});
@@ -320,11 +341,11 @@ export class Session {
 
   // A card can outlive the transcript window. Retain only the original
   // speech and the cited note text, never retrieve again from a new source.
-  rememberDetail(card,recent,tier){
+  rememberDetail(card,recent,tier,channels){
     if(this.details.size>=32)this.expireDetail(this.details.keys().next().value);
     const detailId=randomUUID();
     const insight={...card,note:card.note?.text};
-    this.details.set(detailId,{tier,context:{recent,insight}});
+    this.details.set(detailId,{tier,context:{recent,insight,...(channels?{channels}:{})}});
     return detailId;
   }
 
@@ -415,6 +436,7 @@ export class Session {
       const verdict=await this.stage(job,'review',{
         control:this.control,
         earlier:snapshot.recent.slice(-2),
+        ...(this.channels?{earlierChannels:snapshot.context.channels.slice(-2),newerChannels:this.channels.slice(-count)}:{}),
         candidate:{title:card.title,body:card.body,say:card.say,evidence:card.evidence},
         newer:this.recent.slice(-count)
       });
@@ -460,17 +482,19 @@ export class Session {
         const {context,segment}=this.snapshot();
         const freshCount=Math.min(5,this.segments-this.checked);
         const recent=context.recent.slice(-5);
+        const channels=context.channels?.slice(-5);
         const result=await this.stage(job,'monitor',{
           freshCount,lastReply:context.memory.lastReply,
           ...(solo?{dismissed:context.memory.dismissed}
             :{facts:context.memory.facts.slice(0,2),problem:this.problem,objective:this.objective}),
           control:context.control,recent,
+          ...(channels?{channels,problemChannel:context.problemChannel,objectiveChannel:context.objectiveChannel}:{}),
           prior:context.memory.prior,open:context.memory.open,
           excerpts:context.excerpts.slice(0,2)
         });
         job.signal.throwIfAborted();
         this.checked=segment;
-        if(!solo)this.updateMemory(result,recent,freshCount);
+        if(!solo)this.updateMemory(result,recent,freshCount,channels);
         const route=typeof result==='string'?result:result.decision;
         const [decision,requestedTier]=route.split('_');
         if(Object.hasOwn(tiers,requestedTier)){
@@ -565,7 +589,9 @@ export class Session {
         return;
       }
       job.signal.throwIfAborted();
-      const detailId=job.primary?this.rememberDetail(card,snapshot.recent,tier):undefined;
+      const {channels}=snapshot.context;
+      if(channels)card.channel=channelOf(card.evidence,snapshot.recent,channels);
+      const detailId=job.primary?this.rememberDetail(card,snapshot.recent,tier,channels):undefined;
       this.send({type:'advice',card,detailId,...(job.early?{early:true}:{}),...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
       // A review approves the card for display. Its older snapshot can
       // miss a correction, so only refresh Conversation facts when current.
@@ -580,7 +606,7 @@ export class Session {
     if(covered===this.revision)this.settled=true;
   }
 
-  final(text) {
+  final(text,channel='unknown') {
     if (this.closed || this.paused || !text) return;
     if(this.input==='live' && isSoundOnly(text))return this.send({type:'filtered'});
     this.touch();
@@ -588,7 +614,11 @@ export class Session {
     this.segments++;
     this.recent.push(text.slice(-1500));
     this.recent = this.recent.slice(-24);
-    this.send({type:'final',text:this.recent.at(-1)});
+    if(this.channels){
+      this.channels.push(channel);
+      this.channels=this.channels.slice(-24);
+    }
+    this.send({type:'final',text:this.recent.at(-1),...(this.channels?{channel}:{})});
     this.revision++;
     this.queue();
     this.anticipation?.final(this);
@@ -627,7 +657,7 @@ export class Session {
     this.invalidate();
     this.audio?.reset();
     this.recent = [];
-    this.tracking=this.problem=this.objective=undefined;
+    this.channels=this.tracking=this.problem=this.objective=undefined;
     this.control = this.source = this.retrieve = this.memory = null;
     this.send({type:'ended'});
   }

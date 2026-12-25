@@ -66,6 +66,48 @@ export function isSoundOnly(text){
   return !/[\p{L}\p{N}]/u.test(remaining);
 }
 
+// A microphone can pick up the tab through speakers. Compare waveforms,
+// never words: two people can independently say the same thing. Search
+// short windows because independent capture clocks can skip a few samples.
+function isEcho(pcm,history){
+  const mic=new Int16Array(pcm.buffer,pcm.byteOffset,pcm.length/2);
+  const buffer=Buffer.concat(history);
+  const tab=new Int16Array(buffer.buffer,buffer.byteOffset,buffer.length/2);
+  const end=tab.length-mic.length;
+  let good=0,misses=0,streak=0,lag;
+  for(let i=0;i<mic.length;i+=320){
+    let energy=0;
+    for(let j=i;j<i+320;j++)energy+=mic[j]**2;
+    if(energy<320*130**2)continue;
+    // Up to 500 ms playback delay plus one frame of scheduling skew.
+    // Once aligned, allow 20 ms drift. Require a near copy of the clip.
+    const start=lag==null?end-9600:lag-320;
+    const stop=lag==null?end+3200:lag+320;
+    let best=.96,offset;
+    for(let d=start;d<=stop;d++){
+      let xx=0,yy=0,xy=0;
+      for(let j=i;j<i+320;j+=11){
+        const x=mic[j],y=tab[j+d]??0;
+        xx+=x*x;
+        yy+=y*y;
+        xy+=x*y;
+      }
+      const score=xy/Math.sqrt(xx*yy);
+      if(score>best){best=score;offset=d}
+    }
+    if(offset!=null){
+      good++;
+      streak=0;
+      lag=offset;
+    }else if(++misses>6 || ++streak>2)return false;
+  }
+  return good>=5 && good>=5*misses;
+}
+
+function channel(name){
+  return {name,noise:.0045,voice:0,quiet:0,frames:[],previous:'',overlap:false};
+}
+
 // 100 ms frames of little-endian, mono 16 kHz PCM.
 export class Speech {
   constructor(language, final, error, recognize=transcribe, status=()=>{}) {
@@ -77,78 +119,114 @@ export class Speech {
     this.job?.abort();
     this.worker?.close();
     this.worker=null;
-    this.noise=0.0045;
     this.job=null;
-    this.frames=[];
     this.queue=[];
-    this.voice=this.quiet=0;
-    this.previous='';
-    this.overlap=false;
+    this.mic=channel('mic');
+    this.tab=null;
+  }
+
+  setTab(active){
+    if(active){
+      if(!this.tab)this.tab={...channel('tab'),history:[]};
+      return;
+    }
+    if(!this.tab)return;
+    const old=this.tab;
+    this.tab=null;
+    this.queue=this.queue.filter(clip=>clip.input!==old);
+    // Release only a decoder currently working on the detached input.
+    // Preserve any queued mic clips and ignore a late completion.
+    if(this.job?.input===old){
+      this.job.abort();
+      this.worker?.close();
+      this.job=this.worker=null;
+      if(this.queue.length)this.drain();
+      else this.status('');
+    }
   }
 
   startWorker() {
     return existsSync('.local/cue-whisper') ? resident(this.language) : null;
   }
 
-  push(frame) {
+  get frames(){return this.mic.frames}
+
+  push(frame,remote=false) {
+    const input=remote?this.tab:this.mic;
+    if(!input)throw Error();
     if(frame.length!==3200) throw Error();
+    if(remote){
+      input.history.push(frame);
+      if(input.history.length>160)input.history.shift();
+    }
     let energy=0;
     for(let i=0;i<3200;i+=2) energy+=(frame.readInt16LE(i)/32768)**2;
-    this.frames.push(frame);
+    input.frames.push(frame);
     const level=Math.sqrt(energy/1600);
-    const voiced=level>Math.max(0.004,2*this.noise);
+    const voiced=level>Math.max(0.004,2*input.noise);
     // Learn only from quiet frames. Freeze the floor during speech.
-    if(!voiced && !this.voice)this.noise+=0.12*(Math.min(level,0.012)-this.noise);
+    if(!voiced && !input.voice)input.noise+=0.12*(Math.min(level,0.012)-input.noise);
     if(voiced) {
-      this.voice++;
-      if(this.voice===2 && this.recognize===transcribe && !this.worker) {
+      input.voice++;
+      if(remote && input.voice===2)input.heard=true;
+      if(input.voice===2 && this.recognize===transcribe && !this.worker) {
         try { this.worker=this.startWorker(); }
         catch { return this.error(workerError); }
       }
-      this.quiet=0;
-    } else if(!this.voice) {
-      if(this.frames.length> (this.overlap ? 15 : 3)) this.frames.shift();
-      if(this.overlap && ++this.quiet>=10) { this.overlap=false; this.frames=[]; }
+      input.quiet=0;
+    } else if(!input.voice) {
+      if(input.frames.length> (input.overlap ? 15 : 3)) input.frames.shift();
+      if(input.overlap && ++input.quiet>=10) { input.overlap=false; input.frames=[]; }
       return;
-    } else this.quiet++;
-    const long=this.frames.length>=150;
-    if(!long && this.quiet<10) return;
-    if(this.voice>=2 || this.overlap) {
-      // A short utterance costs nearly as much to decode as a long one.
-      // Batch only pending, non-overlapping clips within Whisper's context.
-      const pcm=Buffer.concat(this.frames);
-      const last=this.queue.at(-1);
-      if(last && !this.overlap && last.pcm.length+pcm.length<=26*32000) {
-        last.pcm=Buffer.concat([last.pcm,pcm]);
-      } else {
-        this.queue.push({pcm,overlap:this.overlap});
-      }
-      let bytes=this.queue.reduce((sum,clip)=>sum+clip.pcm.length,0);
-      if(bytes>120*32000) {
-        while(bytes>120*32000) bytes-=this.queue.shift().pcm.length;
-        this.queue[0].overlap=false;
-        this.status('Audio gap — older speech skipped to stay live.',true);
-      }
-      this.drain();
-      if(this.queue.length)this.status("Catching up · "+Math.ceil(bytes/32000)+" s queued");
+    } else input.quiet++;
+    const long=input.frames.length>=150;
+    if(!long && input.quiet<10) return;
+    if(input.voice>=2 || input.overlap) {
+      const pcm=Buffer.concat(input.frames);
+      if(!remote && this.tab?.heard && isEcho(pcm,this.tab.history))
+        this.status('',false,true);
+      else this.enqueue(input,pcm);
     }
-    this.frames=long ? this.frames.slice(-15) : [];
-    this.overlap=long;
-    this.voice=this.quiet=0;
+    input.frames=long ? input.frames.slice(-15) : [];
+    input.overlap=long;
+    input.voice=input.quiet=0;
+  }
+
+  enqueue(input,pcm){
+    // A short utterance costs nearly as much to decode as a long one.
+    // Batch only pending, non-overlapping clips within Whisper's context.
+    const last=this.queue.at(-1);
+    if(last?.input===input && !input.overlap && last.pcm.length+pcm.length<=26*32000) {
+      last.pcm=Buffer.concat([last.pcm,pcm]);
+    } else {
+      this.queue.push({pcm,input,overlap:input.overlap});
+    }
+    let bytes=this.queue.reduce((sum,clip)=>sum+clip.pcm.length,0);
+    if(bytes>120*32000) {
+      while(bytes>120*32000) bytes-=this.queue.shift().pcm.length;
+      for(const source of [this.mic,this.tab]){
+        const first=this.queue.find(clip=>clip.input===source);
+        if(first)first.overlap=false;
+      }
+      this.status('Audio gap — older speech skipped to stay live.',true);
+    }
+    this.drain();
+    if(this.queue.length)this.status("Catching up · "+Math.ceil(bytes/32000)+" s queued");
   }
 
   async drain() {
     if(this.job) return;
     const job=this.job=new AbortController();
     while(this.queue.length) {
-      const {pcm,overlap}=this.queue.shift();
+      const {pcm,input,overlap}=this.queue.shift();
+      job.input=input;
       this.status(this.queue.length ? "Catching up…" : "Transcribing…");
       try {
         const raw=this.worker ? await this.worker.read(pcm) : await this.recognize(pcm,this.language,job.signal);
         if(job.signal.aborted) return;
-        const text=overlap ? dedup(this.previous,raw) : raw;
-        this.previous=raw;
-        if(text) this.final(text);
+        const text=overlap ? dedup(input.previous,raw) : raw;
+        input.previous=raw;
+        if(text) this.final(text,input.name);
       } catch {
         if(!job.signal.aborted) this.error(this.worker?workerError:'Whisper failed. Check whisper-cli and the multilingual model.');
         return;

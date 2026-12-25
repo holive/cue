@@ -1,0 +1,12 @@
+{
+  "pt": [
+    ["pt_BR-faber-medium", "A Joana vai medir o vão amanhã. Eu falo com a fábrica hoje."],
+    ["pt_BR-edresson-medium", "Eu vou enviar o desenho na sexta-feira."],
+    ["pt_BR-cadu-medium", "Quem vai medir o vão e quem vai falar com a fábrica?"]
+  ],
+  "en": [
+    ["en_US-ryan-medium", "Maria will sign the contract tomorrow. I will call the carrier today."],
+    ["en_US-amy-medium", "I will send the invoice on Friday."],
+    ["en_US-lessac-medium", "Who will sign the contract and who will call the carrier?"]
+  ]
+}

@@ -49,6 +49,19 @@ Allow Chrome to use the microphone in macOS settings. Choose **Solo** and select
 
 Choose **Transcript only** for a local test or **Start listening with Codex** for advice. Look for **Mic on**. Say two sentences with a short pause and wait for the transcript. Check the Chrome microphone indicator as you pause, resume and end the session.
 
+### Meeting tab audio
+
+In **Conversation**, get agreement from everyone before starting. Live starts with the microphone only. A microphone hears the room, which may include speaker leakage. People in your headphones may be completely absent. To try separate meeting audio in desktop Chrome on the same Mac, use a web meeting in its own tab.
+
+1. Start with **Transcript only** for a local check. Wait for **Mic on**. Choose **Add tab audio** and confirm participation. Select just the meeting tab and enable **Share tab audio**. Leave headphones connected to limit echo.
+2. Chrome requires video to open its [display picker](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia). Cue stops the video track immediately without reading frames. It requests [tab sharing controls](https://developer.chrome.com/docs/web-platform/screen-sharing-controls) and rejects a missing or non-tab surface. Audio availability depends on Chrome, macOS permissions and the selected tab. Native meeting apps, window and whole-system capture are outside this feature.
+3. Check **Tab on** and verify a remote phrase in the transcript. **No recent sound** means no signal above a low threshold in five seconds. This can be an ordinary pause. If someone is speaking and still missing, check playback and reselect the tab with audio enabled. If denied, unsupported, muted for three seconds or disconnected, Cue reports **mic only**. You can retry. A lost microphone pauses both sources. Check your input, then resume.
+4. **Stop tab audio** drops unfinished tab clips. The mic stays on and may still pick up loudspeakers. Stop sharing before navigating the selected tab. A tab can play unrelated audio after navigation. Pause for anyone joining and get fresh agreement. **Pause** and **End** release both inputs. **Resume** always starts with the mic alone. Use **Add tab audio** again to select and authorize the tab.
+
+**Microphone** and **Meeting tab** indicate where a segment arrived. Either may include several speakers. A repeated quote across both sources appears as **Source uncertain** in the evidence. Each input detects speech independently and shares a single local Whisper queue. Simultaneous speech can delay one side, and completion order can differ from speaking order. A local waveform comparison can skip likely microphone echoes. It can miss distorted copies or suppress very similar audio. Check named owners, dates and first-person commitments with participants.
+
+See the [synthetic results and Mac checklist](../evals/capture/README.md) before relying on this feature. The native picker, headphones, speakers and release indicators still need testing on a Mac.
+
 ### How audio reaches Whisper
 
 Chrome streams mono 16 kHz PCM over loopback. Node buffers it in memory and pipes it to the local helper over stdin. The helper starts loading the model after two 100 ms frames of detected speech, while Cue is still collecting the first clip. Pause and End release it.
@@ -68,7 +81,7 @@ Choose a mode before you start. Each session lets you opt into advice. The offli
 | **Exit focus** or Escape | Show the transcript and saved cards. |
 | **Steer** | Choose one of three ways to focus the advice, or type a direction and select **Apply**. **Reset** clears steering. |
 | **Steer → Reply now** | Ask for a fresh reply, even on the same input. This skips the normal wait and model selection. Evidence checks still apply, and new speech can supersede the reply. |
-| **Pause** or **Resume** | Pause releases the microphone, discards unfinished audio and cancels pending work. Resume reacquires the microphone. Space toggles these outside controls. |
+| **Pause** or **Resume** | Pause releases both sources, discards unfinished audio and cancels pending work. Resume reacquires only the microphone. Space toggles these outside controls. |
 | **End** | Clear the live transcript, session notes and bookmarks. Reload to return to Demo. |
 
 Replies appear in order. Scroll up to read an earlier one and Cue stops following new entries. Earlier replies and their original evidence remain available until End, even if you switch sources.
@@ -97,7 +110,7 @@ Details explain the reply at the time it appeared. Later speech does not update 
 
 Use the bookmark to keep a reply in **Saved** for this session. Exit focus to open that list. Tab through the reply controls, press Enter to open a dialog and Escape to close it. Choose **Latest** to return to a new reply after scrolling back.
 
-Both modes follow the latest substantive speech in English or Brazilian Portuguese. The microphone mixes voices, so Cue has no speaker labels. It should preserve named owners and avoid assuming a spoken “I” belongs to you. Check the wording before you use it.
+Both modes follow the latest substantive speech in English or Brazilian Portuguese. Live Conversation labels audio sources. Individual voices remain unidentified. It should preserve named owners and avoid assuming a spoken “I” belongs to you. Check the wording before you use it.
 
 For English, the prompts request [ASD-STE100 Simplified Technical English, Issue 9](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf), with targets of 20 words per instruction and 25 per descriptive sentence. For Portuguese, they request *linguagem simples*, with familiar words and direct sentences. These instructions apply across reply fields, including titles and suggested wording. Code identifiers and quoted text must stay exact. Cue validates transcript quotes but doesn’t check the full STE dictionary or writing rules.
 
@@ -204,13 +217,13 @@ Open **Session** for the latest decision and any recent issue. The clock starts 
 | **Routes chosen by Luna** | Automatic selections and fallback counts per attempt. |
 | **Models and usage** | Luna’s effort, the last reply effort, reply attempts per tier and token reports. Optional detail attempts and tokens have separate counts and contribute to total usage. A missing report leaves usage unknown. |
 | **Token cache by model** | Input, cached input, cached share, output and reasoning by model. Cached share divides total cached input by total input across complete reports and all effort levels. Reports with totals alone still count toward overall usage. A dash means unavailable or no denominator. |
-| **Input and reliability** | Active sessions across the server. Other counts belong to this tab and reset at End. Microphone duration includes silence sent to the local server. |
+| **Input and reliability** | Active sessions across the server. Other counts belong to this tab and reset at End. Separate microphone and tab durations include silence sent to the local server. The echo count estimates skipped mic copies. |
 
 A temporary disconnect, timeout or supported server failure gets one retry per cycle. A failed review retries only the review. Authentication, quota and policy failures don’t trigger a turn retry. Higher effort and reviews can increase latency and usage. Reported tokens and cache shares can’t tell you what you were charged or how much quota remains.
 
 ## Privacy and limits
 
-Cue keeps microphone audio on the Mac. It writes no recordings or transcripts. Models and local notes remain on disk in ignored folders. With advice enabled, OpenAI can receive up to 12 recent segments, selected facts, unresolved questions, prior titles, the last reply, steering, draft text and up to three matching 500-character excerpts. Review the [OpenAI data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) and your workspace rules before sharing sensitive text.
+Cue keeps microphone and meeting tab audio on the Mac. It writes no recordings or transcripts. Models and local notes remain on disk in ignored folders. With advice enabled, OpenAI can receive up to 12 recent segments with source labels, selected facts, unresolved questions, prior titles, the last reply, steering, draft text and up to three matching 500-character excerpts. Review the [OpenAI data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) and your workspace rules before sharing sensitive text.
 
 For up to 32 recent automatic Conversation cards per source, Cue holds the original writer’s speech window and cited note text in server memory for expansion. Opening a dialog can send that original speech, insight, quote and cited note to OpenAI again. It does not search current notes. A successful expansion releases the snapshot. At most two expansions run at once, separately from the reply scheduler. A failure requires an explicit retry. Changing sources clears the server’s snapshots. Ending the session clears the history.
 
