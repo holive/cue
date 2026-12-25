@@ -370,6 +370,8 @@ export class Session {
       ? Math.max(started,this.nextTime+6000)
       : started+(this.services.interval ?? 12000);
     try {
+      if(job.automatic && this.services.combined)
+        return await this.services.combined(this,job,previous);
       let directed=false;
       let tier='astraHigh'; // Manual replies bypass Luna.
       if(!this.requested){
@@ -439,37 +441,7 @@ export class Session {
       if(!job.automatic)this.nextTime=Date.now()+(this.services.interval ?? (solo?12000:24000));
       const result=await this.stage(job,'answer',snapshot.context,tier);
       job.signal.throwIfAborted();
-      let validated;
-      try {
-        validated=validate(result,snapshot);
-      } catch(error) {
-        // Later speech can arrive while the writer is working. Attribute a
-        // failure to the last segment it received and never forward raw errors.
-        const reason=error instanceof ReplyValidationError?error.message:'Unexpected validation error';
-        this.send({type:'rejected',segment:snapshot.segment,reason});
-        return;
-      }
-      const {facts,open,card}=validated;
-      const {prior}=this.memory;
-      if(card && (requested || !prior.includes(card.title))) {
-        const reason=covered!==this.revision && await this.discardReason(job,snapshot,card);
-        if(reason){
-          if(!job.signal.aborted)this.send({type:'superseded',reason});
-          return;
-        }
-        job.signal.throwIfAborted();
-        this.send({type:'advice',card,...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
-        // A review approves the card for display. Its older snapshot can
-        // miss a correction, so only refresh Conversation facts when current.
-        const {title,body,alternatives,why}=card;
-        const lastReply=solo?{title,body,alternatives,why}:{title,body};
-        this.memory={...this.memory,...(solo||covered===this.revision?{facts,open}:{}),
-          prior:[...prior,title].slice(-8),lastReply};
-      } else {
-        this.send({type:'quiet',duplicate:!!card});
-        if(covered===this.revision)this.memory={...this.memory,facts,open,prior};
-      }
-      if(covered===this.revision)this.settled=true;
+      await this.publish(job,snapshot,tier,requested,result);
     } catch(error) {
       if(!job.signal.aborted)this.offline(error);
     } finally {
@@ -480,6 +452,42 @@ export class Session {
         this.nextTime=Math.min(this.nextTime,started+(this.services.catchUp ?? (solo?6000:12000)));
       this.schedule();
     }
+  }
+
+  // Share the evidence, freshness and history gates with replay experiments.
+  async publish(job,snapshot,tier,requested,result,validated) {
+    const {revision:covered,profile}=snapshot;
+    const solo=profile==='solo';
+    try {
+      validated??=(this.services.validate??validate)(result,snapshot);
+    } catch(error) {
+      // Later speech can arrive while the writer is working. Attribute a
+      // failure to the last segment it received and never forward raw errors.
+      const reason=error instanceof ReplyValidationError?error.message:'Unexpected validation error';
+      this.send({type:'rejected',segment:snapshot.segment,reason});
+      return;
+    }
+    const {facts,open,card}=validated;
+    const {prior}=this.memory;
+    if(card && (requested || !prior.includes(card.title))) {
+      const reason=covered!==this.revision && await this.discardReason(job,snapshot,card);
+      if(reason){
+        if(!job.signal.aborted)this.send({type:'superseded',reason});
+        return;
+      }
+      job.signal.throwIfAborted();
+      this.send({type:'advice',card,...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
+      // A review approves the card for display. Its older snapshot can
+      // miss a correction, so only refresh Conversation facts when current.
+      const {title,body,alternatives,why}=card;
+      const lastReply=solo?{title,body,alternatives,why}:{title,body};
+      this.memory={...this.memory,...(solo||covered===this.revision?{facts,open}:{}),
+        prior:[...prior,title].slice(-8),lastReply};
+    } else {
+      this.send({type:'quiet',duplicate:!!card});
+      if(covered===this.revision)this.memory={...this.memory,facts,open,prior};
+    }
+    if(covered===this.revision)this.settled=true;
   }
 
   final(text) {

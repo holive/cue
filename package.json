@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --check public/app.js && node --check public/data.js && node --test",
+    "eval:conversation": "node evals/conversation/run.mjs",
     "eval:monitor": "node evals/monitor.mjs"
   },
   "dependencies": {

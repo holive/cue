@@ -52,7 +52,7 @@ function checkList(label,items,limit,maxLength,exact=false) {
   items.forEach((item,i)=>checkText(`${label} ${i+1}`,item,maxLength));
 }
 
-export function validate(result,context) {
+export function validate(result,context,{compact=false}={}) {
   const solo=context.profile==='solo';
   if(!result||typeof result!=='object'||Array.isArray(result))throw new ReplyValidationError('Expected a reply object');
   const {facts,open,card}=result;
@@ -62,17 +62,19 @@ export function validate(result,context) {
   if(!card||typeof card!=='object'||Array.isArray(card))throw new ReplyValidationError('Expected a card object or null');
   const {title,body,say,why,evidence,alternatives,reference}=card;
   checkText('Title',title,100);
-  checkText('Body',body,520);
-  if(!solo)checkText('Suggested wording',say,240);
-  checkText('Explanation',why,320);
+  if(compact)checkText('Body',body,240);
+  else checkText('Body',body,520);
+  if(!solo && !compact)checkText('Suggested wording',say,240);
+  if(!compact)checkText('Explanation',why,320);
   checkText('Evidence',evidence,200);
   if(!context.recent.some(s=>s.includes(evidence)))
     throw new ReplyValidationError('Evidence is not an exact quote from a recent segment');
-  checkList('Alternative',alternatives,2,200,true);
+  if(!compact)checkList('Alternative',alternatives,2,200,true);
   if(!Number.isInteger(reference))throw new ReplyValidationError('Reference must be an integer');
   if(reference<0||reference>context.excerpts.length)
     throw new ReplyValidationError(context.excerpts.length
       ? `Reference outside the allowed range (0–${context.excerpts.length})`
       : 'Reference must be 0 when no notes matched');
+  if(compact)return {facts,open,card:{title,body,evidence,note:context.excerpts[reference-1]}};
   return {facts,open,card:{title,body,...(solo?{}:{say}),why,evidence,alternatives,note:context.excerpts[reference-1]}};
 }

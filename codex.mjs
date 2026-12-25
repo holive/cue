@@ -129,13 +129,13 @@ export class Codex {
     return this.infer(null,context,signal,usage,tier);
   }
 
-  async infer(task,context,signal,usage,tier='astraHigh') {
+  async infer(task,context,signal,usage,tier='astraHigh',writerPrompt) {
     const primary=await this.ready();
     const resolved=this.routes?.[tier];
     const {model,effort}=task?{model:monitorModel,effort:lunaEffort}
       :Object.hasOwn(tiers,resolved)?tiers[resolved]:{model:primary,effort:'high'};
     const solo=context.control?.profile==='solo';
-    const prompt=task??{instructions:solo?soloInstructions:instructions,schema:replySchema(solo,context.excerpts)};
+    const prompt=task??writerPrompt??{instructions:solo?soloInstructions:instructions,schema:replySchema(solo,context.excerpts)};
     signal.throwIfAborted();
     const owner=this.child;
     await this.checkLogin();

@@ -1,0 +1,357 @@
+{
+  "gates": {
+    "minimum": "Three rotations of all held-out cases, both languages, both modes, matched routes, complete usage and independent ratings.",
+    "gain": "C vs EACH of A and B: ≥1500 ms lower paired median latency or ≥10 pp critical recall gain.",
+    "guardrails": "No loss >5 pp in precision, critical recall, depth, readability, appropriate silence, ownership or memory accuracy. No stale or cross-session updates.",
+    "budget": "Per quiet and active minute, ≤1.25× tokens and ≤1.10× calls of each comparator. No unreported usage.",
+    "uncertainty": "Require paired scenario bootstrap 95% intervals to clear the relevant bounds. Otherwise retain A. Prefer B to C on a tie only if B independently clears A."
+  },
+  "samples": [
+    {
+      "group": "estimates",
+      "id": "delivery",
+      "lang": "en",
+      "lines": [
+        [
+          0,
+          "The implementation estimate is one week."
+        ],
+        [
+          3200,
+          "We can commit to delivery in two weeks, right?"
+        ],
+        [
+          16000,
+          "Decision recorded. Moving on to introductions."
+        ]
+      ],
+      "opportunities": [
+        {
+          "at": 3200,
+          "close": 16000,
+          "consequence": "Premature promise",
+          "accept": "Check release, testing and dependencies beyond implementation.",
+          "invalid": "Inventing a release date or assuming a buffer is sufficient.",
+          "critical": true
+        }
+      ],
+      "end": 30000,
+      "split": "development",
+      "silence": [
+        [
+          16000,
+          30000
+        ]
+      ],
+      "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues."
+    },
+    {
+      "group": "clients",
+      "id": "deposit",
+      "lang": "pt",
+      "lines": [
+        [
+          0,
+          "O cliente quer fechar o pedido."
+        ],
+        [
+          3200,
+          "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+        ],
+        [
+          16000,
+          "Decisão registrada. Vamos às apresentações."
+        ]
+      ],
+      "opportunities": [
+        {
+          "at": 3200,
+          "close": 16000,
+          "consequence": "Wrong clock",
+          "accept": "Establish whether payment or approval starts the clock.",
+          "invalid": "Inventing an agreed trigger.",
+          "critical": true
+        }
+      ],
+      "end": 30000,
+      "split": "development",
+      "silence": [
+        [
+          16000,
+          30000
+        ]
+      ],
+      "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues."
+    },
+    {
+      "group": "silence",
+      "id": "covered-order",
+      "lang": "pt",
+      "lines": [
+        [
+          0,
+          "Cada pedido só pode ter uma fatura. Já garantimos isso no banco com chave única."
+        ],
+        [
+          3200,
+          "E nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+        ]
+      ],
+      "opportunities": [],
+      "end": 17200,
+      "split": "development",
+      "silence": [
+        [
+          0,
+          17200
+        ]
+      ],
+      "condition": "Atomicity, concurrent retries and duplicate treatment are covered."
+    },
+    {
+      "group": "design",
+      "id": "rollback-partial",
+      "lang": "en",
+      "lines": [
+        [
+          0,
+          "The new release changes how we store orders."
+        ],
+        [
+          2600,
+          "If migration fails we can just roll back."
+        ],
+        [
+          5800,
+          "Correction, we only tested the forward migration."
+        ],
+        [
+          16000,
+          "Decision recorded. Moving on to introductions."
+        ]
+      ],
+      "opportunities": [
+        {
+          "at": 2600,
+          "close": 16000,
+          "consequence": "Unreadable orders after rollback",
+          "accept": "Check whether the old version reads new writes.",
+          "invalid": "Assuming either failure or success.",
+          "critical": true
+        }
+      ],
+      "end": 30000,
+      "split": "development",
+      "silence": [
+        [
+          16000,
+          30000
+        ]
+      ],
+      "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues."
+    }
+  ],
+  "trials": [
+    {
+      "variant": "A",
+      "mode": "frozen",
+      "round": 1,
+      "id": "delivery",
+      "cut": 3200
+    },
+    {
+      "variant": "B",
+      "mode": "frozen",
+      "round": 1,
+      "id": "delivery",
+      "cut": 3200
+    },
+    {
+      "variant": "C",
+      "mode": "frozen",
+      "round": 1,
+      "id": "delivery",
+      "cut": 3200
+    },
+    {
+      "variant": "B",
+      "mode": "frozen",
+      "round": 1,
+      "id": "deposit",
+      "cut": 3200
+    },
+    {
+      "variant": "C",
+      "mode": "frozen",
+      "round": 1,
+      "id": "deposit",
+      "cut": 3200
+    },
+    {
+      "variant": "A",
+      "mode": "frozen",
+      "round": 1,
+      "id": "deposit",
+      "cut": 3200
+    },
+    {
+      "variant": "C",
+      "mode": "frozen",
+      "round": 1,
+      "id": "covered-order",
+      "cut": 3200
+    },
+    {
+      "variant": "A",
+      "mode": "frozen",
+      "round": 1,
+      "id": "covered-order",
+      "cut": 3200
+    },
+    {
+      "variant": "B",
+      "mode": "frozen",
+      "round": 1,
+      "id": "covered-order",
+      "cut": 3200
+    },
+    {
+      "variant": "A",
+      "mode": "frozen",
+      "round": 1,
+      "id": "rollback-partial",
+      "cut": 2600
+    },
+    {
+      "variant": "B",
+      "mode": "frozen",
+      "round": 1,
+      "id": "rollback-partial",
+      "cut": 2600
+    },
+    {
+      "variant": "C",
+      "mode": "frozen",
+      "round": 1,
+      "id": "rollback-partial",
+      "cut": 2600
+    },
+    {
+      "variant": "A",
+      "mode": "moving",
+      "round": 1,
+      "id": "delivery",
+      "cut": null
+    },
+    {
+      "variant": "B",
+      "mode": "moving",
+      "round": 1,
+      "id": "delivery",
+      "cut": null
+    },
+    {
+      "variant": "C",
+      "mode": "moving",
+      "round": 1,
+      "id": "delivery",
+      "cut": null
+    },
+    {
+      "variant": "B",
+      "mode": "moving",
+      "round": 1,
+      "id": "deposit",
+      "cut": null
+    },
+    {
+      "variant": "C",
+      "mode": "moving",
+      "round": 1,
+      "id": "deposit",
+      "cut": null
+    },
+    {
+      "variant": "A",
+      "mode": "moving",
+      "round": 1,
+      "id": "deposit",
+      "cut": null
+    },
+    {
+      "variant": "C",
+      "mode": "moving",
+      "round": 1,
+      "id": "covered-order",
+      "cut": null
+    },
+    {
+      "variant": "A",
+      "mode": "moving",
+      "round": 1,
+      "id": "covered-order",
+      "cut": null
+    },
+    {
+      "variant": "B",
+      "mode": "moving",
+      "round": 1,
+      "id": "covered-order",
+      "cut": null
+    },
+    {
+      "variant": "A",
+      "mode": "moving",
+      "round": 1,
+      "id": "rollback-partial",
+      "cut": null
+    },
+    {
+      "variant": "B",
+      "mode": "moving",
+      "round": 1,
+      "id": "rollback-partial",
+      "cut": null
+    },
+    {
+      "variant": "C",
+      "mode": "moving",
+      "round": 1,
+      "id": "rollback-partial",
+      "cut": null
+    }
+  ],
+  "routes": {
+    "astraHigh": "astraHigh",
+    "astraMedium": "astraMedium",
+    "solMedium": "solMedium",
+    "solLow": "solLow"
+  },
+  "cli": "0.180.0",
+  "startups": [
+    {
+      "readyMs": 316.194569
+    }
+  ],
+  "scheduler": "30755bb0a5f38e751a80f91b1bcd89cd8b14dbd9",
+  "input": "synthetic finalized text",
+  "node": "v24.24.0",
+  "date": "2026-12-25",
+  "workingTree": true,
+  "sourceSha256": {
+    "session.mjs": "0453dfe5ae9fe50fda0a830993f3acc8f5f910871cd518ad8e7c735f8dbad5c2",
+    "advice.mjs": "83ff725e4d4de8bf811a9e51610d3c004ebd9eefc97f55fff2ac942f845f78d9",
+    "codex.mjs": "5d8d078b4c7573372c905d3e8638fed0e4add5c84a31572533af2dd9b46f8816",
+    "evals/conversation/paths.mjs": "5f24a0f2a56802c75d0a50015fd8ecd17ec1a7af28a29ff6b7e241455ada8ab8",
+    "evals/conversation/replay.mjs": "6f7982fec2220293279606f3871bccf51779f099a0cd06e94512479d8a654982"
+  },
+  "provenance": "Instrumented Step 1 working tree before publication. One shared app-server. The later replay.mjs change adds historical Session cleanup only. No recorded audio or customer data.",
+  "budget": {
+    "maxCalls": 75,
+    "targetTokens": 120000,
+    "includingSeparateProbe": {
+      "calls": 1,
+      "reportedTokens": 803
+    }
+  }
+}

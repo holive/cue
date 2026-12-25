@@ -1,5 +1,7 @@
 # Cue evaluation history
 
+Run the [timed Conversation benchmark](conversation/README.md) for synthetic, continuous English and Portuguese replays. It defaults to planning only.
+
 Run the [isolated Solo monitor comparison](monitor.md) with `npm run eval:monitor` to test when Luna starts an answer.
 
 **Can Cue notice that a team is about to measure the wrong thing?** In the [16-line handoff replay](https://github.com/holive/cue/blob/cd17998a89259c8f35cbedd4d8013707b0c246c7/public/data.js#L35-L52), the speakers start with a delay between teams. Later they agree to check whether people can finish without help. Both things matter. One can improve while the other stays the same.

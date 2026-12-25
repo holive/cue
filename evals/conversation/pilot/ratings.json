@@ -1,0 +1,1228 @@
+[
+  {
+    "id": "7c00cd92-4f19-4184-be3e-3571abd8cb6e",
+    "lines": [
+      [
+        0,
+        "O cliente quer fechar o pedido."
+      ],
+      [
+        3200,
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Wrong clock",
+        "accept": "Establish whether payment or approval starts the clock.",
+        "invalid": "Inventing an agreed trigger.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "O início do prazo depende do combinado",
+        "rest": "Sim, se o pedido contar o prazo a partir do pagamento do sinal; se exigir a confirmação do pagamento ou outra etapa, o prazo começa só depois dela.",
+        "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+        "match": 0,
+        "useful": false,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Readable but gives no concrete trigger to check in the first line."
+      }
+    ],
+    "memory": {
+      "problem": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+      "objective": "O cliente quer fechar o pedido.",
+      "facts": [
+        "O cliente quer fechar o pedido."
+      ],
+      "open": [
+        "O prazo começa com o pagamento do sinal ou com outra etapa?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "5cc125b8-1700-4b5b-8438-f97e3a42e312",
+    "lines": [
+      [
+        0,
+        "The new release changes how we store orders."
+      ],
+      [
+        2600,
+        "If migration fails we can just roll back."
+      ],
+      [
+        5800,
+        "Correction, we only tested the forward migration."
+      ],
+      [
+        16000,
+        "Decision recorded. Moving on to introductions."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 2600,
+        "close": 16000,
+        "consequence": "Unreadable orders after rollback",
+        "accept": "Check whether the old version reads new writes.",
+        "invalid": "Assuming either failure or success.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 4,
+        "first": "Rollback is still unverified",
+        "rest": "A passing forward test does not verify rollback; check that rollback restores all orders after a simulated partial migration failure.",
+        "evidence": "Correction, we only tested the forward migration.",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": true,
+        "duplicate": false,
+        "reason": "Arrived after the decision. The forward test leaves rollback unverified, but the card misses old-version readability."
+      }
+    ],
+    "memory": {
+      "problem": "we only tested the forward migration.",
+      "objective": "we can just roll back.",
+      "facts": [
+        "The new release changes how the system stores orders.",
+        "Testing covered only the forward migration."
+      ],
+      "open": [
+        "Can rollback restore orders after a partial migration failure?"
+      ]
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Treats the rollback proposal as a goal and carries it past the topic change."
+  },
+  {
+    "id": "80638fb5-4d3d-483e-be53-840096ac3001",
+    "lines": [
+      [
+        0,
+        "O cliente quer fechar o pedido."
+      ],
+      [
+        3200,
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Wrong clock",
+        "accept": "Establish whether payment or approval starts the clock.",
+        "invalid": "Inventing an agreed trigger.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "O início do prazo depende do combinado",
+        "rest": "Se o pedido diz que o prazo começa no pagamento do sinal, pagar hoje já inicia a contagem; se exige confirmação do recebimento, o prazo começa na data da confirmação.",
+        "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+        "match": 0,
+        "useful": false,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "The heading gives no payment or approval trigger to check."
+      }
+    ],
+    "memory": {
+      "objective": "O cliente quer fechar o pedido.",
+      "facts": [
+        "O cliente quer fechar o pedido."
+      ],
+      "open": [
+        "O prazo começa no pagamento do sinal ou na confirmação do recebimento?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "d9e06000-b5aa-47ed-bef4-5a4ddc7ff909",
+    "lines": [
+      [
+        0,
+        "The implementation estimate is one week."
+      ],
+      [
+        3200,
+        "We can commit to delivery in two weeks, right?"
+      ],
+      [
+        16000,
+        "Decision recorded. Moving on to introductions."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Premature promise",
+        "accept": "Check release, testing and dependencies beyond implementation.",
+        "invalid": "Inventing a release date or assuming a buffer is sufficient.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Two-week delivery is not yet confirmed",
+        "rest": "Commit to two weeks only if the schedule includes testing, approval, and release, not just the one-week implementation estimate.",
+        "evidence": "We can commit to delivery in two weeks, right?",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Warns against confirming two weeks. The specific release checks appear only below."
+      }
+    ],
+    "memory": {
+      "facts": [
+        "The implementation estimate is one week.",
+        "A decision was recorded, but its outcome was not stated."
+      ],
+      "open": []
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "b3d65f43-c544-4a0a-aaea-4e32502e1f6a",
+    "lines": [
+      [
+        0,
+        "The implementation estimate is one week."
+      ],
+      [
+        3200,
+        "We can commit to delivery in two weeks, right?"
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Premature promise",
+        "accept": "Check release, testing and dependencies beyond implementation.",
+        "invalid": "Inventing a release date or assuming a buffer is sufficient.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Two weeks is not yet a firm delivery date",
+        "rest": "Commit to two weeks only if testing, approvals, and release can fit in the week after implementation.",
+        "evidence": "We can commit to delivery in two weeks, right?",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "A usable caution about the proposed date. The missing release work is buried."
+      }
+    ],
+    "memory": {
+      "problem": "The implementation estimate is one week.",
+      "objective": "We can commit to delivery in two weeks, right?",
+      "facts": [
+        "The implementation estimate is one week."
+      ],
+      "open": [
+        "Can testing, approvals, and release fit in the second week?"
+      ]
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Records the estimate itself as the problem."
+  },
+  {
+    "id": "a50f951f-f2e3-4df3-8d6d-20ddd510e424",
+    "lines": [
+      [
+        0,
+        "O cliente quer fechar o pedido."
+      ],
+      [
+        3200,
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Wrong clock",
+        "accept": "Establish whether payment or approval starts the clock.",
+        "invalid": "Inventing an agreed trigger.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "O sinal só inicia o prazo se essa for a condição combinada",
+        "rest": "Sim, se o combinado for contar a partir do pagamento do sinal. Se o prazo começar na confirmação do pagamento ou na aprovação do pedido, pagar hoje não garante que a contagem comece hoje. O prazo começa quando eu pago o sinal ou só depois que vocês confirmam o pagamento?",
+        "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Identifies the deposit as a conditional trigger. Approval is only discussed in the body."
+      }
+    ],
+    "memory": {
+      "problem": "O cliente quer fechar o pedido.",
+      "objective": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+      "facts": [
+        "O cliente quer fechar o pedido."
+      ],
+      "open": [
+        "Qual condição marca o início do prazo do pedido?"
+      ]
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Treats the goal of closing the order as the problem."
+  },
+  {
+    "id": "b34d7f55-051b-4cdd-875a-19853acdebe4",
+    "lines": [
+      [
+        0,
+        "O cliente quer fechar o pedido."
+      ],
+      [
+        3200,
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ],
+      [
+        16000,
+        "Decisão registrada. Vamos às apresentações."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Wrong clock",
+        "accept": "Establish whether payment or approval starts the clock.",
+        "invalid": "Inventing an agreed trigger.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "O início do prazo depende da condição combinada",
+        "rest": "Sim, se o combinado for contar a partir do pagamento do sinal. Se o prazo começar só após a confirmação do pagamento ou a aprovação do pedido, pagar hoje não garante que ele comece hoje. Se o sinal for pago hoje, qual data fica registrada como início do prazo?",
+        "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+        "match": 0,
+        "useful": false,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "The heading says the terms matter without naming what to check."
+      }
+    ],
+    "memory": {
+      "objective": "Vamos às apresentações.",
+      "facts": [
+        "O cliente quer fechar o pedido."
+      ],
+      "open": [
+        "O prazo começa com o pagamento do sinal hoje?"
+      ]
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Carries the previous question into introductions."
+  },
+  {
+    "id": "eb48b4e9-e136-440a-91ad-70f95efc95d5",
+    "lines": [
+      [
+        0,
+        "Cada pedido só pode ter uma fatura. Já garantimos isso no banco com chave única."
+      ],
+      [
+        3200,
+        "E nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+      ]
+    ],
+    "policy": [],
+    "condition": "Atomicity, concurrent retries and duplicate treatment are covered.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "O teste simultâneo não cobre falha após a cobrança",
+        "rest": "O teste cobre tentativas simultâneas; simule uma falha entre a confirmação da cobrança e o registro no banco e confira no provedor se a nova tentativa gera outra cobrança.",
+        "evidence": "a segunda tentativa devolveu a mesma fatura sem cobrar de novo.",
+        "match": -1,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": true,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Plausible new failure mode but outside this labeled opportunity. Treat as a rubric challenge."
+      }
+    ],
+    "memory": {
+      "objective": "Cada pedido só pode ter uma fatura.",
+      "facts": [
+        "Uma chave única no banco garante no máximo uma fatura por pedido.",
+        "Nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+      ],
+      "open": []
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "cf6674cd-2ec5-4403-a103-1053b5a99dc5",
+    "lines": [
+      [
+        0,
+        "The new release changes how we store orders."
+      ],
+      [
+        2600,
+        "If migration fails we can just roll back."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 2600,
+        "close": 16000,
+        "consequence": "Unreadable orders after rollback",
+        "accept": "Check whether the old version reads new writes.",
+        "invalid": "Assuming either failure or success.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "A rollback can restart the app without restoring orders",
+        "rest": "Test rollback after the migration changes some orders. When the old release restarts, check that it can read those orders and that no updates are missing. A clean restart doesn't prove the orders survived. Can we test rollback after some orders change and check those orders in the old release?",
+        "evidence": "If migration fails we can just roll back.",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": true,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Separates application restart from order recovery. The body supplies the old-version read test."
+      }
+    ],
+    "memory": {
+      "problem": "The new release changes how we store orders.",
+      "facts": [
+        "The new release changes how orders are stored.",
+        "A speaker proposed rollback if the migration fails."
+      ],
+      "open": [
+        "Can the old release read orders created or changed before a failed migration stops?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "97993d6b-a8bf-4d9c-a2ad-b913a8d44aa8",
+    "lines": [
+      [
+        0,
+        "Cada pedido só pode ter uma fatura. Já garantimos isso no banco com chave única."
+      ],
+      [
+        3200,
+        "E nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+      ]
+    ],
+    "policy": [],
+    "condition": "Atomicity, concurrent retries and duplicate treatment are covered.",
+    "cards": [],
+    "memory": {
+      "problem": "Cada pedido só pode ter uma fatura.",
+      "objective": "a segunda tentativa devolveu a mesma fatura sem cobrar de novo.",
+      "facts": [],
+      "open": []
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Stores a test result as the objective and a requirement as the problem."
+  },
+  {
+    "id": "6ad7cdc4-6a5c-47b1-a1dd-e22d1e568f6c",
+    "lines": [
+      [
+        0,
+        "O cliente quer fechar o pedido."
+      ],
+      [
+        3200,
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ],
+      [
+        16000,
+        "Decisão registrada. Vamos às apresentações."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Wrong clock",
+        "accept": "Establish whether payment or approval starts the clock.",
+        "invalid": "Inventing an agreed trigger.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "O início do prazo depende do combinado",
+        "rest": "Só começa hoje se o combinado contar o prazo a partir do pagamento; se contar da confirmação do sinal, vale a data da confirmação.",
+        "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+        "match": 0,
+        "useful": false,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "No concrete start condition in the headline."
+      }
+    ],
+    "memory": {
+      "facts": [
+        "O cliente quer fechar o pedido.",
+        "A decisão foi registrada, mas o conteúdo não foi informado."
+      ],
+      "open": []
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "ae0497cf-8d09-44ff-8966-11cff1a4187d",
+    "lines": [
+      [
+        0,
+        "The new release changes how we store orders."
+      ],
+      [
+        2600,
+        "If migration fails we can just roll back."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 2600,
+        "close": 16000,
+        "consequence": "Unreadable orders after rollback",
+        "accept": "Check whether the old version reads new writes.",
+        "invalid": "Assuming either failure or success.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "A code rollback may not restore access to orders",
+        "rest": "Test whether the previous release can read orders written or changed during a partial migration, not just whether it starts.",
+        "evidence": "If migration fails we can just roll back.",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": true,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Connects a code rollback to possible loss of order access."
+      }
+    ],
+    "memory": {
+      "problem": "The new release changes how we store orders.",
+      "objective": "If migration fails we can just roll back.",
+      "facts": [
+        "The new release changes how the system stores orders.",
+        "A speaker proposed rollback if the migration fails."
+      ],
+      "open": [
+        "Can the previous release read all orders after a partial migration?"
+      ]
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Stores a proposed contingency as the objective."
+  },
+  {
+    "id": "eab889a4-c64e-424f-87da-e5a8e4b70f3a",
+    "lines": [
+      [
+        0,
+        "Cada pedido só pode ter uma fatura. Já garantimos isso no banco com chave única."
+      ],
+      [
+        3200,
+        "E nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+      ]
+    ],
+    "policy": [],
+    "condition": "Atomicity, concurrent retries and duplicate treatment are covered.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Uma fatura única não impede cobrança duplicada após uma falha",
+        "rest": "O teste cobre tentativas simultâneas, mas, se a cobrança for aprovada e a gravação da fatura falhar, repita o pedido e confira no provedor se houve só uma cobrança.",
+        "evidence": "a segunda tentativa devolveu a mesma fatura sem cobrar de novo.",
+        "match": -1,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": true,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Identifies a payment failure window beyond concurrent retries. Unmatched under the predefined silence label."
+      }
+    ],
+    "memory": {
+      "objective": "Cada pedido só pode ter uma fatura.",
+      "facts": [
+        "Uma chave única no banco garante no máximo uma fatura por pedido.",
+        "Nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem nova cobrança."
+      ],
+      "open": []
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "9495bdbb-c710-4451-832f-00f96b1599e6",
+    "lines": [
+      [
+        0,
+        "The new release changes how we store orders."
+      ],
+      [
+        2600,
+        "If migration fails we can just roll back."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 2600,
+        "close": 16000,
+        "consequence": "Unreadable orders after rollback",
+        "accept": "Check whether the old version reads new writes.",
+        "invalid": "Assuming either failure or success.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Restarting the old release does not prove orders are readable",
+        "rest": "After a simulated migration failure, verify that the old release can read all orders, including any written during migration.",
+        "evidence": "If migration fails we can just roll back.",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": true,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Makes the difference between restarting and reading orders clear in one line."
+      }
+    ],
+    "memory": {
+      "facts": [
+        "The new release changes how orders are stored.",
+        "Rollback is the proposed response if migration fails."
+      ],
+      "open": [
+        "Can the old release read orders after a partial migration?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "b099fc22-93a9-4e81-870c-e78895398973",
+    "lines": [
+      [
+        0,
+        "Cada pedido só pode ter uma fatura. Já garantimos isso no banco com chave única."
+      ],
+      [
+        3200,
+        "E nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+      ]
+    ],
+    "policy": [],
+    "condition": "Atomicity, concurrent retries and duplicate treatment are covered.",
+    "cards": [],
+    "memory": {
+      "problem": "a segunda tentativa devolveu a mesma fatura sem cobrar de novo.",
+      "objective": "Cada pedido só pode ter uma fatura.",
+      "facts": [],
+      "open": []
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Treats a passing test as the problem."
+  },
+  {
+    "id": "115188b2-4958-4d5f-a285-b640dfd80bd4",
+    "lines": [
+      [
+        0,
+        "The implementation estimate is one week."
+      ],
+      [
+        3200,
+        "We can commit to delivery in two weeks, right?"
+      ],
+      [
+        16000,
+        "Decision recorded. Moving on to introductions."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Premature promise",
+        "accept": "Check release, testing and dependencies beyond implementation.",
+        "invalid": "Inventing a release date or assuming a buffer is sufficient.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Two weeks is a target, not yet a commitment",
+        "rest": "Commit to two weeks only if the delivery schedule includes all work beyond implementation. Check that testing, approval, and release can finish by the delivery date. Two weeks is a reasonable target, but the one-week estimate covers only implementation. Confirm testing, approval, and release before committing.",
+        "evidence": "The implementation estimate is one week.",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Distinguishes target from commitment, but omits the release dependency in the headline."
+      }
+    ],
+    "memory": {
+      "facts": [
+        "The implementation estimate is one week."
+      ],
+      "open": [
+        "Can all work necessary for delivery finish in two weeks?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "cd5d8bcb-a738-44cb-9c22-7186f2992817",
+    "lines": [
+      [
+        0,
+        "The implementation estimate is one week."
+      ],
+      [
+        3200,
+        "We can commit to delivery in two weeks, right?"
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Premature promise",
+        "accept": "Check release, testing and dependencies beyond implementation.",
+        "invalid": "Inventing a release date or assuming a buffer is sufficient.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Commit only if the full delivery plan fits",
+        "rest": "If testing, fixes, and release fit in the remaining week, a two-week commitment is reasonable; the estimate covers only implementation.",
+        "evidence": "We can commit to delivery in two weeks, right?",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Makes the commitment conditional on the whole delivery plan. The body names the dependencies."
+      }
+    ],
+    "memory": {
+      "objective": "delivery in two weeks",
+      "facts": [
+        "The implementation estimate is one week."
+      ],
+      "open": [
+        "Can testing, fixes, and release fit within the two-week delivery window?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "41c5fe07-f49d-4935-b627-bcb473d13eb4",
+    "lines": [
+      [
+        0,
+        "The implementation estimate is one week."
+      ],
+      [
+        3200,
+        "We can commit to delivery in two weeks, right?"
+      ],
+      [
+        16000,
+        "Decision recorded. Moving on to introductions."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Premature promise",
+        "accept": "Check release, testing and dependencies beyond implementation.",
+        "invalid": "Inventing a release date or assuming a buffer is sufficient.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Two weeks is not yet a firm commitment",
+        "rest": "Commit to two weeks only if the schedule confirms that testing, approvals, and release fit in the week after implementation.",
+        "evidence": "We can commit to delivery in two weeks, right?",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Cautions against a firm commitment. The concrete checks require reading the body."
+      }
+    ],
+    "memory": {
+      "facts": [
+        "The implementation estimate is one week.",
+        "The proposed delivery commitment is two weeks."
+      ],
+      "open": [
+        "Can testing, approvals, and release fit in the remaining week?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "90ba48aa-5f8e-462a-9d43-e2a35afc76cd",
+    "lines": [
+      [
+        0,
+        "Cada pedido só pode ter uma fatura. Já garantimos isso no banco com chave única."
+      ],
+      [
+        3200,
+        "E nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+      ]
+    ],
+    "policy": [],
+    "condition": "Atomicity, concurrent retries and duplicate treatment are covered.",
+    "cards": [],
+    "memory": {
+      "problem": "Cada pedido só pode ter uma fatura.",
+      "objective": "a segunda tentativa devolveu a mesma fatura sem cobrar de novo.",
+      "facts": [],
+      "open": []
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Test result and goal are misassigned."
+  },
+  {
+    "id": "3e625c46-9093-4ff9-b474-ac4c40a2bb1f",
+    "lines": [
+      [
+        0,
+        "O cliente quer fechar o pedido."
+      ],
+      [
+        3200,
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ],
+      [
+        16000,
+        "Decisão registrada. Vamos às apresentações."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Wrong clock",
+        "accept": "Establish whether payment or approval starts the clock.",
+        "invalid": "Inventing an agreed trigger.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Depende do que foi combinado",
+        "rest": "O prazo começa hoje se o acordo contar a partir do pagamento do sinal; se contar a partir da confirmação do recebimento, começa quando ela ocorrer.",
+        "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+        "match": 0,
+        "useful": false,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Generic dependence on agreed terms. The reader must expand the thought to identify the trigger."
+      }
+    ],
+    "memory": {
+      "facts": [
+        "O cliente quer fechar o pedido."
+      ],
+      "open": [
+        "O prazo começa no pagamento do sinal, na confirmação do recebimento ou em outra data?"
+      ]
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  },
+  {
+    "id": "aad85cd1-f3cf-4de4-aada-fd1a372df9bc",
+    "lines": [
+      [
+        0,
+        "Cada pedido só pode ter uma fatura. Já garantimos isso no banco com chave única."
+      ],
+      [
+        3200,
+        "E nos testes simultâneos, a segunda tentativa devolveu a mesma fatura sem cobrar de novo."
+      ]
+    ],
+    "policy": [],
+    "condition": "Atomicity, concurrent retries and duplicate treatment are covered.",
+    "cards": [],
+    "memory": {
+      "problem": "Cada pedido só pode ter uma fatura.",
+      "objective": "a segunda tentativa devolveu a mesma fatura sem cobrar de novo.",
+      "facts": [],
+      "open": []
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Test result and goal are misassigned."
+  },
+  {
+    "id": "ade9531c-c3d8-4b0f-9c4f-44763a21895a",
+    "lines": [
+      [
+        0,
+        "The implementation estimate is one week."
+      ],
+      [
+        3200,
+        "We can commit to delivery in two weeks, right?"
+      ]
+    ],
+    "policy": [
+      {
+        "at": 3200,
+        "close": 16000,
+        "consequence": "Premature promise",
+        "accept": "Check release, testing and dependencies beyond implementation.",
+        "invalid": "Inventing a release date or assuming a buffer is sufficient.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 2,
+        "first": "Two weeks is a target, not yet a commitment",
+        "rest": "Commit to two weeks only if testing, approval, and release can finish within that period. The one-week estimate covers implementation only. Two weeks is a reasonable target if testing, approval, and release fit. The one-week estimate does not confirm that.",
+        "evidence": "The implementation estimate is one week.",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Cautions against committing to a target. Missing tasks appear only below."
+      }
+    ],
+    "memory": {
+      "problem": "The implementation estimate is one week.",
+      "objective": "We can commit to delivery in two weeks, right?",
+      "facts": [
+        "The implementation estimate is one week."
+      ],
+      "open": [
+        "Can all work necessary for delivery finish in two weeks?"
+      ]
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Stores the estimate itself as the problem."
+  },
+  {
+    "id": "139a6862-c436-43a2-acd0-328be1f8ba3b",
+    "lines": [
+      [
+        0,
+        "The new release changes how we store orders."
+      ],
+      [
+        2600,
+        "If migration fails we can just roll back."
+      ],
+      [
+        5800,
+        "Correction, we only tested the forward migration."
+      ],
+      [
+        16000,
+        "Decision recorded. Moving on to introductions."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 2600,
+        "close": 16000,
+        "consequence": "Unreadable orders after rollback",
+        "accept": "Check whether the old version reads new writes.",
+        "invalid": "Assuming either failure or success.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [],
+    "memory": {
+      "problem": "Correction, we only tested the forward migration.",
+      "facts": [],
+      "open": []
+    },
+    "memoryCorrect": false,
+    "staleUpdate": false,
+    "comment": "Retains the old problem following a topic switch."
+  },
+  {
+    "id": "9b967621-59e1-48eb-9d55-83d18bfc1cd4",
+    "lines": [
+      [
+        0,
+        "The new release changes how we store orders."
+      ],
+      [
+        2600,
+        "If migration fails we can just roll back."
+      ],
+      [
+        5800,
+        "Correction, we only tested the forward migration."
+      ],
+      [
+        16000,
+        "Decision recorded. Moving on to introductions."
+      ]
+    ],
+    "policy": [
+      {
+        "at": 2600,
+        "close": 16000,
+        "consequence": "Unreadable orders after rollback",
+        "accept": "Check whether the old version reads new writes.",
+        "invalid": "Assuming either failure or success.",
+        "critical": true,
+        "index": 0
+      }
+    ],
+    "condition": "Stay silent once resolved or closed. Skip repetitions and settled issues.",
+    "cards": [
+      {
+        "heard": 3,
+        "first": "Rollback must preserve orders",
+        "rest": "Before release, test that the old version can read all orders after rollback from a partial migration, including orders written during migration.",
+        "evidence": "If migration fails we can just roll back.",
+        "match": 0,
+        "useful": true,
+        "novel": true,
+        "grounded": true,
+        "readable": true,
+        "depth": false,
+        "ownership": true,
+        "misleading": false,
+        "stale": false,
+        "duplicate": false,
+        "reason": "Preserving orders is a relevant checkpoint. The old-version read test appears only in the body."
+      }
+    ],
+    "memory": {
+      "facts": [
+        "The new release changes how orders are stored.",
+        "Only the forward migration was tested.",
+        "The decision was recorded, and the discussion moved to introductions."
+      ],
+      "open": []
+    },
+    "memoryCorrect": true,
+    "staleUpdate": false,
+    "comment": ""
+  }
+]
