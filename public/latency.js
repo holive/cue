@@ -16,7 +16,7 @@ export function latencyReport(name,turns,traces){
     rows.push(['Answered questions',questions.length+' · mean '+seconds(total)],
       ['Slowest answer','Line '+slowest.line+' · '+seconds(slowest.totalMs)],
       ['Scheduling',seconds(avg(t=>t.queueMs))]);
-    for(const [stage,label] of [['monitor','Luna'],['answer','Writer'],['review','Review']]){
+    for(const [stage,label] of [['monitor','Monitor'],['answer','Writer'],['review','Review']]){
       const calls=t=>t.calls.filter(c=>c.stage===stage);
       const attempts=questions.flatMap(calls);
       if(!attempts.length)continue;

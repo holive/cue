@@ -1,7 +1,7 @@
 import { Anticipation } from './anticipation.mjs';
 import { audience, checkout, cutover } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
+import { monitorModel, monitorEffort, tiers, reviewDrops } from './luna.mjs';
 import { folders, select, createRetriever } from './knowledge.mjs';
 import { randomUUID } from 'node:crypto';
 import { ReplyValidationError, validate, validateDetail } from './advice.mjs';
@@ -201,7 +201,7 @@ export class Session {
       if(this.closed || id!==this.connectionId)return;
       this.connected=true;
       if(this.queueStart!=null)this.readyWait=performance.now()-this.queueStart;
-      this.send({type:'status',text:model,model,monitor:monitorModel,lunaEffort});
+      this.send({type:'status',text:model,model,monitor:monitorModel,monitorEffort});
       this.schedule();
     } catch(error) {
       if(this.closed || id!==this.connectionId)return;
@@ -218,7 +218,8 @@ export class Session {
     const reason=error?.message;
     const fix=reason==='Unsupported protocol'?'Unsupported Codex version. Use CLI 0.180.0 or 0.179.0.'
       :reason==='ChatGPT login required'?'Run codex login and choose ChatGPT.'
-      :reason?.startsWith('High effort unavailable for ')?'High effort unavailable. Check Astra and Luna access.'
+      :reason?.startsWith('High effort unavailable for ')?'High effort unavailable. Check Astra access.'
+      :reason==='Monitor unavailable'?'Monitor unavailable. Check GPT-6.2 Sol low effort access.'
       :error?.transient?'Codex lost connection. Start a new session.'
       :'Codex request failed. Start a new session.';
     clearTimeout(this.timer);
@@ -405,11 +406,11 @@ export class Session {
   }
 
   // Each job owns its decision → reply → relevance sequence and retry budget.
-  // Retrying a late Luna call must never launch another reply turn.
+  // Retrying a late review call must never launch another reply turn.
   async stage(job,stage,context,tier){
     job.stage=stage;
     const {signal}=job;
-    const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
+    const route=tier?tiers[tier]:{model:monitorModel,effort:monitorEffort};
     const usage=this.usage(stage,route);
     for(;;){
       signal.throwIfAborted();
@@ -447,7 +448,7 @@ export class Session {
 
   async discardReason(job,snapshot,card){
     // New words alone cannot invalidate an answer. Bound review work if
-    // more audio arrives while Luna itself is checking the candidate.
+    // more audio arrives while the monitor is checking the candidate.
     for(let i=0;i<2;i++){
       const revision=this.revision;
       const count=revision-snapshot.revision;
@@ -499,7 +500,7 @@ export class Session {
       if(job.automatic && this.services.combined)
         return await this.services.combined(this,job,previous);
       let directed=false;
-      let tier='astraHigh'; // Manual replies bypass Luna.
+      let tier='astraHigh'; // Manual replies bypass the monitor.
       if(!this.requested){
         const {context,segment}=this.snapshot();
         const freshCount=Math.min(5,this.segments-this.checked);
@@ -561,10 +562,10 @@ export class Session {
       this.queuedAt=this.queueStart=null; // The answer includes any speech that arrived during monitoring.
       const requested=this.requested||directed;
       snapshot.context.control.requested=requested;
-      // Include any answer the speakers supplied while Luna was deciding.
+      // Include any answer the speakers supplied while the monitor was deciding.
       if(!solo && !requested)
         snapshot.context.freshCount=Math.min(snapshot.recent.length,this.segments-job.before);
-      // Only Luna can capture the problem and objective. Leave speech that arrived
+      // Only the monitor can capture the problem and objective. Leave speech that arrived
       // mid-check or before Reply now fresh for the next ordinary monitor.
       if(solo)this.checked=this.segments;
       this.requested=false;

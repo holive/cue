@@ -1,6 +1,6 @@
 import {isDeepStrictEqual} from 'node:util';
 import {validate} from './advice.mjs';
-import {monitorModel,lunaEffort,tiers} from './luna.mjs';
+import {monitorModel,monitorEffort,tiers} from './luna.mjs';
 
 // This review cannot invite a reply. The ordinary monitor never sees the draft.
 const verify={
@@ -69,7 +69,7 @@ export class Anticipation {
       const {revision,context,excerpts}=session.snapshot();
       if(revision!==item.revision+1 || !isDeepStrictEqual(excerpts,item.excerpts))return this.cancel();
       session.send({type:'background'});
-      const usage=session.usage('background',{model:monitorModel,effort:lunaEffort});
+      const usage=session.usage('background',{model:monitorModel,effort:monitorEffort});
       // Keep the folder, filename and line number local, just like details.
       const candidate={...item.card,note:item.card.note?.text};
       const {approve,quote}=await session.engine.infer(verify,{...context,candidate},item.job.signal,usage);

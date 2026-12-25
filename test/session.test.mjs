@@ -151,7 +151,7 @@ test('speech during thinking gets an updated card without a full cooldown', asyn
   assert.equal(calls[1].recent.at(-1),card.evidence);
 });
 
-test('Luna retains useful answers when speech elaborates, then Astra can choose silence',async t=>{
+test('the monitor retains useful answers when speech elaborates, then Astra can choose silence',async t=>{
   let deliver;
   const checks=[];
   const {session,events}=fixture(async()=>new Promise(resolve=>{deliver=resolve}),
@@ -170,7 +170,7 @@ test('Luna retains useful answers when speech elaborates, then Astra can choose 
   assert.ok(events.some(e=>e.type==='quiet'));
 });
 
-test('Luna can wait without invoking Astra and Reply now bypasses the filter', async t=>{
+test('the monitor can wait without invoking Astra and Reply now bypasses the filter', async t=>{
   let calls=0;
   const {session,events}=fixture(async()=>{calls++;return answer},async()=>'wait');
   t.after(()=>session.end());
@@ -184,7 +184,7 @@ test('Luna can wait without invoking Astra and Reply now bypasses the filter', a
   assert.ok(events.some(e=>e.type==='advice'));
 });
 
-test('source switch during Luna review blocks late approval',async t=>{
+test('source switch during relevance review blocks late approval',async t=>{
   let approve;
   const {session,events}=fixture(async()=>{
     session.final('More detail');

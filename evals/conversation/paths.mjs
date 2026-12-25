@@ -1,7 +1,7 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {Codex} from '../../codex.mjs';
 import {benchmarkInstructions as instructions,replySchema,validate} from '../../advice.mjs';
-import {tasks,tiers,monitorModel,lunaEffort} from '../../luna.mjs';
+import {tasks,tiers,monitorModel,monitorEffort} from '../../luna.mjs';
 
 // Change only requirements specific to the omitted fields. Revisit these edits
 // if the production prompt changes instead of silently drifting from A.
@@ -132,7 +132,7 @@ export function services(client,variant,run){
     ask:(...args)=>invoke('answer',...args)
   };
   async function invoke(stage,context,signal,usage,tier){
-    const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
+    const route=tier?tiers[tier]:{model:monitorModel,effort:monitorEffort};
     const row={stage,at:now(),start:ms(),segment:run.arrivals.length,tier,route,
       fallback:fixed && !!tier && tier!=='solMedium',model:null,effort:null,loginMs:null,
       threadMs:null,turnMs:null,firstOutputMs:null,completionMs:null,tokens:null,partialTokens:null};

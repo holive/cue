@@ -31,10 +31,10 @@ Each run has a 75-attempt ceiling and stops starting calls after 120,000 reporte
 
 | Variant | Relevance and writing | Output |
 | --- | --- | --- |
-| A | Luna High and the normal difficulty router | Full |
-| B | Luna High followed by Sol Medium if invited | Compact |
+| A | Sol Low and the normal difficulty router | Full |
+| B | Sol Low followed by Sol Medium if invited | Compact |
 | C | Sol Medium checks relevance, captures memory and writes in one request | Compact |
-| F | Luna High followed by Sol Medium if invited | Full |
+| F | Sol Low followed by Sol Medium if invited | Full |
 | H | Original pre-scheduler Session in a separate checkout | Full |
 
 Use `--variants ABCF` to isolate shortening with B versus F. Use C versus B for combining calls at the same writer tier. A versus B changes both routing and length. A fallback remains visible in the selected tier, route and actual thread model. Exclude unmatched routes from causal claims. The benchmark uses a single app-server, a fresh ephemeral thread per inference, and Cue's normal authentication, retries and review. A compact card has title, body, exact evidence and reference. Both compact variants use identical limits, local evidence checks and no optional detail. C adds quoted problem and objective updates. Only a current snapshot may update facts and open questions. New speech triggers the same bounded relevance review before display. Changing source, steering, pause or end invalidates pending work.
@@ -68,7 +68,7 @@ Raw calls include requested routing, observed model and sent effort. Login, thre
 
 [Preregistered gates and inputs](pilot/plan.json) · [Measured traces](pilot/results.jsonl) · [Masked AI review](pilot/ratings.json) · [Mapping](pilot/key.json)
 
-The pilot used CLI 0.180.0 and Node 24.24.0 on the Step 1 working tree with benchmark instrumentation. Four development cases, one rotation, two languages and two modes gave 24 trials. The reviewer was a separate AI session acting as orchestrator, masked to the mapping. This supplies provisional diagnostics only. No blind human ratings or held-out subscription measurements were collected.
+The archived pilot used Luna High for the separate monitor and reviews. New runs use Sol Low. The pilot used CLI 0.180.0 and Node 24.24.0 on the Step 1 working tree with benchmark instrumentation. Four development cases, one rotation, two languages and two modes gave 24 trials. The reviewer was a separate AI session acting as orchestrator, masked to the mapping. This supplies provisional diagnostics only. No blind human ratings or held-out subscription measurements were collected.
 
 | Moving | Critical on time | Valuable / shown | Silent windows undisturbed | Useful latency median / p95 (n) | Calls | Known tokens | Missing usage |
 | --- | --- | --- | --- | --- | --- | --- | --- |

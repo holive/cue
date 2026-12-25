@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cases} from '../evals/monitor-cases.mjs';
 import {variants,prepare,score,measure,report} from '../evals/monitor-lab.mjs';
-import {soloBaseline,soloTasks,monitorModel,lunaEffort} from '../luna.mjs';
+import {soloBaseline,soloTasks,monitorModel,monitorEffort} from '../luna.mjs';
 import {Codex} from '../codex.mjs';
 import {Session} from '../session.mjs';
 
@@ -68,7 +68,7 @@ test('all variants run through Codex monitor transport with no writer or extra c
     }
     if(method!=='turn/start')return;
     calls++;
-    assert.equal(p.effort,lunaEffort);
+    assert.equal(p.effort,monitorEffort);
     assert.deepEqual(p.outputSchema.required,['decision']);
     const ctx=JSON.parse(p.input[0].text);
     assert.ok(ctx.recent||ctx.newSpeech);

@@ -2,7 +2,7 @@
 
 **Keep Step 4 as the default.** Neither timely coverage nor matched content preference improved. The trial also exceeded the length guard.
 
-The experiment changes two prompts for automatic Conversation. Luna weighs consequence and urgency separately from routing difficulty. It can wait while speakers resolve a point or recognize a distinct risk after an answer. The writer tests the next choice against the evidence and puts the decisive result or question in the visible body. It can still decline to publish. No extra task, detail generation, tools or saved meeting state.
+The experiment changes two prompts for automatic Conversation. The monitor weighs consequence and urgency separately from routing difficulty. It can wait while speakers resolve a point or recognize a distinct risk after an answer. The writer tests the next choice against the evidence and puts the decisive result or question in the visible body. It can still decline to publish. No extra task, detail generation, tools or saved meeting state.
 
 Use `CUE_DECISION_CHECKS=1 npm start` to try this in Conversation. Restart without that variable to return to the regular prompts. Solo, Reply now, review, on-demand expansion, title deduplication, evidence validation, model fallback and the [architecture benchmark](../conversation/README.md) retain their original paths.
 

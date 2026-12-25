@@ -1,4 +1,4 @@
-import { monitorModel, lunaEffort, tiers, tasks, decisionMonitor, soloTasks } from './luna.mjs';
+import { monitorModel, monitorEffort, tiers, tasks, decisionMonitor, soloTasks } from './luna.mjs';
 import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
 import { detailPrompt, instructions, primaryInstructions, decisionInstructions, replySchema, soloInstructions } from './advice.mjs';
@@ -69,9 +69,8 @@ export class Codex {
     const model=tiers.astraHigh.model;
     const supports=(id,level)=>data.some(m=>!m.hidden && m.model===id &&
       m.supportedReasoningEfforts?.some(e=>e.reasoningEffort===level));
-    for(const id of [model,monitorModel]){
-      if(!supports(id,'high'))throw Error('High effort unavailable for '+id);
-    }
+    if(!supports(model,'high'))throw Error('High effort unavailable for '+model);
+    if(!supports(monitorModel,monitorEffort))throw Error('Monitor unavailable');
     this.routes={};
     let available='astraHigh';
     for(const [id,tier] of Object.entries(tiers).reverse()){
@@ -136,7 +135,7 @@ export class Codex {
     const monitor=!solo && stage==='monitor';
     const task=monitor && this.decisionChecks?decisionMonitor:(solo?soloTasks:tasks)[stage];
     const result=await this.infer(task,context,signal,usage,undefined,undefined,timing);
-    if(!task.schema.properties.decision.enum.includes(result?.decision))throw Error('Invalid Luna decision');
+    if(!task.schema.properties.decision.enum.includes(result?.decision))throw Error('Invalid monitor decision');
     if(monitor && (result.problem!==undefined || result.objective!==undefined))
       return {decision:result.decision,problem:result.problem,objective:result.objective};
     return result.decision;
@@ -160,7 +159,7 @@ export class Codex {
     const primary=await this.ready();
     if(timing)timing.readyMs=performance.now()-mark;
     const resolved=this.routes?.[tier];
-    const {model,effort}=task?{model:monitorModel,effort:lunaEffort}
+    const {model,effort}=task?{model:monitorModel,effort:monitorEffort}
       :Object.hasOwn(tiers,resolved)?tiers[resolved]:{model:primary,effort:'high'};
     const solo=context.control?.profile==='solo';
     const prompt=task??writerPrompt??{instructions:solo?soloInstructions:instructions,schema:replySchema(solo,context.excerpts)};

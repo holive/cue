@@ -537,9 +537,9 @@ function sessionState(){
 const discardLabels={
  answered:'Point already resolved',contradicted:'Contradicted by a correction',obsolete:'No longer applicable',
  off_topic:'Topic changed',misleading:'Would mislead',review_limit:'Speech advanced through both reviews',
- replaced:'New information prompted another draft',overflow:'Too much speech to review',drop:'Dropped by Luna',hold:'Replies on hold'
+ replaced:'New information prompted another draft',overflow:'Too much speech to review',drop:'Dropped by monitor',hold:'Replies on hold'
 };
-const stages={queue:'Scheduling wait',monitor:'Luna check',answer:'Reply generation',review:'Relevance review',detail:'Optional details'};
+const stages={queue:'Scheduling wait',monitor:'Monitor check',answer:'Reply generation',review:'Relevance review',detail:'Optional details'};
 const numberFormat=new Intl.NumberFormat('en');
 function renderDiagnostics(){
  const d=live.stats;
@@ -564,7 +564,7 @@ function renderDiagnostics(){
   objective:sourceOf(objective),objectiveChanges:memoryHistory(objective),
   ignoredUpdates:(problem?.ignored??0)+(objective?.ignored??0),
   replyMemory:d.replyMemory??'—',
-  replyModel:d.replyModel||'—',monitor:d.monitor||'—',lunaEffort:d.lunaEffort||'—',
+  replyModel:d.replyModel||'—',monitor:d.monitor||'—',monitorEffort:d.monitorEffort||'—',
   replyEffort:d.replyEffort||'—',
   ...d.tiers,...d.discards,fallbacks:d.fallbacks,
   ...Object.fromEntries(Object.entries(d.selected).map(([tier,count])=>['pick_'+tier,count])),
@@ -574,9 +574,9 @@ function renderDiagnostics(){
   })),
   backgroundUsage:reports(d.backgroundTokens,d.backgroundReports),background:d.background,
   detailUsage:reports(d.detailTokens,d.detailReports),details:d.details,
-  replyUsage:reports(d.replyTokens,d.replyReports),monitorUsage:reports(d.lunaTokens,d.lunaReports),
-  total:reports(live.tokens,d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports),
-  coverage:(d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports)+' of '+(d.requests+d.checks+d.reviews+d.details+d.background),
+  replyUsage:reports(d.replyTokens,d.replyReports),monitorUsage:reports(d.monitorTokens,d.monitorReports),
+  total:reports(live.tokens,d.replyReports+d.monitorReports+d.detailReports+d.backgroundReports),
+  coverage:(d.replyReports+d.monitorReports+d.detailReports+d.backgroundReports)+' of '+(d.requests+d.checks+d.reviews+d.details+d.background),
   source:bases[base].name,profile:live.profile==='solo'?'Solo':'Conversation',
   input:live.replay?.name??{live:live.sharing?'Microphone + tab':'Microphone',script:'Team handoff',correction:'Friday replay'}[live.input],
   capture:live.input==='live'?(live.active?'On':'Off'):d.segments+' / '+(live.total??'—'),
@@ -594,7 +594,7 @@ function renderDiagnostics(){
   checks.querySelector('dl').hidden=!summary;
   if(summary){
    Object.assign(values,summary);
-   const reported=d.lunaReports+d.replyReports;
+   const reported=d.monitorReports+d.replyReports;
    values.tokensPerLine=reported&&reported===d.checks+d.requests+d.reviews
     ? numberFormat.format(Math.round(live.tokens/d.segments)) : '—';
   }
@@ -631,8 +631,8 @@ function renderDiagnostics(){
   if(node.textContent!==value)node.textContent=value;
  });
  const breakdown=$('modelUsage');
- if(breakdown && breakdown.reports!==d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports){
-  breakdown.reports=d.replyReports+d.lunaReports+d.detailReports+d.backgroundReports;
+ if(breakdown && breakdown.reports!==d.replyReports+d.monitorReports+d.detailReports+d.backgroundReports){
+  breakdown.reports=d.replyReports+d.monitorReports+d.detailReports+d.backgroundReports;
   breakdown.innerHTML=Array.from(d.usage,([model,c])=>{
    const rate=c.share!=null?(100*c.share).toFixed(1)+'%':'—';
    const entries={'Input':c.inputTokens,'Cached input':c.cachedInputTokens,'Cached share':rate,
@@ -705,7 +705,7 @@ $('diagnostics').onclick=()=>{
   <details id="validationFailures" hidden ${mic?'':'open'}><summary>Validation failures · <span data-stat="rejected"></span></summary>
    <dl></dl><p hidden>Showing the last 20 failures.</p>
   </details>
-  ${live.advice?group('Reply decisions',{checks:'Luna checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
+  ${live.advice?group('Reply decisions',{checks:'Monitor checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
   ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).filter(([key])=>live.profile==='conversation'||key!=='detail').map(([key,label])=>['time_'+key,label])),
    'Each model attempt counts, including retries and discarded drafts. Scheduling wait runs from the first queued input to processing and can overlap a previous call.') : ''}
@@ -714,11 +714,11 @@ $('diagnostics').onclick=()=>{
    ignoredUpdates:'Invalid updates ignored',replyMemory:'Sent for last shown reply'
   },'Numbers identify transcript segments. Kept counts later checks that retained a quote. Changing the knowledge base resets these counts.') : ''}
   ${live.advice?group('Why drafts were superseded',discardRows) : ''}
-  ${live.advice?group('Routes chosen by Luna',{pick_solLow:'Sol low',pick_solMedium:'Sol medium',pick_astraMedium:'Astra medium',pick_astraHigh:'Astra high',fallbacks:'Tier unavailable'},
+  ${live.advice?group('Routes chosen by monitor',{pick_solLow:'Sol low',pick_solMedium:'Sol medium',pick_astraMedium:'Astra medium',pick_astraHigh:'Astra high',fallbacks:'Tier unavailable'},
    'Counts per automatic reply attempt, including retries. See Models and usage for actual attempts, including Reply now.') : ''}
-  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',...(live.profile==='conversation'?{details:'Detail attempts',detailUsage:'Detail tokens',...(live.anticipate?{background:'Background attempts',backgroundUsage:'Background tokens'}:{})}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
+  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',monitorEffort:'Monitor effort',replyEffort:'Last reply effort',solLow:'Sol low replies attempted',solMedium:'Sol medium replies attempted',astraMedium:'Astra medium replies attempted',astraHigh:'Astra high replies attempted',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',...(live.profile==='conversation'?{details:'Detail attempts',detailUsage:'Detail tokens',...(live.anticipate?{background:'Background attempts',backgroundUsage:'Background tokens'}:{})}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
-  ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
+  ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Sol totals combine monitor and writer calls. Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
   ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Mic audio sent locally',...(live.profile==='conversation'?{tabAudio:'Tab audio sent locally',echoes:'Likely mic echoes skipped'}:{}),gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
   <details id="activityGroup"><summary>Recent activity</summary><ol id="activity"></ol></details>
  </div>`);
@@ -800,7 +800,7 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={usage:new Map(),background:0,backgroundReports:0,backgroundTokens:0,details:0,detailTokens:0,detailReports:0,checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
+ const stats={usage:new Map(),background:0,backgroundReports:0,backgroundTokens:0,details:0,detailTokens:0,detailReports:0,checks:0,waits:0,reviews:0,monitorTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,monitorReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
  stats.selected={...stats.tiers};
  stats.fallbacks=0;
  stats.timings={};
@@ -917,7 +917,7 @@ function startLive(input,language,advice){
     activity(live.outcome);
     break;
    }
-   case 'wait':activity(live.holding?'Replies on hold':'Luna chose to keep listening');stats.waits++;live.outcome='Listening';break;
+   case 'wait':activity(live.holding?'Replies on hold':'Monitor chose to keep listening');stats.waits++;live.outcome='Listening';break;
    case 'thinking':
     if(!live.busy)stats.started=performance.now();
     live.stage=msg.stage||'answer';
@@ -942,14 +942,14 @@ function startLive(input,language,advice){
     if(!msg.stage||msg.stage==='answer'){stats.replyReports++;stats.replyTokens+=msg.tokens}
     else if(msg.stage==='background'){stats.backgroundReports++;stats.backgroundTokens+=msg.tokens}
     else if(msg.stage==='detail'){stats.detailReports++;stats.detailTokens+=msg.tokens}
-    else {stats.lunaReports++;stats.lunaTokens+=msg.tokens}
+    else {stats.monitorReports++;stats.monitorTokens+=msg.tokens}
     break;
    case 'filtered':stats.filtered++;break;
    case 'echo':stats.echoes=(stats.echoes||0)+1;break;
    case 'gap':stats.gaps++;live.gap=msg.text;break;
    case 'audio':live.audio=running?msg.text:'';break;
    case 'status':
-    if(msg.model)Object.assign(stats,{model:msg.model,lunaEffort:msg.lunaEffort,monitor:msg.monitor});
+    if(msg.model)Object.assign(stats,{model:msg.model,monitorEffort:msg.monitorEffort,monitor:msg.monitor});
     live.offline=!!msg.failed;live.monitor=msg.monitor;live.status=msg.text;live.model=msg.model;renderMain();break;
    case 'error':return finishLive(msg.text);
    case 'detail':

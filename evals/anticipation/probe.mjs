@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {Codex} from '../../codex.mjs';
 import {Session} from '../../session.mjs';
-import {tasks,tiers,monitorModel,lunaEffort} from '../../luna.mjs';
+import {tasks,tiers,monitorModel,monitorEffort} from '../../luna.mjs';
 
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 export const cases=JSON.parse(read('cases.json'));
@@ -45,7 +45,7 @@ export async function replay(client,{id,lines,end},variant){
   client.infer=function(task,context,signal,usage,tier,prompt){
     const early=signal===session.anticipation?.item?.job.signal;
     const stage=early?(task?'verify':'draft'):task===tasks.monitor?'monitor':task?'review':'answer';
-    const route=task?{model:monitorModel,effort:lunaEffort}:tiers[tier];
+    const route=task?{model:monitorModel,effort:monitorEffort}:tiers[tier];
     const call={stage,at:now(),segment:row.arrivals.length,...route,tier,tokens:null};
     if(stage==='answer')call.selected=row.selected;
     row.calls.push(call);

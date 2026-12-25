@@ -1,6 +1,6 @@
 # When should Cue answer?
 
-Run from the repository root with the same ChatGPT login and Codex CLI (0.179.0 or 0.180.0) as Cue. The client performs its usual startup model checks. Only Luna high receives inference requests. No browser, microphone, writer, knowledge files or live conversations are involved.
+Run from the repository root with the same ChatGPT login and Codex CLI (0.179.0 or 0.180.0) as Cue. The client performs its usual startup model checks. Only GPT-6.2 Sol at low effort receives inference requests. No browser, microphone, writer, knowledge files or live conversations are involved.
 
 ```sh
 npm run eval:monitor -- --dry-run

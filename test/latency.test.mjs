@@ -50,6 +50,8 @@ test('automatic Solo trace follows isolated Codex turns, with and without text c
   assert.equal(trace.line,1);
   assert.ok(trace.queueMs>=trace.readyWaitMs && trace.validationMs>=0);
   const [check,answer]=trace.calls;
+  assert.deepEqual([check.stage,check.model,check.effort],['monitor','gpt-6.2-sol','low']);
+  assert.deepEqual([answer.stage,answer.effort],['answer','medium']);
   assert.equal(check.firstMs,undefined);
   assert.equal(answer.model,'gpt-6.2-sol');
   assert.ok(answer.firstMs>=answer.ackMs && answer.messageMs>=answer.firstMs);
@@ -93,12 +95,13 @@ test('report isolates answered questions and never adds overlapping offsets or u
   const traces=['wait','advice','advice','rejected','advice'].map((outcome,i)=>({
     line:i+1,outcome,totalMs:[7000,5000,20000,50000,9000][i],queueMs:1800,uiMs:2,
     gate:'debounce',validationMs:1,workMs:3198,text:'secret',
-    calls:[{stage:'monitor',model:'luna',effort:'high',ms:1000,messageMs:980},
+    calls:[{stage:'monitor',model:'sol',effort:'low',ms:1000,messageMs:980},
       {stage:'answer',model:'sol',effort:'medium',ms:2000,readyMs:1,loginMs:9,threadMs:90,
         ackMs:10,firstMs:800,messageMs:1800,turnMs:1890,raw:'secret'}]
   }));
   const {rows,text}=latencyReport('Example',turns,traces);
   assert.deepEqual(rows.slice(0,2),[['Answered questions','2 · mean 7.00 s'],['Slowest answer','Line 5 · 9.00 s']]);
+  assert.match(text,/Monitor 1.00 s/);
   assert.match(text,/Until full text 0.98 s/);
   assert.match(text,/Setup 0.10 s\n↳ Until first text 0.80 s\n↳ First to full text 1.00 s/);
   assert.match(text,/4 ask rejected 50000/);

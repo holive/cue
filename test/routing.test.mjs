@@ -23,14 +23,14 @@ function recordingClient(decisions=[]){
   return {client,calls,signal:new AbortController().signal};
 }
 
-test('Luna and unclassified answers use isolated high-effort turns on the intended models',async()=>{
+test('Sol Low checks and Astra High unclassified answers use isolated turns',async()=>{
   const {client,calls,signal}=recordingClient();
   assert.equal(await client.decide('monitor',{},signal),'invite_solLow');
   await client.ask({control:{profile:'conversation'}},signal);
   await client.ask({control:{profile:'solo'}},signal);
   assert.equal(await client.decide('review',{},signal),'show');
   const threads=calls.filter(c=>c.method==='thread/start').map(c=>c.params);
-  assert.deepEqual(threads.map(t=>t.model),['gpt-6-luna','gpt-6.3-astra','gpt-6.3-astra','gpt-6-luna']);
+  assert.deepEqual(threads.map(t=>t.model),['gpt-6.2-sol','gpt-6.3-astra','gpt-6.3-astra','gpt-6.2-sol']);
   for(const {baseInstructions} of threads.slice(1,3)){
     assert.match(baseInstructions,/English: follow ASD-STE100/);
     assert.match(baseInstructions,/20 words.*25 words/);
@@ -40,11 +40,11 @@ test('Luna and unclassified answers use isolated high-effort turns on the intend
   }
   for(const i of [0,3])assert.doesNotMatch(threads[i].baseInstructions,/ASD-STE100/);
   assert.ok(threads.every(t=>t.ephemeral&&t.isolatedDynamicTools&&!t.dynamicTools.length));
-  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['high','high','high','high']);
+  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['low','high','high','low']);
   assert.equal(client.threads.size,0);
 });
 
-test('temporary review failure only retries Luna and accounts separately for tokens',async t=>{
+test('temporary review failure only retries the review and accounts separately for tokens',async t=>{
   let reviews=0,answers=0,finish;
   const done=new Promise(resolve=>{finish=resolve});
   const events=[];
@@ -75,10 +75,12 @@ test('temporary review failure only retries Luna and accounts separately for tok
   const timings=events.filter(e=>e.type==='timing');
   assert.deepEqual(timings.map(e=>e.stage),['queue','monitor','answer','review','review']);
   assert.ok(timings.every(e=>Number.isFinite(e.ms) && e.ms>=0));
+  const status=events.find(e=>e.type==='status'&&e.model);
+  assert.deepEqual([status.monitor,status.monitorEffort],['gpt-6.2-sol','low']);
   const reply=events.find(e=>e.type==='advice');
   assert.equal(reply.model,'gpt-6.2-sol');
   assert.equal(reply.effort,'medium');
-  assert.deepEqual(events.filter(e=>e.type==='thinking').map(e=>e.effort),['high','medium','high','high']);
+  assert.deepEqual(events.filter(e=>e.type==='thinking').map(e=>e.effort),['low','medium','low','low']);
   assert.equal(events.filter(e=>e.type==='advice').length,1);
   assert.deepEqual(events.filter(e=>e.type==='usage').map(e=>[e.stage,e.tokens]),
     [['monitor',5],['answer',10],['review',6]]);
@@ -117,13 +119,13 @@ test('model inputs omit only empty fields and the exact last title without chang
 
 const listed=(model,...efforts)=>({model,supportedReasoningEfforts:efforts.map(reasoningEffort=>({reasoningEffort}))});
 const astra=process.env.CUE_CODEX_MODEL||'gpt-6.3-astra';
-const luna=listed('gpt-6-luna','high');
+const sol=listed('gpt-6.2-sol','low','medium');
 
 test('each monitor selects reply model and effort in one decision, including Solo follow-ups',async t=>{
   for(const profile of ['conversation','solo']){
     const direct=profile==='solo'?'respond':'invite';
     const {client,calls}=recordingClient(['invite_solLow',direct+'_astraMedium',direct+'_solMedium',direct+'_astraHigh','wait']);
-    client.selectModel([luna,listed('gpt-6.2-sol','low','medium'),listed(astra,'medium','high')]);
+    client.selectModel([sol,listed(astra,'medium','high')]);
     let finish;
     const attempts=[];
     const s=new Session(event=>{
@@ -138,15 +140,15 @@ test('each monitor selects reply model and effort in one decision, including Sol
     await new Promise(resolve=>{finish=resolve;s.receive({type:'reply'})});
     const turns=calls.filter(c=>c.method==='turn/start').map(c=>c.params);
     assert.deepEqual(attempts,[
-      ['monitor','high'],['answer','low'],
-      ['monitor','high'],['answer','medium'],
-      ['monitor','high'],['answer','medium'],
-      ['monitor','high'],['answer','high'],
-      ['monitor','high'],['answer','high'] // wait, then manual Reply now
+      ['monitor','low'],['answer','low'],
+      ['monitor','low'],['answer','medium'],
+      ['monitor','low'],['answer','medium'],
+      ['monitor','low'],['answer','high'],
+      ['monitor','low'],['answer','high'] // wait, then manual Reply now
     ]);
     assert.deepEqual(turns.map(p=>p.effort),attempts.map(([,level])=>level));
     assert.deepEqual(calls.filter(c=>c.method==='thread/start').map(c=>c.params.model),
-      [luna.model,'gpt-6.2-sol',luna.model,astra,luna.model,'gpt-6.2-sol',luna.model,astra,luna.model,astra]);
+      [sol.model,'gpt-6.2-sol',sol.model,astra,sol.model,'gpt-6.2-sol',sol.model,astra,sol.model,astra]);
     const routes=prefix=>['solLow','solMedium','astraMedium','astraHigh'].map(id=>prefix+'_'+id);
     assert.deepEqual(turns[0].outputSchema.properties.decision.enum,profile==='solo'
       ?[...routes('invite'),...routes('respond'),'wait','hold','dismiss']
@@ -158,25 +160,32 @@ test('each monitor selects reply model and effort in one decision, including Sol
     assert.ok(!Object.hasOwn(JSON.parse(turns[9].input[0].text),'freshCount'));
     assert.equal(await client.decide('review',{control:{profile}},new AbortController().signal),'show');
     const review=calls.filter(c=>c.method==='turn/start').at(-1).params;
-    assert.equal(review.effort,'high');
+    assert.equal(review.effort,'low');
     assert.deepEqual(review.outputSchema.properties.decision.enum,profile==='solo'?['show','drop','hold']:
       ['show','drop_answered','drop_contradicted','drop_obsolete','drop_off_topic','drop_misleading']);
   }
 });
 
-test('missing tiers promote to the closest supported higher tier, never Astra low',async()=>{
+test('missing writer tiers promote to the closest supported higher tier, never Astra low',async()=>{
   const {client,calls,signal}=recordingClient();
-  const sol=listed('gpt-6.2-sol','medium');
-  client.selectModel([luna,sol,listed(astra,'high','low','medium')]);
+  const lowOnly=listed(sol.model,'low');
+  client.selectModel([lowOnly,listed(astra,'high','low','medium')]);
   await client.ask({},signal,undefined,'solLow');
-  client.selectModel([luna,{...sol,hidden:true},listed(astra,'high','low','medium')]);
   await client.ask({},signal,undefined,'solMedium');
-  client.selectModel([luna,listed(astra,'high','low')]);
-  await client.ask({},signal,undefined,'solLow');
-  assert.deepEqual(calls.filter(c=>c.method==='thread/start').map(c=>c.params.model),[sol.model,astra,astra]);
-  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['medium','medium','high']);
-  assert.throws(()=>client.selectModel([luna,listed(astra,'low')]),/High effort unavailable/);
-  assert.throws(()=>client.selectModel([listed(luna.model,'low'),listed(astra,'high')]),/High effort unavailable/);
+  client.selectModel([lowOnly,listed(astra,'high','low')]);
+  await client.ask({},signal,undefined,'solMedium');
+  await client.ask({},signal,undefined,'astraMedium');
+  assert.deepEqual(calls.filter(c=>c.method==='thread/start').map(c=>c.params.model),[sol.model,astra,astra,astra]);
+  assert.deepEqual(calls.filter(c=>c.method==='turn/start').map(c=>c.params.effort),['low','medium','high','high']);
+});
+
+test('startup requires visible Sol Low and Astra High, with no silent monitor upgrade',()=>{
+  const {client}=recordingClient();
+  const primary=listed(astra,'high');
+  assert.equal(client.selectModel([listed(sol.model,'low'),primary]),astra);
+  assert.throws(()=>client.selectModel([sol,listed(astra,'low')]),/High effort unavailable/);
+  for(const other of [listed('gpt-6-luna','high'),{...sol,hidden:true},listed(sol.model,'medium','high')])
+    assert.throws(()=>client.selectModel([other,primary]),/Monitor unavailable/);
 });
 
 test('new Conversation speech updates the reply context without overriding the selected route on either attempt',async t=>{
@@ -236,18 +245,18 @@ test('cache share is weighted per model across efforts and excludes incomplete r
   s.engine={ask:async(_,signal,usage)=>emit(usage),decide:async(stage,_,signal,usage)=>emit(usage)};
   for(const tier of ['solLow','solMedium','solLow','astraMedium','astraHigh',undefined])
     await s.stage(new AbortController(),tier?'answer':'review',{},tier);
-  assert.deepEqual(reports.map(e=>e.counts.share),[1,0.1,0.1,null,0.25,0]);
+  assert.deepEqual(reports.map(e=>e.counts.share),[1,0.1,0.1,null,0.25,100/1100]);
   assert.deepEqual(reports[2].counts,{reports:3,complete:2,inputTokens:1000,cachedInputTokens:100,
     outputTokens:40,reasoningOutputTokens:10,share:0.1});
-  assert.deepEqual([...s.usageByModel.keys()],['gpt-6.2-sol',astra,luna.model]);
+  assert.deepEqual([...s.usageByModel.keys()],[sol.model,astra]);
 });
 
 test('Conversation sends separate verified quotes without diagnostics and records a capability fallback',async t=>{
   const problem='Perdemos tempo.',objective='Precisamos reduzir os atrasos.';
   const {client,calls}=recordingClient([
-    {decision:'wait',problem,objective},{decision:'invite_solLow',problem:null,objective:['bad format']},'drop_contradicted'
+    {decision:'wait',problem,objective},{decision:'invite_solMedium',problem:null,objective:['bad format']},'drop_contradicted'
   ]);
-  client.selectModel([luna,listed('gpt-6.2-sol','medium'),listed(astra,'high')]);
+  client.selectModel([listed(sol.model,'low'),listed(astra,'high')]);
   let finish;
   const events=[];
   const s=new Session(e=>{
@@ -269,9 +278,9 @@ test('Conversation sends separate verified quotes without diagnostics and record
     assert.equal(context.memory?.facts,undefined);
   }
   const attempt=events.find(e=>e.type==='thinking'&&e.stage==='answer');
-  assert.equal(attempt.selected,'solLow');
-  assert.equal(attempt.tier,'solMedium');
-  assert.equal(turns[2].effort,'medium');
+  assert.equal(attempt.selected,'solMedium');
+  assert.equal(attempt.tier,'astraHigh');
+  assert.equal(turns[2].effort,'high');
   assert.equal(await client.decide('review',{control:s.control},new AbortController().signal),'drop_contradicted');
 });
 

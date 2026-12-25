@@ -2,7 +2,7 @@
 
 Run the [timed Conversation benchmark](conversation/README.md) for synthetic, continuous English and Portuguese replays. It defaults to planning only.
 
-Run the [isolated Solo monitor comparison](monitor.md) with `npm run eval:monitor` to test when Luna starts an answer.
+Run the [isolated Solo monitor comparison](monitor.md) with `npm run eval:monitor` to test when the Sol Low monitor starts an answer.
 
 **Can Cue notice that a team is about to measure the wrong thing?** In the [16-line handoff replay](https://github.com/holive/cue/blob/cd17998a89259c8f35cbedd4d8013707b0c246c7/public/data.js#L35-L52), the speakers start with a delay between teams. Later they agree to check whether people can finish without help. Both things matter. One can improve while the other stays the same.
 
@@ -62,7 +62,7 @@ The last transcript arrived at 03:12 in 2.2 and 02:00 in 2.3. Pacing affects whi
 
 The [blind monitor comparison](https://github.com/holive/cue/blob/c371a4c204e77bd1b1de9fd85210ed8797795d87/experiments/monitor-comparison.md) used 37 matched checkpoints per model, for 111 decisions. Luna High and Sol Medium each got both memory fields right on 32 of 32 graded cases. Sol Low got 31. Luna missed one of eight opportunities to invite a reply. Both Sol variants caught all eight.
 
-We kept Luna High. This was a grouped agent pilot with shared context within each model's run. It tested the decision to invite a reply. It did not measure the quality of the resulting advice, live latency or cost.
+That pilot retained Luna High. Cue now uses Sol Low for monitoring and relevance checks. This was a grouped agent pilot with shared context within each model's run. It tested the decision to invite a reply. It did not measure the quality of the resulting advice, live latency or cost.
 
 ## Add another observation
 

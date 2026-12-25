@@ -26,7 +26,7 @@ node scripts/check.mjs
 
 The last command bypasses the automatic filter and makes one high-effort request using a synthetic correction. It prints the available model for each tier, reported tokens and the validated reply. This uses your subscription. Restart Cue after changing your login.
 
-Cue checks `account/read` and `model/list` for a ChatGPT session and high reasoning effort on both `gpt-6-luna` and `gpt-6.3-astra`. To use another listed model for both Astra tiers, run `CUE_CODEX_MODEL=gpt-6.2-astra npm start`. If either required model lacks high effort, automatic advice stays off. Transcription still works.
+Cue checks `account/read` and `model/list` for a ChatGPT session, low effort on `gpt-6.2-sol` and high effort on `gpt-6.3-astra`. To use another listed model for both Astra tiers, run `CUE_CODEX_MODEL=gpt-6.2-astra npm start`. If either required model lacks its required effort level, automatic advice stays off. Transcription still works.
 
 ## Local speech on Apple Silicon
 
@@ -70,7 +70,7 @@ A second of quiet helps Cue find a break in speech. It splits long clips at 15 s
 
 Pending clips can form batches of up to 26 seconds. If the queue exceeds two minutes, Cue skips the oldest speech and flags a gap. The speech threshold adapts to quiet frames. A sudden loud sound can still trigger transcription. Accents, noise, long silences and language changes can affect accuracy.
 
-Whisper runs locally even on clips that Cue later skips. Cue filters punctuation-only clips and sound labels such as `[BLANK_AUDIO]`, `(keyboard typing)` and `[Música de fundo]` before adding them to the transcript or calling Luna. Clips with words alongside a label still pass through. Lyrics, background voices and words invented by Whisper can trigger checks. See **Session → Input and reliability → Non-speech clips skipped**.
+Whisper runs locally even on clips that Cue later skips. Cue filters punctuation-only clips and sound labels such as `[BLANK_AUDIO]`, `(keyboard typing)` and `[Música de fundo]` before adding them to the transcript or calling the monitor. Clips with words alongside a label still pass through. Lyrics, background voices and words invented by Whisper can trigger checks. See **Session → Input and reliability → Non-speech clips skipped**.
 
 ## Session controls
 
@@ -90,7 +90,7 @@ Replies appear in order. Scroll up to read an earlier one and Cue stops followin
 
 The microphone defaults to Solo. Ask “What would you do?” or “Go deeper into the second option.” Cue sends the previous reply and its two alternatives for follow-ups within the same source. “Forget that hypothesis” sets an idea aside and leaves the transcript intact.
 
-Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. The microphone and Luna keep listening. Ask for input when ready or use **Steer → Reply now**. To stop capture, use **Pause** or **End**. Transcription and Luna can miss a request or respond late. Voice steering cannot grant tool access or change settings.
+Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. The microphone and the monitor keep listening. Ask for input when ready or use **Steer → Reply now**. To stop capture, use **Pause** or **End**. Transcription and the monitor can miss a request or respond late. Voice steering cannot grant tool access or change settings.
 
 ### Conversation
 
@@ -100,7 +100,7 @@ To try [experimental decision checks](../evals/reasoning/README.md), start with 
 
 For the separate [early calculation experiment](../evals/anticipation/README.md), start with `CUE_ANTICIPATE=solMedium npm start` or `CUE_ANTICIPATE=astraMedium npm start`. Both are off by default. Leave decision checks off to reproduce the comparison. Restart without the variable to disable early work.
 
-With advice enabled in Conversation, two different numbers in one finalized segment can start one private draft. Only the next finalized segment can qualify it for display. Luna has to invite a response independently and a separate review must already have approved that draft for the open decision. The ordinary writer runs immediately on an invitation if the draft misses those checks. Cue cancels unused work after 15 seconds and waits at least 30 seconds between starts. No partial transcript is used.
+With advice enabled in Conversation, two different numbers in one finalized segment can start one private draft. Only the next finalized segment can qualify it for display. The monitor has to invite a response independently and a separate review must already have approved that draft for the open decision. The ordinary writer runs immediately on an invitation if the draft misses those checks. Cue cancels unused work after 15 seconds and waits at least 30 seconds between starts. No partial transcript is used.
 
 Even silence can cost up to two extra calls per attempt on the same subscription. The writer gets ordinary speech and project context. The review can receive the draft and current context including note text. Neither updates facts. The Session panel includes background attempts and reported tokens. Canceled calls can lack reports. Review can still miss a change of meaning.
 
@@ -154,13 +154,13 @@ The [detail comparison](../evals/details/README.md) measures first display, expa
 
 Cue groups speech until 1.8 seconds after the latest segment or 6 seconds after the first, whichever comes first. Time spent connecting to Codex or finishing a previous turn counts toward that window. Silence alone triggers no checks.
 
-**Automatic Conversation** can start two checks close together and regains one start every 6 seconds. A displayed card, silent answer or failed validation adds no delay. A check can run alongside an answer or review. If Luna waits, the pending draft still gets its usual relevance review. A new invitation can replace that draft. A slow check can also be replaced with one that sees the newer speech. Cue lets a replacement finish before replacing it again, so continuous speech cannot keep canceling the same work.
+**Automatic Conversation** can start two checks close together and regains one start every 6 seconds. A displayed card, silent answer or failed validation adds no delay. A check can run alongside an answer or review. If the monitor waits, the pending draft still gets its usual relevance review. A new invitation can replace that draft. A slow check can also be replaced with one that sees the newer speech. Cue lets a replacement finish before replacing it again, so continuous speech cannot keep canceling the same work.
 
 Cue limits this work to two pending jobs, including cancellations still returning. A burst can therefore wait longer when both are busy or a replacement is finishing. The rate limit alone can add up to 6 seconds from arrival. A short decision window can still close first. More frequent checks can use more of your subscription, and canceled calls may lack usage reports. The [offline timing checks](#offline-scheduler-checks) show the tradeoff.
 
-1. **Luna** (gpt-6-luna, high effort) checks up to five recent segments, steering, open questions, earlier titles, the last reply and up to two matching excerpts. It decides whether to contribute and picks a reply model in the same call. It can wait without starting a draft.
-2. **Sol or Astra** writes a reply. In Conversation, the writer sees speech that arrived during Luna’s check and how many segments are fresh. It can still choose silence.
-3. If someone speaks while a draft is being written, **Luna** reviews the title, explanation, suggested wording and evidence against earlier and newer speech. It can keep a useful point through a partial answer or drop a draft that’s fully answered, contradicted, obsolete, off topic or misleading. If speech advances during both reviews, Cue skips the draft and catches up.
+1. The **Sol Low** monitor (`gpt-6.2-sol`, low effort) checks up to five recent segments, steering, open questions, earlier titles, the last reply and up to two matching excerpts. It decides whether to contribute and picks a reply model in the same call. It can wait without starting a draft.
+2. **Sol or Astra** writes a reply. In Conversation, the writer sees speech that arrived during the monitor’s check and how many segments are fresh. It can still choose silence.
+3. If someone speaks while a draft is being written, **Sol Low** reviews the title, explanation, suggested wording and evidence against earlier and newer speech. It can keep a useful point through a partial answer or drop a draft that’s fully answered, contradicted, obsolete, off topic or misleading. If speech advances during both reviews, Cue skips the draft and catches up.
 
 | Reply model | Effort | Typical use |
 | --- | --- | --- |
@@ -169,7 +169,7 @@ Cue limits this work to two pending jobs, including cancellations still returnin
 | GPT-6.3 Astra | Medium | Algorithms, complex problems and conflicting constraints |
 | GPT-6.3 Astra | High | Exceptionally difficult problems and **Reply now** |
 
-If a tier is unavailable, Cue tries the next supported higher tier. Solo keeps its normal 12-second interval. An explicit **Reply now** still runs alone and bypasses the wait. After that manual request starts, the normal Conversation interval is 24 seconds. New speech during Solo or manual work can bring the next check forward.
+If an optional writer tier is unavailable, Cue tries the next supported higher tier. Solo keeps its normal 12-second interval. An explicit **Reply now** still runs alone and bypasses the wait. After that manual request starts, the normal Conversation interval is 24 seconds. New speech during Solo or manual work can bring the next check forward.
 
 Changing the source or steering, pausing or ending the session cancels pending work. Resume leaves settled input alone. Interrupted work and new speech remain eligible. Repeating the same settings preserves pending work and memory. Reselecting a local folder checks for file changes.
 
@@ -196,11 +196,11 @@ CUE_SCHEDULER_BASELINE=1 node --test --test-name-pattern="display boundary" "$ba
 
 ### Conversation memory
 
-Luna tracks the problem and the desired outcome separately, even when it waits or a draft gets discarded. In the handoff replay, segment 1 describes a delay. Segment 3 describes people knowing what to do next. By segment 14, the team wants to count who can finish without help. Cue should still remember the delay.
+The monitor tracks the problem and the desired outcome separately, even when it waits or a draft gets discarded. In the handoff replay, segment 1 describes a delay. Segment 3 describes people knowing what to do next. By segment 14, the team wants to count who can finish without help. Cue should still remember the delay.
 
-Each field accepts an exact quote of up to 160 characters from a new segment. Luna can update either quote after a correction or clear it when the topic changes. Invalid updates leave the previous quote in place. The quotes count as untrusted context. A card still needs evidence from recent speech.
+Each field accepts an exact quote of up to 160 characters from a new segment. The monitor can update either quote after a correction or clear it when the topic changes. Invalid updates leave the previous quote in place. The quotes count as untrusted context. A card still needs evidence from recent speech.
 
-Luna sees up to two saved facts. Both Luna and the writer see the title and body of the last displayed reply, plus earlier titles. They should skip a repeated suggestion while allowing a new risk or deeper question. Waiting, silent answers and discarded drafts leave the last displayed reply in place. Only validated results that still match the current transcript can update Conversation facts, including silent results.
+The monitor sees up to two saved facts. Both the monitor and the writer see the title and body of the last displayed reply, plus earlier titles. They should skip a repeated suggestion while allowing a new risk or deeper question. Waiting, silent answers and discarded drafts leave the last displayed reply in place. Only validated results that still match the current transcript can update Conversation facts, including silent results.
 
 ## Diagnostics
 
@@ -209,16 +209,16 @@ Open **Session** for the latest decision and any recent issue. The clock starts 
 | Panel | What it measures |
 | --- | --- |
 | **Replay checks** | Which Solo questions received a reply, which lines had rejected drafts, interruptions, unsolicited replies, mean wait and tokens per line. Rejected drafts count as undelivered. |
-| **Replay latency** | Automatic Solo replays with Codex on General. See which question took longest and how much time scheduling, Luna and writing took on average for answered questions. **Copy timings** includes all measured lines, even silent ones. |
+| **Replay latency** | Automatic Solo replays with Codex on General. See which question took longest and how much time scheduling, monitoring and writing took on average for answered questions. **Copy timings** includes all measured lines, even silent ones. |
 | **Validation failures** | The first failed rule for each of the last 20 rejections. The line (or microphone segment) is the last one the writer received, even if someone spoke again while it was answering. The panel shows field names and limits without copying the draft or speech. |
 | **Recent activity** | Up to eight timestamped outcomes and retries, without speech or reply text. |
-| **Reply decisions** | Luna waits, silent replies, duplicates, stale drafts and validation failures. Last and average times cover the first model call through display for shown replies. They exclude capture, transcription and scheduling. |
+| **Reply decisions** | Monitor waits, silent replies, duplicates, stale drafts and validation failures. Last and average times cover the first model call through display for shown replies. They exclude capture, transcription and scheduling. |
 | **Average time and count** | Each stage, including retries and discarded attempts. Scheduling starts at the first queued input and can overlap earlier work. |
-| **Conversation memory** | Source segment numbers and available timestamps, how often Luna kept, replaced or cleared each quote, and the sources for the last shown reply. The panel omits the quotes. |
-| **Why drafts were superseded** | Luna’s reasons for dropping drafts, the two-review limit and transcript overflow. |
-| **Routes chosen by Luna** | Automatic selections and fallback counts per attempt. |
-| **Models and usage** | Luna’s effort, the last reply effort, reply attempts per tier and token reports. Optional detail attempts and tokens have separate counts and contribute to total usage. A missing report leaves usage unknown. |
-| **Token cache by model** | Input, cached input, cached share, output and reasoning by model. Cached share divides total cached input by total input across complete reports and all effort levels. Reports with totals alone still count toward overall usage. A dash means unavailable or no denominator. |
+| **Conversation memory** | Source segment numbers and available timestamps, how often the monitor kept, replaced or cleared each quote, and the sources for the last shown reply. The panel omits the quotes. |
+| **Why drafts were superseded** | The monitor’s reasons for dropping drafts, the two-review limit and transcript overflow. |
+| **Routes chosen by monitor** | Automatic selections and fallback counts per attempt. |
+| **Models and usage** | Monitor model and effort, the last reply effort, reply attempts per tier and token reports. Optional detail attempts and tokens have separate counts and contribute to total usage. A missing report leaves usage unknown. |
+| **Token cache by model** | Input, cached input, cached share, output and reasoning by model. Sol totals combine monitor and writer calls. Cached share divides total cached input by total input across complete reports and all effort levels. Reports with totals alone still count toward overall usage. A dash means unavailable or no denominator. |
 | **Input and reliability** | Active sessions across the server. Other counts belong to this tab and reset at End. Separate microphone and tab durations include silence sent to the local server. The echo count estimates skipped mic copies. |
 
 For a latency trace, let the replay finish its last decision without intervening. Open **Session → Replay latency → Copy timings** before ending the session. The trace stays in this tab and excludes speech, replies, prompts and identifiers. It requires no additional model calls.

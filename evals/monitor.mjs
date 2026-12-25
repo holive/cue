@@ -1,7 +1,7 @@
 import {parseArgs} from 'node:util';
 import {mkdirSync,writeFileSync,appendFileSync} from 'node:fs';
 import {Codex} from '../codex.mjs';
-import {monitorModel,lunaEffort} from '../luna.mjs';
+import {monitorModel,monitorEffort} from '../luna.mjs';
 import {cases} from './monitor-cases.mjs';
 import {variants,prepare,measure,report} from './monitor-lab.mjs';
 
@@ -18,7 +18,7 @@ if(!Number.isInteger(rounds)||rounds<1||rounds>20)throw Error('Use --repeat 1..2
 const samples=cases.filter(c=>(opts.lang===undefined||opts.lang===c.lang)&&(opts.case===undefined||opts.case===c.id));
 if(!samples.length)throw Error('No cases matched. Use en or pt and a case ID from evals/monitor-cases.mjs.');
 const total=samples.length*rounds*variants.length;
-const header=monitorModel+' '+lunaEffort+' | '+samples.length+' cases x 4 variants x '+rounds+' rounds = '+total+' monitor calls';
+const header=monitorModel+' '+monitorEffort+' | '+samples.length+' cases x 4 variants x '+rounds+' rounds = '+total+' monitor calls';
 console.log(header);
 if(opts['dry-run']){
   for(const sample of samples)for(const v of variants)prepare(v,sample.context);
@@ -33,7 +33,7 @@ const rows=[];
 const dir='.local/monitor/'+new Date().toISOString().replaceAll(':','-');
 mkdirSync(dir,{recursive:true});
 console.log('Reports: '+dir);
-writeFileSync(dir+'/run.json',JSON.stringify({monitorModel,lunaEffort,rounds,samples,
+writeFileSync(dir+'/run.json',JSON.stringify({monitorModel,monitorEffort,rounds,samples,
   prompts:variants.map(v=>[v,...[false,true].map(holding=>prepare(v,{recent:[],freshCount:0,control:{holding}}).task)])},null,2));
 try{
   await client.ready();
