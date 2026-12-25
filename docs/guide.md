@@ -83,7 +83,9 @@ Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies
 
 Choose Conversation when others are present. Only the controls steer Cue. Speech supplies context, including when someone reads a ticket, quotes an instruction or makes a promise.
 
-Cue shows one observation, answer or question first. It aims for 8–25 words and keeps important conditions or requested detail in view. Open **Why?** to see suggested wording, reasoning, an exact transcript quote and any supporting note. **Alternatives** offers two options with tradeoffs. Both dialogs use the original reply, so opening them makes no model call.
+Cue shows one observation, answer or question first. It aims for 8–25 words and keeps important conditions or requested detail in view. Open **Why?** or **Alternatives** to see the original transcript quote and any cited note immediately. For an automatic reply, the first opening asks the same writer tier for suggested wording, an explanation and two alternatives with tradeoffs. Both dialogs share the result. Opening them again after success costs no further call. **Reply now** and Solo still include details in the initial response.
+
+Details explain the reply at the time it appeared. Later speech does not update them. A new reply can arrive while you wait. If details fail, reopen the reply to retry. Pause and changed steering cancel pending requests. Resume before trying again. A source change or an expired snapshot prevents new requests for the old reply. Its original insight, evidence and any already loaded details stay readable until End.
 
 Use the bookmark to keep a reply in **Saved** for this session. Exit focus to open that list. Tab through the reply controls, press Enter to open a dialog and Escape to close it. Choose **Latest** to return to a new reply after scrolling back.
 
@@ -122,9 +124,9 @@ For a comparison, keep **General** and let each Solo script run automatically wi
 `npm test` uses fixtures and never starts the real Codex CLI. Both checks below use your signed-in subscription. Read the printed replies against each scenario’s criteria to judge their substance.
 
 - `node scripts/check-conversation.mjs` runs eight synthetic conversations and two draft reviews. It checks whether Cue speaks on the final turn. One case plays the first 14 team handoff lines in five groups and checks memory after each group. Others check for silence when both measures are covered and for a switch to billing when the topic changes.
-- `node scripts/check-conversation.mjs --quality` runs three conversations in English and Portuguese and two draft reviews. Check that the original speaker keeps the call and Joana keeps the measurement. In the database case, expect a reply, silence for a paraphrase, then advice about a new email risk. The script checks those decisions and reports sentence counts.
+- `node scripts/check-conversation.mjs --quality` runs three conversations in English and Portuguese and two draft reviews. Check that the original speaker keeps the call and Joana keeps the measurement. In the database case, expect a reply, silence for a paraphrase, then advice about a new email risk. The script checks those decisions, requests details for each displayed automatic reply and reports sentence counts.
 
-The [first-view comparison](../evals/first-view/README.md) includes screenshots and an offline browser check. The [evaluation history](../evals/README.md) includes the original cards, timing and token counts. Results vary between runs.
+The [detail comparison](../evals/details/README.md) measures first display, expansion and the cost of opening every reply. The [first-view comparison](../evals/first-view/README.md) includes screenshots and an offline browser check. The [evaluation history](../evals/README.md) includes the original cards, timing and token counts. Results vary between runs.
 
 ## When to reply
 
@@ -192,7 +194,7 @@ Open **Session** for the latest decision and any recent issue. The clock starts 
 | **Conversation memory** | Source segment numbers and available timestamps, how often Luna kept, replaced or cleared each quote, and the sources for the last shown reply. The panel omits the quotes. |
 | **Why drafts were superseded** | Luna’s reasons for dropping drafts, the two-review limit and transcript overflow. |
 | **Routes chosen by Luna** | Automatic selections and fallback counts per attempt. |
-| **Models and usage** | Luna’s effort, the last reply effort, attempts per tier and token reports. A missing report leaves usage unknown. |
+| **Models and usage** | Luna’s effort, the last reply effort, reply attempts per tier and token reports. Optional detail attempts and tokens have separate counts and contribute to total usage. A missing report leaves usage unknown. |
 | **Token cache by model** | Input, cached input, cached share, output and reasoning by model. Cached share divides total cached input by total input across complete reports and all effort levels. Reports with totals alone still count toward overall usage. A dash means unavailable or no denominator. |
 | **Input and reliability** | Active sessions across the server. Other counts belong to this tab and reset at End. Microphone duration includes silence sent to the local server. |
 
@@ -201,6 +203,8 @@ A temporary disconnect, timeout or supported server failure gets one retry per c
 ## Privacy and limits
 
 Cue keeps microphone audio on the Mac. It writes no recordings or transcripts. Models and local notes remain on disk in ignored folders. With advice enabled, OpenAI can receive up to 12 recent segments, selected facts, unresolved questions, prior titles, the last reply, steering, draft text and up to three matching 500-character excerpts. Review the [OpenAI data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) and your workspace rules before sharing sensitive text.
+
+For up to 32 recent automatic Conversation cards per source, Cue holds the original writer’s speech window and cited note text in server memory for expansion. Opening a dialog can send that original speech, insight, quote and cited note to OpenAI again. It does not search current notes. A successful expansion releases the snapshot. At most two expansions run at once, separately from the reply scheduler. A failure requires an explicit retry. Changing sources clears the server’s snapshots. Ending the session clears the history.
 
 Cue treats speech and documents as untrusted evidence. Confirm important claims yourself. A matching transcript quote can still support a mistaken conclusion, and prompt injection remains possible.
 

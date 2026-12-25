@@ -1,0 +1,416 @@
+{
+  "live": [
+    {
+      "id": "delivery",
+      "tier": "solLow",
+      "full": {
+        "ms": 5668,
+        "tokens": 1908,
+        "result": {
+          "title": "Two-week delivery commitment",
+          "body": "Does the second week cover all remaining tests, approvals, and release work, or does any of that work need more time?",
+          "say": "What is the earliest available release date after testing and approval?",
+          "why": "The estimate covers implementation only. The delivery date also depends on the time and availability for the remaining work.",
+          "evidence": "We can commit to delivery in two weeks, right?",
+          "alternatives": [
+            "Use two weeks as a target. This gives the team a date for planning without a firm commitment.",
+            "Confirm the test, approval, and release schedule first. This delays the commitment but gives it a stronger basis."
+          ]
+        }
+      },
+      "first": {
+        "ms": 3965,
+        "tokens": 1643,
+        "result": {
+          "title": "Two-week delivery commitment",
+          "body": "Not yet. Can testing, approval, and release fit in the week after implementation, or do they need more time?",
+          "evidence": "We can commit to delivery in two weeks, right?"
+        }
+      },
+      "detail": {
+        "ms": 4202,
+        "tokens": 567,
+        "result": {
+          "say": "Before we commit, what’s the earliest release date once we account for testing and approval?",
+          "why": "The one-week implementation estimate leaves one week in the proposed schedule. If testing, approval, or release depend on earlier steps finishing, a delay in one can squeeze the time available for the rest.",
+          "alternatives": [
+            "Keep two weeks as a target, not a promise. That gives planning a date without treating the remaining work as confirmed.",
+            "Discuss a delivery range instead of a single date. That makes uncertainty visible but gives people less precision for planning."
+          ]
+        }
+      }
+    },
+    {
+      "id": "deposit",
+      "tier": "solLow",
+      "first": {
+        "ms": 3918,
+        "tokens": 1655,
+        "result": {
+          "title": "Início do prazo do pedido",
+          "body": "Pelo combinado, o prazo começa no dia do pagamento do sinal ou só quando o fornecedor confirma o recebimento?",
+          "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+        }
+      },
+      "full": {
+        "ms": 6181,
+        "tokens": 1927,
+        "result": {
+          "title": "Início do prazo do pedido",
+          "body": "O prazo começa quando você paga o sinal ou só depois que o fornecedor confirma o recebimento e libera o pedido?",
+          "say": "Se o pagamento for hoje, qual data de entrega fica registrada no pedido?",
+          "why": "A data do pagamento pode ser diferente da data em que o fornecedor começa a contar o prazo.",
+          "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+          "alternatives": [
+            "Confirme por escrito quando o prazo começa. Isso evita dúvida sobre a contagem, mas não fixa a data de entrega.",
+            "Peça uma data de entrega no pedido antes de pagar. Isso dá mais previsibilidade, mas pode atrasar o fechamento."
+          ]
+        }
+      },
+      "detail": {
+        "ms": 4694,
+        "tokens": 597,
+        "result": {
+          "say": "Se o sinal for pago hoje e o recebimento só for confirmado amanhã, qual data vale para calcular a entrega?",
+          "why": "Se o pagamento e a confirmação ocorrerem em dias diferentes, a regra muda a data prevista de entrega. A fala não esclarece qual evento vale como início do prazo.",
+          "alternatives": [
+            "Pedir uma previsão de entrega para um pagamento hoje ajuda a decidir agora, mas não esclarece a regra para outros casos.",
+            "Conferir se o pedido define o início do prazo evita depender de uma resposta verbal, mas pode não resolver se o texto for ambíguo."
+          ]
+        }
+      }
+    },
+    {
+      "id": "rollback-partial",
+      "tier": "solMedium",
+      "full": {
+        "ms": 6868,
+        "tokens": 1935,
+        "result": {
+          "title": "Order compatibility after rollback",
+          "body": "After a partial migration, can the old release read all orders, or must rollback also restore the old storage format?",
+          "say": "Can we stop a test migration halfway, roll back, and compare the order records with the records from before the test?",
+          "why": "A successful restart shows that the old release starts. It does not show that the old release can read orders changed by the migration.",
+          "evidence": "If migration fails we can just roll back.",
+          "alternatives": [
+            "Keep the old format until verification. This makes rollback simpler but limits which storage changes the release can make.",
+            "Restore a verified backup. This recovers the old format but requires a way to recover orders written after the backup."
+          ]
+        }
+      },
+      "first": {
+        "ms": 5187,
+        "tokens": 1657,
+        "result": {
+          "title": "Order data after rollback",
+          "body": "Can the old release read orders that a failed migration has already changed, or must rollback also restore the order data?",
+          "evidence": "If migration fails we can just roll back."
+        }
+      },
+      "detail": {
+        "ms": 4489,
+        "tokens": 590,
+        "result": {
+          "say": "Can we test the old release against a copy of the data after interrupting the migration partway through?",
+          "why": "Rolling back the release changes which code runs, but doesn't necessarily undo writes. If the migration fails after changing some orders, the old release may encounter a mix of formats it can't read.",
+          "alternatives": [
+            "Keep the new storage format readable by the old release during rollout. That simplifies rollback but limits what the migration can change in one step.",
+            "Include data restoration in the rollback plan. That can recover the old format, but it adds recovery time and must account for writes made after the restore point."
+          ]
+        }
+      }
+    },
+    {
+      "id": "handoff",
+      "tier": "solMedium",
+      "first": {
+        "ms": 5554,
+        "tokens": 1780,
+        "result": {
+          "title": "Handoff wait time",
+          "body": "Teams can finish without help and still wait. Compare the time from handoff to the next team’s first action before and during the trial.",
+          "evidence": "If they can finish without asking for help."
+        }
+      },
+      "full": {
+        "ms": 6472,
+        "tokens": 1992,
+        "result": {
+          "title": "Handoff wait time",
+          "body": "Teams can finish without asking for help and still lose time at handoffs. Compare handoff wait times before and during the trial.",
+          "say": "Can we record when each item is ready for the next team and when that team starts work?",
+          "why": "The feedback can show whether people need help. It cannot show how long work waits between teams.",
+          "evidence": "If they can finish without asking for help. I can collect that feedback.",
+          "alternatives": [
+            "Use existing workflow timestamps. This adds little work, but a status change may not show when work starts.",
+            "Record ready and start times for a sample. This can show the actual wait, but it adds work for both teams."
+          ]
+        }
+      },
+      "detail": {
+        "ms": 4743,
+        "tokens": 635,
+        "result": {
+          "say": "What should count as the handoff and the next team’s first action so we measure the wait the same way before and during the trial?",
+          "why": "Finishing without help tells you whether the next step is clear, not whether work starts sooner. A before-and-during comparison can show whether the wait changed, though it won’t explain why on its own.",
+          "alternatives": [
+            "Could the feedback also ask how long people waited before starting? That’s easy to add, but estimates may be rough.",
+            "Could we use timestamps from a few comparable handoffs, if available? They’re more precise than estimates, but a small sample may miss unusual delays."
+          ]
+        }
+      }
+    },
+    {
+      "id": "covered",
+      "tier": "solMedium",
+      "full": {
+        "ms": 8011,
+        "tokens": 2047,
+        "result": {
+          "title": "First-action time can miss delays after work starts",
+          "body": "A faster first action shows an earlier start, not time saved overall. Also measure time from handoff to accepted completion.",
+          "say": "What event marks accepted completion for both sets of handoffs?",
+          "why": "People can start sooner and finish without help but still lose time to rework. The full interval includes that time.",
+          "evidence": "We will also compare the time from handoff to first action before and after the trial.",
+          "alternatives": [
+            "Measure completion time for a sample of comparable handoffs. This limits effort but can miss infrequent delays.",
+            "Record returned work at each handoff. This shows rework but does not measure the time it costs."
+          ]
+        }
+      },
+      "first": {
+        "ms": 4957,
+        "tokens": 1753,
+        "result": {
+          "title": "Faster starts can hide rework",
+          "body": "Teams can start sooner and finish without help but still do the wrong work. Check how often the next team accepts the result without rework.",
+          "evidence": "We will also compare the time from handoff to first action before and after the trial."
+        }
+      },
+      "detail": {
+        "ms": 4988,
+        "tokens": 668,
+        "result": {
+          "say": "Could we agree on what counts as rework and compare how often the receiving team accepts the result on the first pass, before and after the trial?",
+          "why": "Time to first action measures how quickly work starts, and finishing without help measures independence. Neither shows whether the output meets the receiving team’s needs. A faster handoff can still cost more time overall if work comes back for changes.",
+          "alternatives": [
+            "Sample a few handoffs and ask the receiving team what needed changing. That gives richer feedback with less tracking, but the sample may miss recurring issues.",
+            "Compare time from handoff to acceptance. That captures delays from rework, but it also includes time spent waiting for review."
+          ]
+        }
+      }
+    },
+    {
+      "id": "with-note",
+      "tier": "solLow",
+      "first": {
+        "ms": 3678,
+        "tokens": 1659,
+        "error": true
+      },
+      "full": {
+        "ms": 5265,
+        "tokens": 1885,
+        "result": {
+          "title": "Início do prazo de entrega",
+          "body": "Não. Pelo trecho informado, o pagamento do sinal não inicia o prazo de entrega. O prazo começa após a aprovação do projeto executivo.",
+          "say": "O projeto executivo já foi aprovado? Se sim, em que data?",
+          "why": "A data do pagamento, por si só, não permite calcular a data de entrega.",
+          "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+          "alternatives": [
+            "Se o projeto já foi aprovado, use a data da aprovação para calcular a entrega.",
+            "Se a aprovação ainda está pendente, informe apenas uma previsão de entrega."
+          ],
+          "note": {
+            "text": "O prazo de entrega começa após a aprovação do projeto executivo.",
+            "line": 1,
+            "name": "Synthetic"
+          }
+        }
+      }
+    },
+    {
+      "id": "clearance",
+      "tier": "solLow",
+      "full": {
+        "ms": 6008,
+        "tokens": 1918,
+        "result": {
+          "title": "Pickup commitment before clearance",
+          "body": "No. A call does not replace signed clearance. Wait until the carrier confirms receipt and gives a pickup time.",
+          "say": "What is the latest time the carrier can receive the signed clearance for the planned pickup?",
+          "why": "The call can clarify the carrier’s requirements, but the plan to call does not show that the carrier has accepted the pickup.",
+          "evidence": "The carrier needs signed clearance. I will call today.",
+          "alternatives": [
+            "Give a tentative pickup window. This helps planning but may require a later update.",
+            "Give a time for the next update instead. This sets a clear expectation without reserving a pickup window."
+          ]
+        }
+      },
+      "first": {
+        "ms": 2945,
+        "tokens": 1615,
+        "result": {
+          "title": "Pickup commitment",
+          "body": "No. A call alone does not confirm pickup. Wait until the carrier accepts the signed clearance and confirms a pickup time.",
+          "evidence": "Can we promise pickup on that basis?"
+        }
+      },
+      "detail": {
+        "ms": 3993,
+        "tokens": 569,
+        "result": {
+          "say": "Can we use today’s call to ask the carrier to confirm both acceptance of the signed clearance and a pickup time?",
+          "why": "The call can clarify what the carrier still needs, but it doesn’t establish that the paperwork is accepted or that a pickup slot is available. A promise would turn both unknowns into a customer expectation.",
+          "alternatives": [
+            "Give a status update without a pickup date. That keeps the customer informed but gives them less to plan around.",
+            "Ask for a tentative pickup window, clearly marked as unconfirmed. That helps with planning, but the window could still change."
+          ]
+        }
+      }
+    },
+    {
+      "id": "door",
+      "tier": "solLow",
+      "first": {
+        "ms": 3535,
+        "tokens": 1644,
+        "result": {
+          "title": "Largura do vão antes da medição",
+          "body": "A fábrica tem uma medida já conferida no local ou só a largura do projeto?",
+          "evidence": "Dá para confirmar a largura antes da medição?"
+        }
+      },
+      "full": {
+        "ms": 6339,
+        "tokens": 1904,
+        "result": {
+          "title": "Confirmação da largura do vão",
+          "body": "Só dá para confirmar hoje se já houver uma medição confiável do vão. A planta indica a largura prevista, não a real.",
+          "say": "Qual largura a fábrica precisa hoje: a do vão ou a da peça?",
+          "why": "A fábrica pode adiantar a conversa sem usar uma medida de projeto como base para o corte.",
+          "evidence": "Dá para confirmar a largura antes da medição?",
+          "alternatives": [
+            "Passe a largura da planta como provisória. Isso adianta o orçamento, mas não libera o corte.",
+            "Espere a medição da Joana. Isso reduz o risco de erro, mas adia a confirmação para amanhã."
+          ]
+        }
+      },
+      "detail": {
+        "ms": 4527,
+        "tokens": 591,
+        "result": {
+          "say": "Na conversa com a fábrica, dá para perguntar de onde veio a largura que eles têm e quando ela foi registrada?",
+          "why": "A largura do projeto é uma referência, mas pode diferir da largura real do vão. Saber de onde veio o número indica se ele já foi verificado em campo ou se ainda depende da medição de amanhã.",
+          "alternatives": [
+            "Pedir o registro da medição à fábrica: ajuda a verificar a origem do número, se houver registro disponível.",
+            "Usar a largura de projeto como provisória até a medição da Joana: permite adiantar a conversa, mas deixa a confirmação para amanhã."
+          ]
+        }
+      }
+    }
+  ],
+  "note": [
+    {
+      "id": "with-note",
+      "tier": "solLow",
+      "first": {
+        "ms": 4450,
+        "tokens": 1659,
+        "error": "Evidence is not an exact quote from a recent segment"
+      }
+    },
+    {
+      "id": "with-note",
+      "tier": "solLow",
+      "first": {
+        "ms": 3703,
+        "tokens": 1660,
+        "result": {
+          "title": "Início do prazo de entrega",
+          "body": "Não. Pelo trecho, pagar o sinal não inicia a contagem. O prazo começa após a aprovação do projeto executivo.",
+          "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+          "note": {
+            "text": "O prazo de entrega começa após a aprovação do projeto executivo.",
+            "line": 1,
+            "name": "Synthetic"
+          }
+        }
+      },
+      "detail": {
+        "ms": 4243,
+        "tokens": 592,
+        "result": {
+          "say": "Já temos uma previsão de quando o projeto executivo poderá ser aprovado?",
+          "why": "O sinal e a aprovação são marcos diferentes. Como a contagem depende da aprovação, a data do pagamento, sozinha, não permite estimar a entrega.",
+          "alternatives": [
+            "Falta alguma etapa antes da aprovação do projeto executivo? Isso ajuda a identificar pendências, sem presumir uma data.",
+            "Qual é o prazo de entrega após a aprovação? Isso esclarece a duração, mesmo sem uma data de início."
+          ]
+        }
+      }
+    }
+  ],
+  "tuned": [
+    {
+      "id": "with-note",
+      "tier": "solLow",
+      "first": {
+        "ms": 3557,
+        "tokens": 1697,
+        "result": {
+          "title": "Início do prazo de entrega",
+          "body": "Não. Segundo a nota, o prazo de entrega começa após a aprovação do projeto executivo, não com o pagamento do sinal.",
+          "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+          "note": {
+            "text": "O prazo de entrega começa após a aprovação do projeto executivo.",
+            "line": 1,
+            "name": "Synthetic"
+          }
+        }
+      },
+      "detail": {
+        "ms": 4087,
+        "tokens": 593,
+        "result": {
+          "say": "O que falta para aprovar o projeto executivo?",
+          "why": "Para estimar a entrega, a data relevante é a da aprovação do projeto executivo. Saber quando o sinal será pago não basta para calcular a data de entrega.",
+          "alternatives": [
+            "Perguntar se já existe uma previsão de aprovação ajuda o cliente a se planejar, mas não confirma a data de entrega.",
+            "Perguntar qual é o prazo após a aprovação esclarece quanto tempo a entrega leva, mas ainda não dá uma data no calendário."
+          ]
+        }
+      }
+    },
+    {
+      "id": "with-note",
+      "tier": "solLow",
+      "first": {
+        "ms": 3252,
+        "tokens": 1672,
+        "result": {
+          "title": "Início do prazo de entrega",
+          "body": "Não pelo pagamento do sinal. Segundo a nota, o prazo de entrega começa após a aprovação do projeto executivo.",
+          "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+          "note": {
+            "text": "O prazo de entrega começa após a aprovação do projeto executivo.",
+            "line": 1,
+            "name": "Synthetic"
+          }
+        }
+      },
+      "detail": {
+        "ms": 3955,
+        "tokens": 592,
+        "result": {
+          "say": "Qual é a previsão para a aprovação do projeto executivo?",
+          "why": "A data do sinal, por si só, não permite calcular a entrega: segundo a nota, para contar o prazo é preciso saber quando o projeto executivo será aprovado.",
+          "alternatives": [
+            "O que ainda falta para aprovar o projeto executivo? Isso esclarece os próximos passos, mas não dá uma data.",
+            "Qual é o prazo de entrega depois da aprovação? Isso esclarece quanto tempo a entrega leva, mas não quando a contagem começa."
+          ]
+        }
+      }
+    }
+  ]
+}

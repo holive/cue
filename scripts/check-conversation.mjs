@@ -17,7 +17,7 @@ const cases=[
     {lines:script.slice(7,9),sources:handoff},
     {lines:script.slice(9,12),sources:handoff}
   ],lines:script.slice(12,14),sources:handoff,
-    check:'Distinguish finishing without help from reducing delays. Suggest a direct comparison in the spoken line.'},
+    check:'Distinguish finishing without help from reducing delays. Suggest a direct comparison in the first line.'},
   {name:'Both measures covered',lines:[script[0],script[2],script[13],
     'We will also compare the time from handoff to first action before and after the trial. I will record both.']},
   {name:'New topic',setup:[{lines:script.slice(0,3),sources:handoff}],
@@ -80,7 +80,13 @@ async function run(scenario){
       }
       if(outcome.card){
         console.log(outcome.card);
-        if(quality)console.log('Sentences in body / say — %d / %d',count(outcome.card.body),count(outcome.card.say));
+        if(quality && outcome.detailId){
+          await session.receive({type:'detail',detailId:outcome.detailId});
+          const {detail}=events.find(e=>e.type==='detail' && e.status==='ready')??{};
+          if(!detail)throw Error('No validated detail');
+          console.log(detail);
+          console.log('Sentences in body / say — %d / %d',count(outcome.card.body),count(detail.say));
+        }
       }
     }
     return events.some(e=>e.type==='advice');

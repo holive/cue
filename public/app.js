@@ -192,16 +192,45 @@ const closeModal=()=>$('modal').close();
 $('close').onclick=closeModal;
 $('modal').onclose=()=>{stopMic();setControls()};
 $('modal').onclick=e=>{if(e.target===$('modal')){let r=$('modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()}};
+// Update just the open dialog's optional text. Never replace the controls,
+// change focus, append a reply or reopen a dialog on a late completion.
+function detailText(c,alt){
+ if(c.why)return sayLine(c)+(alt
+  ? '<ul>'+c.alternatives.map(a=>'<li>'+escapeText(a)+'</li>').join('')+'</ul>'
+  : '<p>'+escapeText(c.why)+'</p>');
+ if(c.status==='expired'||live.offline)return '<p>Extra details are no longer available for this reply.</p>';
+ if(!running)return '<p>Resume the session and reopen this reply for details.</p>';
+ if(c.status==='failed'||c.status==='busy'||c.status==='canceled')
+  return '<p>Couldn’t load details. Reopen this reply to try again.</p>';
+ return '<p>Loading details from the original conversation…</p>';
+}
+function updateDetail(msg){
+ const id=live.details.get(msg.detailId);
+ if(!id)return;
+ const c=live.cards.get(id);
+ c.status=msg.status;
+ if(msg.status==='ready'){
+  const {why,say,alternatives}=msg.detail;
+  Object.assign(c,{why,say,alternatives});
+ }
+ if(msg.status==='expired'||msg.status==='ready')live.details.delete(msg.detailId);
+ const panel=$('detailText');
+ if($('modal').open&&panel?.dataset.card===id)
+  panel.innerHTML=detailText(c,panel.dataset.view==='alt');
+}
 function detail(id,alt=false){
  if(live){
   const c=live.cards.get(id);
   const heading='<h3>'+escapeText(c.title)+'</h3>';
   const body=c.body===c.title?'':'<p class="answer">'+escapeText(c.body)+'</p>';
-  const details=alt
-   ? '<ul>'+c.alternatives.map(a=>'<li>'+escapeText(a)+'</li>').join('')+'</ul>'
-   : '<p>'+escapeText(c.why)+'</p><p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c);
+  if(c.detailId && running && live.model && !c.why && !['loading','expired'].includes(c.status)){
+   c.status='loading';
+   send({type:'detail',detailId:c.detailId});
+  }
+  const evidence=alt&&!c.detailId?'':'<p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c);
+  const details='<div id="detailText" role="status" data-card="'+id+'" data-view="'+(alt?'alt':'why')+'">'+detailText(c,alt)+'</div>';
   const toggle='<button data-'+(alt?'open':'alt')+'="'+id+'">'+(alt?'Why?':'Alternatives')+'</button>';
-  modal(alt?'Alternatives':'Why this reply?',heading+body+sayLine(c)+details+toggle+bookmark(id));
+  modal(alt?'Alternatives':'Why this reply?',heading+body+details+evidence+toggle+bookmark(id));
   // Switching between dialogs replaces the focused button and can leave the
   // new content scrolled past its beginning on a small screen.
   $('modal').scrollTop=0;
@@ -302,6 +331,7 @@ function leaveHome(){
  $('work').hidden=false;
 }
 $('homeBase').onclick=chooseBase;
+$('homeMode').onchange=()=>{$('detailNotice').hidden=$('homeMode').value!=='conversation'};
 $('listenNow').onclick=()=>startLive('live',$('homeLanguage').value,true);
 $('localStart').onclick=()=>startLive('live',$('homeLanguage').value,false);
 $('replays').onclick=()=>{
@@ -439,9 +469,13 @@ function appendScriptLine(text){
  entry.lastElementChild.textContent=text;
  appendEntry(entry);
 }
-function appendReply(card,model){
+function appendReply(card,model,detailId){
  const id='card'+(++live.sequence);
  live.cards.set(id,card);
+ if(detailId){
+  card.detailId=detailId;
+  live.details.set(detailId,id);
+ }
  const author=model==='gpt-6.3-astra'?'Astra':model==='gpt-6.2-sol'?'Sol':model||'Codex';
  const entry=document.createElement('article');
  entry.className='reply';
@@ -501,7 +535,7 @@ const discardLabels={
  off_topic:'Topic changed',misleading:'Would mislead',review_limit:'Speech advanced through both reviews',
  replaced:'New information prompted another draft',overflow:'Too much speech to review',drop:'Dropped by Luna',hold:'Replies on hold'
 };
-const stages={queue:'Scheduling wait',monitor:'Luna check',answer:'Reply generation',review:'Relevance review'};
+const stages={queue:'Scheduling wait',monitor:'Luna check',answer:'Reply generation',review:'Relevance review',detail:'Optional details'};
 const numberFormat=new Intl.NumberFormat('en');
 function renderDiagnostics(){
  const d=live.stats;
@@ -534,9 +568,10 @@ function renderDiagnostics(){
    const sample=d.timings[stage];
    return ['time_'+stage,sample?duration(sample.total/sample.count)+' · '+sample.count:'—'];
   })),
+  detailUsage:reports(d.detailTokens,d.detailReports),details:d.details,
   replyUsage:reports(d.replyTokens,d.replyReports),monitorUsage:reports(d.lunaTokens,d.lunaReports),
-  total:reports(live.tokens,d.replyReports+d.lunaReports),
-  coverage:(d.replyReports+d.lunaReports)+' of '+(d.requests+d.checks+d.reviews),
+  total:reports(live.tokens,d.replyReports+d.lunaReports+d.detailReports),
+  coverage:(d.replyReports+d.lunaReports+d.detailReports)+' of '+(d.requests+d.checks+d.reviews+d.details),
   source:bases[base].name,profile:live.profile==='solo'?'Solo':'Conversation',
   input:live.replay?.name??{live:'Microphone',script:'Team handoff',correction:'Friday replay'}[live.input],
   capture:live.input==='live'?(live.active?'On':'Off'):d.segments+' / '+(live.total??'—'),
@@ -572,8 +607,8 @@ function renderDiagnostics(){
   if(node.textContent!==value)node.textContent=value;
  });
  const breakdown=$('modelUsage');
- if(breakdown && breakdown.reports!==d.replyReports+d.lunaReports){
-  breakdown.reports=d.replyReports+d.lunaReports;
+ if(breakdown && breakdown.reports!==d.replyReports+d.lunaReports+d.detailReports){
+  breakdown.reports=d.replyReports+d.lunaReports+d.detailReports;
   breakdown.innerHTML=Array.from(d.usage,([model,c])=>{
    const rate=c.share!=null?(100*c.share).toFixed(1)+'%':'—';
    const entries={'Input':c.inputTokens,'Cached input':c.cachedInputTokens,'Cached share':rate,
@@ -639,7 +674,7 @@ $('diagnostics').onclick=()=>{
   </details>
   ${live.advice?group('Reply decisions',{checks:'Luna checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
-  ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).map(([key,label])=>['time_'+key,label])),
+  ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).filter(([key])=>live.profile==='conversation'||key!=='detail').map(([key,label])=>['time_'+key,label])),
    'Each model attempt counts, including retries and discarded drafts. Scheduling wait runs from the first queued input to processing and can overlap a previous call.') : ''}
   ${live.advice&&live.profile==='conversation'?group('Conversation memory',{
    problem:'Problem',problemChanges:'Problem history',objective:'Desired outcome',objectiveChanges:'Outcome history',
@@ -648,7 +683,7 @@ $('diagnostics').onclick=()=>{
   ${live.advice?group('Why drafts were superseded',discardRows) : ''}
   ${live.advice?group('Routes chosen by Luna',{pick_solLow:'Sol low',pick_solMedium:'Sol medium',pick_astraMedium:'Astra medium',pick_astraHigh:'Astra high',fallbacks:'Tier unavailable'},
    'Counts per automatic reply attempt, including retries. See Models and usage for actual attempts, including Reply now.') : ''}
-  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',total:'Total reported tokens',coverage:'Calls with usage reports'},
+  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',lunaEffort:'Luna effort',replyEffort:'Last reply effort',solLow:'Sol low attempts',solMedium:'Sol medium attempts',astraMedium:'Astra medium attempts',astraHigh:'Astra high attempts',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',...(live.profile==='conversation'?{details:'Detail attempts',detailUsage:'Detail tokens'}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
   ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
   ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Audio sent to local server',gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
@@ -678,7 +713,8 @@ $('live').onclick=()=>{
    : input.value==='correction'?'Three lines about what is due Friday. English only.'
    : profile.value==='solo'
    ? 'Think aloud or ask questions directly. Say “let me finish” to hold replies, then ask for input when ready.'
-   : 'Get private advice and suggested wording while talking with others. Only the on-screen controls steer Cue.';
+   : 'Only the on-screen controls steer Cue.';
+  if(profile.value==='conversation')$('profileHint').textContent+=$('detailNotice').textContent;
  };
  profile.onchange();
  input.onchange=()=>{
@@ -720,7 +756,7 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={usage:new Map(),checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
+ const stats={usage:new Map(),details:0,detailTokens:0,detailReports:0,checks:0,waits:0,reviews:0,lunaTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,lunaReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
  stats.selected={...stats.tiers};
  stats.fallbacks=0;
  stats.timings={};
@@ -728,7 +764,7 @@ function startLive(input,language,advice){
  stats.discards=Object.fromEntries(Object.keys(discardLabels).map(reason=>[reason,0]));
  const replay=soloReplays[input];
  if(replay&&advice)stats.outcomes=[];
- const session=live={stats,profile,input,replay,advice,ws,clock:new SessionClock(),mic:new Microphone(),cards:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
+ const session=live={stats,profile,input,replay,advice,ws,clock:new SessionClock(),mic:new Microphone(),cards:new Map(),details:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
  $('suggestion').setAttribute('role','log');
@@ -854,6 +890,7 @@ function startLive(input,language,advice){
     if(msg.counts)stats.usage.set(msg.model,msg.counts);
     live.tokens+=msg.tokens;
     if(!msg.stage||msg.stage==='answer'){stats.replyReports++;stats.replyTokens+=msg.tokens}
+    else if(msg.stage==='detail'){stats.detailReports++;stats.detailTokens+=msg.tokens}
     else {stats.lunaReports++;stats.lunaTokens+=msg.tokens}
     break;
    case 'filtered':stats.filtered++;break;
@@ -863,6 +900,15 @@ function startLive(input,language,advice){
     if(msg.model)Object.assign(stats,{model:msg.model,lunaEffort:msg.lunaEffort,monitor:msg.monitor});
     live.offline=!!msg.failed;live.monitor=msg.monitor;live.status=msg.text;live.model=msg.model;renderMain();break;
    case 'error':return finishLive(msg.text);
+   case 'detail':
+    if(msg.status==='loading')stats.details++;
+    if(msg.status==='failed'){
+     stats.errors++;
+     stats.issue='Optional details unavailable';
+     activity(stats.issue);
+    }
+    updateDetail(msg);
+    break;
    case 'advice':
     live.outcome='';
     if(!running||msg.version!==live.version)return;
@@ -876,7 +922,7 @@ function startLive(input,language,advice){
      stats.totalLatency+=stats.lastLatency;
      stats.timed++;
     }
-    appendReply(msg.card,msg.model);
+    appendReply(msg.card,msg.model,msg.detailId);
     activity('Reply shown'+(live.stage==='review'?' after a relevance check':''));break;
   }
   if(replay){

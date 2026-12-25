@@ -2,7 +2,8 @@ import { audience, checkout } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
 import { folders, select, retrieve } from './knowledge.mjs';
-import { ReplyValidationError, validate } from './advice.mjs';
+import { randomUUID } from 'node:crypto';
+import { ReplyValidationError, validate, validateDetail } from './advice.mjs';
 import { Speech, isSoundOnly, model } from './audio.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { existsSync } from 'node:fs';
@@ -24,6 +25,8 @@ export class Session {
     this.memory = {facts:[],open:[],prior:[]};
     this.nextTime = -Infinity;
     this.jobs = new Set();
+    this.details=new Map();
+    this.expanding=new Set();
     this.recent = [];
     this.control = { direction: '', mode: 'Direct reply' };
     this.visible=false;
@@ -49,6 +52,11 @@ export class Session {
       this.startServices(event);
       this.touch(true);
       return;
+    }
+    if(event.type==='detail'){
+      if(typeof event.detailId!=='string' || event.detailId.length!==36)throw Error();
+      this.touch(true);
+      return this.expand(event.detailId);
     }
     if(Number.isSafeInteger(event.version)) this.version=event.version;
     if(['steer','source','keep','reply'].includes(event.type))this.touch(true);
@@ -194,6 +202,7 @@ export class Session {
       :'Codex request failed. Start a new session.';
     clearTimeout(this.timer);
     for(const job of this.jobs)job.abort();
+    this.cancelDetails(true);
     this.engine=null;
     if(!this.closed) this.send({type:'status',failed:true,text:fix+' Transcript still active.'});
   }
@@ -207,6 +216,7 @@ export class Session {
       this.tracking=undefined;
       this.send({type:'memory',reset:true});
     }
+    this.cancelDetails(true);
     this.folder=event.folder;
     this.source=source;
     this.memory={facts:[],open:[],prior:[]};
@@ -284,13 +294,8 @@ export class Session {
     this.send({type:'memory',problem:{...tracking.problem},objective:{...tracking.objective}});
   }
 
-  // Each job owns its decision → reply → relevance sequence and retry budget.
-  // Retrying a late Luna call must never launch another reply turn.
-  async stage(job,stage,context,tier){
-    job.stage=stage;
-    const {signal}=job;
-    const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
-    const usage=(tokens,details)=>{
+  usage(stage,route){
+    return (tokens,details)=>{
       if(this.closed)return;
       const counts=this.usageByModel.get(route.model)??{reports:0,complete:0};
       counts.reports++;
@@ -304,13 +309,81 @@ export class Session {
       this.usageByModel.set(route.model,counts);
       this.send({type:'usage',stage,tokens,model:route.model,counts:{...counts,share:counts.inputTokens?counts.cachedInputTokens/counts.inputTokens:null}});
     };
+  }
+
+  // A card can outlive the transcript window. Retain only the original
+  // speech and the cited note text, never retrieve again from a new source.
+  rememberDetail(card,recent,tier){
+    if(this.details.size>=32)this.expireDetail(this.details.keys().next().value);
+    const detailId=randomUUID();
+    const insight={...card,note:card.note?.text};
+    this.details.set(detailId,{tier,context:{recent,insight}});
+    return detailId;
+  }
+
+  expireDetail(detailId){
+    const entry=this.details.get(detailId);
+    entry?.job?.abort();
+    this.details.delete(detailId);
+    if(!this.closed && !entry?.detail)this.send({type:'detail',detailId,status:'expired'});
+  }
+
+  cancelDetails(expire=false){
+    for(const [detailId,entry] of this.details){
+      if(expire)this.expireDetail(detailId);
+      else if(entry.job){
+        entry.job.abort();
+        entry.job=null;
+        this.send({type:'detail',detailId,status:'canceled'});
+      }
+    }
+  }
+
+  // Never queue behind, cancel or retry an answer to expand a dialog.
+  async expand(detailId){
+    const entry=this.details.get(detailId);
+    const send=(status,detail)=>this.send({type:'detail',detailId,status,detail});
+    if(!entry)return send('expired');
+    if(entry.detail)return send('ready',entry.detail);
+    if(entry.job)return;
+    if(this.paused || !this.connected || !this.engine)return send('canceled');
+    if(this.expanding.size>=2)return send('busy');
+    const job=entry.job=new AbortController();
+    this.expanding.add(job);
+    const start=performance.now();
+    const {context}=entry;
+    // A resumed connection may have to fall back to a supported higher tier.
+    const tier=this.engine.routes?.[entry.tier]??entry.tier;
+    send('loading');
+    try{
+      const result=await this.engine.detail(context,job.signal,this.usage('detail',tiers[tier]),tier);
+      job.signal.throwIfAborted();
+      entry.detail=validateDetail(result);
+      entry.context=null;
+      send('ready',entry.detail);
+    }catch{
+      if(!job.signal.aborted)send('failed');
+    }finally{
+      this.expanding.delete(job);
+      if(entry.job===job)entry.job=null;
+      if(!this.closed)this.send({type:'timing',stage:'detail',ms:performance.now()-start});
+    }
+  }
+
+  // Each job owns its decision → reply → relevance sequence and retry budget.
+  // Retrying a late Luna call must never launch another reply turn.
+  async stage(job,stage,context,tier){
+    job.stage=stage;
+    const {signal}=job;
+    const route=tier?tiers[tier]:{model:monitorModel,effort:lunaEffort};
+    const usage=this.usage(stage,route);
     for(;;){
       signal.throwIfAborted();
       this.send({type:'thinking',stage,tier,...route,...(tier && job.selected?{selected:job.selected}:{})});
       const start=performance.now();
       try {
         const result=stage==='answer'
-          ? await this.engine.ask(context,signal,usage,tier)
+          ? await this.engine.ask(context,signal,usage,tier,job.primary)
           : await this.engine.decide(stage,context,signal,usage);
         signal.throwIfAborted();
         return result;
@@ -354,6 +427,8 @@ export class Session {
     const job=new AbortController();
     const solo=this.control.profile==='solo';
     job.automatic=!solo && !this.requested;
+    // Replay engines can retain their historical complete-card contract.
+    job.primary=job.automatic && typeof this.engine.detail==='function';
     job.start=performance.now();
     job.done=new Promise(resolve=>{job.finish=resolve});
     this.jobs.add(job);
@@ -459,7 +534,7 @@ export class Session {
     const {revision:covered,profile}=snapshot;
     const solo=profile==='solo';
     try {
-      validated??=(this.services.validate??validate)(result,snapshot);
+      validated??=(this.services.validate??validate)(result,snapshot,{primary:job.primary});
     } catch(error) {
       // Later speech can arrive while the writer is working. Attribute a
       // failure to the last segment it received and never forward raw errors.
@@ -476,7 +551,8 @@ export class Session {
         return;
       }
       job.signal.throwIfAborted();
-      this.send({type:'advice',card,...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
+      const detailId=job.primary?this.rememberDetail(card,snapshot.recent,tier):undefined;
+      this.send({type:'advice',card,detailId,...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
       // A review approves the card for display. Its older snapshot can
       // miss a correction, so only refresh Conversation facts when current.
       const {title,body,alternatives,why}=card;
@@ -504,6 +580,7 @@ export class Session {
   }
 
   invalidate() {
+    this.cancelDetails(this.closed);
     this.revision++;
     this.queuedAt=this.queueStart=null;
     this.requested=false;

@@ -1,7 +1,7 @@
 import { monitorModel, lunaEffort, tiers, tasks, soloTasks } from './luna.mjs';
 import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
-import { instructions, replySchema, soloInstructions } from './advice.mjs';
+import { detailPrompt, instructions, primaryInstructions, replySchema, soloInstructions } from './advice.mjs';
 
 // Compact only at the wire boundary. Keep ordered alternatives, excerpt
 // positions, explicit false flags and freshCount=0 intact.
@@ -125,8 +125,17 @@ export class Codex {
     return result.decision;
   }
 
-  ask(context,signal,usage,tier){
-    return this.infer(null,context,signal,usage,tier);
+  ask(context,signal,usage,tier,primary=false){
+    const prompt=primary?{
+      instructions:primaryInstructions+(context.excerpts?.length?
+        '\nCopy evidence only from recent, never from excerpts. Cite the supporting note separately in reference.':''),
+      schema:replySchema(false,context.excerpts,true)
+    }:undefined;
+    return this.infer(null,context,signal,usage,tier,prompt);
+  }
+
+  detail(context,signal,usage,tier){
+    return this.infer(null,context,signal,usage,tier,detailPrompt);
   }
 
   async infer(task,context,signal,usage,tier='astraHigh',writerPrompt) {
