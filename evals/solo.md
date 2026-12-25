@@ -18,7 +18,9 @@ Validation failures keep their line numbers in the results. If Cue rejects a dra
 | Peak audience | 7 | 6 | 2 |
 | Duplicate orders | 4 | 1 | 0 |
 
-Mean wait runs from receiving a question to displaying its reply, including scheduling. Misses are excluded, so read the time alongside coverage. Tokens per line include monitoring and writing across the full script. A dash means incomplete reporting. Playback waits for each decision, so these runs cannot measure interruptions by new speech or microphone accuracy.
+Mean wait runs from receiving a question to displaying its reply, including scheduling. Misses are excluded, so read the time alongside coverage. Tokens per line include monitoring, writing and review across the full script. A dash means incomplete reporting. Playback waits for each decision, so these runs cannot measure interruptions by new speech or microphone accuracy.
+
+Opening **Why?** or **Alternatives** requests both together. Optional calls appear separately in **Session** and contribute to total usage. They stay out of the per-line counts and timings. For matched runs, wait until the last decision to open details because the latest reply’s alternatives can inform follow-ups.
 
 ## Catalog cutover
 

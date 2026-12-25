@@ -8,7 +8,9 @@
 2. The server puts an opaque ID on each published automatic reply. It keeps up to 32 such entries for this session and source. Each snapshot contains the original recent speech and insight with the exact quote and cited note text. No current note lookup, new speech, prior memory or instructions from the browser enter an expansion.
 3. The first Why? or Alternatives request uses the original writer tier with normal capability fallback in an isolated thread. The optional response can only populate rationale, suggested wording and two alternatives. Both dialogs share a single in-flight request and cache the validated result. The original quote and note remain available without a successful call.
 4. Closing the dialog lets a pending call finish for that card. Pause and changed controls cancel pending calls. Source changes and End retire the snapshots. Already loaded explanations remain part of local history until End. Failures have fixed messages and no automatic retry. Expansion has separate timing, usage and concurrency accounting. The shared Codex process and provider can still experience contention or outages.
-5. The browser keeps the original bookmark and log entry. Only the matching open dialog can change. No expansion writes facts, prior titles or last reply. Solo keeps ordered alternatives for follow-ups. Manual Reply now still gets a full answer. Historical Step 2 replays use their own engine adapter. Reverting this commit restores the Step 3 path.
+5. The browser keeps the original bookmark and log entry. Only the matching open dialog can change. Conversation expansions leave facts, prior titles and last reply unchanged. Manual Reply now still gets a full answer. Historical Step 2 replays use their own engine adapter.
+
+[Solo](../../docs/guide.md#solo) now uses the same on-demand path in live sessions and scripted replays. It omits suggested wording from the optional call and keeps explicit requests in the first answer. Only the latest undismissed reply can gain follow-up context from an expansion. The measurements below cover Conversation only.
 
 ## Signed-in writer probes
 

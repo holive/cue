@@ -335,7 +335,7 @@ function leaveHome(){
  $('work').hidden=false;
 }
 $('homeBase').onclick=chooseBase;
-$('homeMode').onchange=()=>{$('detailNotice').hidden=$('homeMode').value!=='conversation'};
+$('homeMode').onchange=()=>{$('meetingNotice').hidden=$('homeMode').value!=='conversation'};
 $('listenNow').onclick=()=>startLive('live',$('homeLanguage').value,true);
 $('localStart').onclick=()=>startLive('live',$('homeLanguage').value,false);
 $('replays').onclick=()=>{
@@ -586,9 +586,9 @@ function renderDiagnostics(){
  const checks=$('replayChecks');
  if(checks){
   const changed=live.manual || base!==0;
-  // Rejected drafts are observable delivery failures. Other session issues
-  // can leave us without a reliable decision for every line.
-  const blocked=live.offline||d.errors!==d.rejected;
+  // A rejected draft is a delivery failure. Optional details are independent
+  // of the first answer. Other issues can leave line decisions incomplete.
+  const blocked=live.offline||d.errors!==d.rejected+d.detailFailures;
   const summary=live.complete&&!changed&&!blocked&&live.model
    ? replayChecks(live.replay.turns,d.outcomes) : null;
   checks.querySelector('dl').hidden=!summary;
@@ -596,13 +596,13 @@ function renderDiagnostics(){
    Object.assign(values,summary);
    const reported=d.monitorReports+d.replyReports;
    values.tokensPerLine=reported&&reported===d.checks+d.requests+d.reviews
-    ? numberFormat.format(Math.round(live.tokens/d.segments)) : '—';
+    ? numberFormat.format(Math.round((d.monitorTokens+d.replyTokens)/d.segments)) : '—';
   }
   const note=changed?'Run again on General without pausing, skipping, steering or requesting a reply.'
    : blocked?'This run had a session issue. Retry before comparing results.'
    : !summary?'Checks appear after the last decision. Let the script play automatically.'
    : d.rejected?'Missed questions include rejected drafts. Mean wait covers displayed answers only. See Validation failures for each reason.'
-   : 'Time includes scheduling for questions with replies. Tokens include all calls. Check each reply for accuracy.';
+   : 'Time includes scheduling for questions with replies. Tokens cover monitoring, writing and review. Optional details count separately. Check each reply for accuracy.';
   const hint=checks.querySelector('p');
   if(hint.textContent!==note)hint.textContent=note;
  }
@@ -698,7 +698,7 @@ $('diagnostics').onclick=()=>{
    <div id="latencyData" hidden>
     <dl id="latencySummary"></dl>
     <button id="copyLatency">Copy timings</button> <span id="copyStatus" role="status"></span>
-    <p>Includes every measured line and model call. No transcript or reply text.</p>
+    <p>Includes every measured line and its decision calls. Excludes optional details. No transcript or reply text.</p>
     <textarea id="latencyReport" aria-label="Per-line timings in milliseconds" readonly wrap="off" rows="6"></textarea>
    </div>
   </details>`:''}
@@ -707,7 +707,7 @@ $('diagnostics').onclick=()=>{
   </details>
   ${live.advice?group('Reply decisions',{checks:'Monitor checks',waits:'Kept listening',attempts:'Reply attempts',reviews:'Relevance reviews',quiet:'No contribution',duplicates:'Already answered',stale:'Superseded by new speech',rejected:'Failed validation',average:'Average reply time'},
    'Times run from the first model call to display. Only shown replies count. Attempts include retries.') : ''}
-  ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).filter(([key])=>live.profile==='conversation'||key!=='detail').map(([key,label])=>['time_'+key,label])),
+  ${live.advice?group('Average time and count',Object.fromEntries(Object.entries(stages).map(([key,label])=>['time_'+key,label])),
    'Each model attempt counts, including retries and discarded drafts. Scheduling wait runs from the first queued input to processing and can overlap a previous call.') : ''}
   ${live.advice&&live.profile==='conversation'?group('Conversation memory',{
    problem:'Problem',problemChanges:'Problem history',objective:'Desired outcome',objectiveChanges:'Outcome history',
@@ -716,7 +716,7 @@ $('diagnostics').onclick=()=>{
   ${live.advice?group('Why drafts were superseded',discardRows) : ''}
   ${live.advice?group('Routes chosen by monitor',{pick_solLow:'Sol low',pick_solMedium:'Sol medium',pick_astraMedium:'Astra medium',pick_astraHigh:'Astra high',fallbacks:'Tier unavailable'},
    'Counts per automatic reply attempt, including retries. See Models and usage for actual attempts, including Reply now.') : ''}
-  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',monitorEffort:'Monitor effort',replyEffort:'Last reply effort',solLow:'Sol low replies attempted',solMedium:'Sol medium replies attempted',astraMedium:'Astra medium replies attempted',astraHigh:'Astra high replies attempted',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',...(live.profile==='conversation'?{details:'Detail attempts',detailUsage:'Detail tokens',...(live.anticipate?{background:'Background attempts',backgroundUsage:'Background tokens'}:{})}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
+  ${live.advice?group('Models and usage',{replyModel:'Last reply model',monitor:'Monitor',monitorEffort:'Monitor effort',replyEffort:'Last reply effort',solLow:'Sol low replies attempted',solMedium:'Sol medium replies attempted',astraMedium:'Astra medium replies attempted',astraHigh:'Astra high replies attempted',replyUsage:'Reply tokens',monitorUsage:'Monitor and review tokens',details:'Detail attempts',detailUsage:'Detail tokens',...(live.anticipate?{background:'Background attempts',backgroundUsage:'Background tokens'}:{}),total:'Total reported tokens',coverage:'Calls with usage reports'},
    'A dash means no report. Incomplete calls may still use your subscription. Token counts do not indicate remaining quota.') : ''}
   ${live.advice?'<details><summary>Token cache by model</summary><div id="modelUsage"></div><p>Sol totals combine monitor and writer calls. Cached share is cached input divided by input across detailed reports. Cached input and reasoning are already included in input and output respectively. A dash means unavailable.</p></details>':''}
   ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Mic audio sent locally',...(live.profile==='conversation'?{tabAudio:'Tab audio sent locally',echoes:'Likely mic echoes skipped'}:{}),gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
@@ -758,7 +758,8 @@ $('live').onclick=()=>{
    : profile.value==='solo'
    ? 'Think aloud or ask questions directly. Say “let me finish” to hold replies, then ask for input when ready.'
    : 'Only the on-screen controls steer Cue.';
-  if(profile.value==='conversation')$('profileHint').textContent+=$('detailNotice').textContent;
+  if(profile.value==='conversation'&&input.value==='live')$('profileHint').textContent+=$('meetingNotice').textContent;
+  $('profileHint').textContent+=$('detailNotice').textContent;
  };
  profile.onchange();
  input.onchange=()=>{
@@ -800,7 +801,7 @@ function startLive(input,language,advice){
  leaveHome();
  closeModal();
  const ws=new WebSocket('ws://'+location.host+'/session');
- const stats={usage:new Map(),background:0,backgroundReports:0,backgroundTokens:0,details:0,detailTokens:0,detailReports:0,checks:0,waits:0,reviews:0,monitorTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,monitorReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
+ const stats={usage:new Map(),background:0,backgroundReports:0,backgroundTokens:0,details:0,detailFailures:0,detailTokens:0,detailReports:0,checks:0,waits:0,reviews:0,monitorTokens:0,replyTokens:0,events:[],bytes:0,gaps:0,filtered:0,duplicates:0,rejected:0,timed:0,totalLatency:0,replyReports:0,monitorReports:0,segments:0,requests:0,tiers:{solLow:0,solMedium:0,astraMedium:0,astraHigh:0},quiet:0,stale:0,retries:0,errors:0};
  stats.selected={...stats.tiers};
  stats.fallbacks=0;
  stats.timings={};
@@ -956,6 +957,7 @@ function startLive(input,language,advice){
     if(msg.status==='loading')stats.details++;
     if(msg.status==='failed'){
      stats.errors++;
+     stats.detailFailures++;
      stats.issue='Optional details unavailable';
      activity(stats.issue);
     }
@@ -981,7 +983,8 @@ function startLive(input,language,advice){
     appendReply(msg.card,msg.model,msg.detailId);
     activity('Reply shown'+(live.stage==='review'?' after a relevance check':''));break;
   }
-  if(replay){
+  // Optional details and their telemetry must not restart the reading break.
+  if(replay && msg.type!=='detail' && msg.stage!=='detail'){
    if(advice&&!session.manual){
     const outcome=replayOutcome(msg,stats.segments,seconds-stats.lastSegment);
     if(outcome){

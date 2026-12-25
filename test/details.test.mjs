@@ -19,7 +19,7 @@ const defer=()=>{
   return {resolve,promise};
 };
 
-function fixture(t,overrides={}){
+function fixture(t,overrides={},start={profile:'conversation',input:'script'}){
   const events=[],calls=[],bus=new EventEmitter();
   const engine={
     ready:async()=>'fixture',routes:{solLow:'solMedium'},
@@ -32,13 +32,14 @@ function fixture(t,overrides={}){
     calls.push({context,signal,tier});
     return handler(context,signal,usage,tier);
   };
-  const session=new Session(msg=>{events.push(msg);bus.emit(msg.type,msg)},{delay:0,interval:0,engine});
+  const session=new Session(msg=>{events.push(msg);bus.emit(msg.type,msg)},{delay:0,interval:0,engine,recognize:async()=>''});
   t.after(()=>session.end());
-  session.receive({type:'start',profile:'conversation',input:'script',advice:true});
+  session.receive({type:'start',advice:true,...start});
   const of=type=>events.filter(e=>e.type===type);
   const turn=async text=>{
     const idle=once(bus,'idle');
-    session.final(text);
+    if(text===undefined)session.receive({type:'next'});
+    else session.final(text);
     await idle;
     return of('advice').at(-1)?.detailId;
   };
@@ -46,7 +47,7 @@ function fixture(t,overrides={}){
   return {session,calls,of,turn,expand,bus};
 }
 
-test('production prompts split only automatic Conversation, preserving both full writers',async()=>{
+test('automatic Conversation keeps its first-view and detail prompts, preserving both full writers',async()=>{
   const client=new Codex();
   client.infer=(task,context,signal,usage,tier,prompt)=>prompt;
   const context={excerpts:[note]};
@@ -63,6 +64,119 @@ test('production prompts split only automatic Conversation, preserving both full
   assert.match(detail.instructions,/Never volunteer the user/);
   for(const prompt of [instructions,soloInstructions])assert.match(prompt,/Give two distinct alternatives/);
   assert.ok(replySchema(false).properties.card.anyOf[1].required.includes('say'));
+});
+
+test('Solo prompts keep requested content in the answer and omit Conversation wording',()=>{
+  const client=new Codex({decisionChecks:true});
+  client.infer=(task,context,signal,usage,tier,prompt)=>prompt;
+  const context={control:{profile:'solo',requested:true},excerpts:[note]};
+  const first=client.ask(context,null,null,'solMedium',true);
+  assert.deepEqual(first.schema.properties.card.anyOf[1].required,['title','body','evidence','reference']);
+  assert.match(first.instructions,/Solo thinking partner/);
+  assert.match(first.instructions,/explanation, ordered alternatives, code or exact wording in body/);
+  assert.match(first.instructions,/memory.lastReply.body/);
+  assert.match(first.instructions,/never from excerpts/);
+  assert.doesNotMatch(first.instructions,/8–25 words|Give two distinct alternatives|Include say/);
+  const extra=client.detail(context);
+  assert.deepEqual(extra.schema.required,['why','alternatives']);
+  assert.match(extra.instructions,/Brazilian Portuguese/);
+  assert.doesNotMatch(extra.instructions,/in say/);
+  assert.throws(()=>validateDetail({why:details.why,alternatives:details.alternatives}));
+  assert.throws(()=>validateDetail({...details,alternatives:['same','same']},true));
+});
+
+const microphone={input:'live',language:'auto'};
+test('spoken Solo requests resume from hold and keep ordered answers before and after expansion',async t=>{
+  const decisions=['hold','invite_solLow','respond_solLow','respond_solLow','respond_solLow'];
+  const answers=[],monitors=[];
+  const title='Duas opções',body='1. Verifique os registros. 2. Compare os IDs.';
+  const {turn,of,expand,calls,session,bus}=fixture(t,{
+    decide:async(stage,c)=>{monitors.push(c);return decisions.shift()},
+    ask:async(c,signal,usage,tier,primary)=>{
+      answers.push({c,tier,primary});
+      const result=reply(c.recent.at(-1),title);
+      result.card.body=body;
+      if(!primary)Object.assign(result.card,details);
+      return result;
+    }
+  },microphone);
+  await turn('Espera, deixa eu terminar.');
+  await turn('O pedido foi duplicado.');
+  assert.equal(answers.length,0);
+  await turn('Pronto. Dê duas opções.');
+  assert.deepEqual(of('holding').map(m=>m.holding),[true,false]);
+  assert.deepEqual(of('advice')[0].card,{title,body,evidence:'Pronto. Dê duas opções.',note:undefined});
+  const id=await turn('Explique a segunda opção.');
+  assert.equal(calls.length,0);
+  assert.deepEqual(answers[1].c.memory.lastReply,{title,body});
+  await expand(id);
+  await expand(id);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].tier,'solMedium');
+  assert.deepEqual(calls[0].context.control,{profile:'solo'});
+  const {why,alternatives}=details;
+  assert.deepEqual(of('detail').at(-1).detail,{why,alternatives});
+  await turn('Go deeper into the second alternative.');
+  assert.deepEqual(monitors.at(-1).lastReply,{title,body,why,alternatives});
+  assert.deepEqual(answers[2].c.memory.lastReply,monitors.at(-1).lastReply);
+  assert.ok(answers.every(a=>a.primary && a.c.control.requested));
+  assert.equal(of('advice').length,3);
+  const idle=once(bus,'idle');
+  session.receive({type:'reply'});
+  await idle;
+  assert.equal(monitors.length,5);
+  assert.equal(answers.at(-1).primary,false);
+  assert.equal(answers.at(-1).tier,'astraHigh');
+  assert.equal(of('advice').at(-1).detailId,undefined);
+  assert.deepEqual(of('advice').at(-1).card.alternatives,alternatives);
+  assert.ok(of('advice').every(m=>!('say' in m.card)));
+});
+
+test('late Solo details cannot replace a same-title reply or revive a dismissed hypothesis',async t=>{
+  const old=defer(),current=defer(),decisions=['invite_solLow','respond_solLow','dismiss'];
+  const {session,turn,expand,of}=fixture(t,{
+    decide:async()=>decisions.shift(),
+    ask:async c=>reply(c.recent.at(-1),'Same title'),
+    detail:async c=>c.recent.length===1?old.promise:current.promise
+  },microphone);
+  const a=expand(await turn(question));
+  const id=await turn(risk);
+  old.resolve(details);
+  await a;
+  assert.deepEqual(session.memory.lastReply,{title:'Same title',body:'Check the dependency before committing.'});
+  const b=expand(id);
+  await turn('Forget that hypothesis.');
+  current.resolve(details);
+  await b;
+  assert.equal(session.memory.lastReply,undefined);
+  assert.equal(session.memory.dismissed.reply,'Same title');
+  assert.equal(of('detail').filter(m=>m.status==='ready').length,2);
+  assert.equal(of('advice').length,2);
+});
+
+test('scripted Solo details use the original speech and leave decision traces unchanged',async t=>{
+  let retries=0;
+  const {session,turn,of,calls,expand}=fixture(t,{
+    ask:async c=>reply(c.recent.at(-1).slice(0,40)),
+    detail:async(c,signal,usage)=>{
+      usage(43);
+      return retries++?{why:details.why,alternatives:details.alternatives}:{why:'',alternatives:['private']};
+    }
+  },{input:'solo-demo',language:'pt'});
+  const id=await turn();
+  const trace=structuredClone(of('advice')[0].trace);
+  assert.equal(calls.length,0);
+  await turn();
+  await expand(id);
+  await expand(id);
+  assert.deepEqual(calls[0].context.recent,session.replay.slice(0,1));
+  assert.deepEqual(of('detail').map(m=>m.status),['loading','failed','loading','ready']);
+  assert.deepEqual(of('usage').map(m=>[m.stage,m.tokens]),[['detail',43],['detail',43]]);
+  assert.equal(of('timing').filter(m=>m.stage==='detail').length,2);
+  assert.deepEqual(of('advice')[0].trace,trace);
+  assert.deepEqual(trace.calls.map(c=>c.stage),['monitor','answer']);
+  assert.equal(of('advice').length,2);
+  assert.equal(of('rejected').length,0);
 });
 
 test('the first line and subsequent risks remain available with detail held indefinitely',async t=>{

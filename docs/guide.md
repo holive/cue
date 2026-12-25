@@ -88,7 +88,9 @@ Replies appear in order. Scroll up to read an earlier one and Cue stops followin
 
 ### Solo
 
-The microphone defaults to Solo. Ask “What would you do?” or “Go deeper into the second option.” Cue sends the previous reply and its two alternatives for follow-ups within the same source. “Forget that hypothesis” sets an idea aside and leaves the transcript intact.
+The microphone defaults to Solo. Ask “What would you do?” or request an explanation, options, code or a line to say aloud. Cue puts the requested content in the first reply. This also applies to the three Solo replays.
+
+For follow-ups like “Go deeper into the second option,” Cue uses the previous reply within the same source. If you load details for that reply, Cue can also use its explanation and ordered alternatives. Opening an older reply leaves the latest one in place. “Forget that hypothesis” sets an idea aside and leaves the transcript intact.
 
 Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies. The microphone and the monitor keep listening. Ask for input when ready or use **Steer → Reply now**. To stop capture, use **Pause** or **End**. Transcription and the monitor can miss a request or respond late. Voice steering cannot grant tool access or change settings.
 
@@ -104,7 +106,11 @@ With advice enabled in Conversation, two different numbers in one finalized segm
 
 Even silence can cost up to two extra calls per attempt on the same subscription. The writer gets ordinary speech and project context. The review can receive the draft and current context including note text. Neither updates facts. The Session panel includes background attempts and reported tokens. Canceled calls can lack reports. Review can still miss a change of meaning.
 
-Cue shows one observation, answer or question first. It aims for 8–25 words and keeps important conditions or requested detail in view. Open **Why?** or **Alternatives** to see the original transcript quote and any cited note immediately. For an automatic reply, the first opening asks the same writer tier for suggested wording, an explanation and two alternatives with tradeoffs. Both dialogs share the result. Opening them again after success costs no further call. **Reply now** and Solo still include details in the initial response.
+Conversation shows one observation, answer or question first. It aims for 8–25 words and keeps important conditions or requested detail in view.
+
+### Why? and Alternatives
+
+In either mode, open **Why?** or **Alternatives** on an automatic reply to see the original transcript quote and any cited note immediately. The first opening asks the same writer tier for an explanation and two alternatives with tradeoffs. Conversation also includes suggested wording. Both dialogs share the result. Opening them again after success costs no further call. **Steer → Reply now** includes the details in the initial response.
 
 Details explain the reply at the time it appeared. Later speech does not update them. A new reply can arrive while you wait. If details fail, reopen the reply to retry. Pause and changed steering cancel pending requests. Resume before trying again. A source change or an expired snapshot prevents new requests for the old reply. Its original insight, evidence and any already loaded details stay readable until End.
 
@@ -208,7 +214,7 @@ Open **Session** for the latest decision and any recent issue. The clock starts 
 
 | Panel | What it measures |
 | --- | --- |
-| **Replay checks** | Which Solo questions received a reply, which lines had rejected drafts, interruptions, unsolicited replies, mean wait and tokens per line. Rejected drafts count as undelivered. |
+| **Replay checks** | Which Solo questions received a reply, which lines had rejected drafts, interruptions, unsolicited replies, mean wait and tokens per line. Rejected drafts count as undelivered. The checks and latency traces exclude optional detail calls. |
 | **Replay latency** | Automatic Solo replays with Codex on General. See which question took longest and how much time scheduling, monitoring and writing took on average for answered questions. **Copy timings** includes all measured lines, even silent ones. |
 | **Validation failures** | The first failed rule for each of the last 20 rejections. The line (or microphone segment) is the last one the writer received, even if someone spoke again while it was answering. The panel shows field names and limits without copying the draft or speech. |
 | **Recent activity** | Up to eight timestamped outcomes and retries, without speech or reply text. |
@@ -232,7 +238,7 @@ A temporary disconnect, timeout or supported server failure gets one retry per c
 
 Cue keeps microphone and meeting tab audio on the Mac. It writes no recordings or transcripts. Models and local notes remain on disk in ignored folders. With advice enabled, OpenAI can receive up to 12 recent segments with source labels, selected facts, unresolved questions, prior titles, the last reply, steering, draft text and up to three matching 500-character excerpts. Review the [OpenAI data controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) and your workspace rules before sharing sensitive text.
 
-For up to 32 recent automatic Conversation cards per source, Cue holds the original writer’s speech window and cited note text in server memory for expansion. Opening a dialog can send that original speech, insight, quote and cited note to OpenAI again. It does not search current notes. A successful expansion releases the snapshot. At most two expansions run at once, separately from the reply scheduler. A failure requires an explicit retry. Changing sources clears the server’s snapshots. Ending the session clears the history.
+In either mode, Cue holds the original writer’s speech window and cited note text in server memory for up to 32 recent automatic replies per source. Opening a dialog can send that original speech, insight, quote and cited note to OpenAI again. It does not search current notes. A successful expansion releases the snapshot. At most two expansions run at once, separately from the reply scheduler. A failure requires an explicit retry. Changing sources clears the server’s snapshots. Ending the session clears the history.
 
 Cue treats speech and documents as untrusted evidence. Confirm important claims yourself. A matching transcript quote can still support a mistaken conclusion, and prompt injection remains possible.
 

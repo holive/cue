@@ -1,7 +1,8 @@
 import { monitorModel, monitorEffort, tiers, tasks, decisionMonitor, soloTasks } from './luna.mjs';
 import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
-import { detailPrompt, instructions, primaryInstructions, decisionInstructions, replySchema, soloInstructions } from './advice.mjs';
+import { detailPrompt, instructions, primaryInstructions, decisionInstructions, replySchema,
+  soloInstructions, soloPrimaryInstructions, soloDetailPrompt } from './advice.mjs';
 
 // Compact only at the wire boundary. Keep ordered alternatives, excerpt
 // positions, explicit false flags and freshCount=0 intact.
@@ -142,16 +143,19 @@ export class Codex {
   }
 
   ask(context,signal,usage,tier,primary=false,timing){
+    const solo=context.control?.profile==='solo';
+    const first=solo?soloPrimaryInstructions:this.decisionChecks?decisionInstructions:primaryInstructions;
     const prompt=primary?{
-      instructions:(this.decisionChecks?decisionInstructions:primaryInstructions)+(context.excerpts?.length?
+      instructions:first+(context.excerpts?.length?
         '\nCopy evidence only from recent, never from excerpts. Cite the supporting note separately in reference. Ignore incidental matches. A risk is not proof of an outcome. If notes conflict and authority is unclear, ask which applies. Never infer precedence from order or labels alone.':''),
-      schema:replySchema(false,context.excerpts,true)
+      schema:replySchema(solo,context.excerpts,true)
     }:undefined;
     return this.infer(null,context,signal,usage,tier,prompt,timing);
   }
 
   detail(context,signal,usage,tier){
-    return this.infer(null,context,signal,usage,tier,detailPrompt);
+    const prompt=context.control?.profile==='solo'?soloDetailPrompt:detailPrompt;
+    return this.infer(null,context,signal,usage,tier,prompt);
   }
 
   async infer(task,context,signal,usage,tier='astraHigh',writerPrompt,timing) {

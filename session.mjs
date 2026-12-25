@@ -352,7 +352,9 @@ export class Session {
     if(this.details.size>=32)this.expireDetail(this.details.keys().next().value);
     const detailId=randomUUID();
     const insight={...card,note:card.note?.text};
-    this.details.set(detailId,{tier,context:{recent,insight,...(channels?{channels}:{})}});
+    const context={recent,insight,...(channels?{channels}:{})};
+    if(this.control.profile==='solo')context.control={profile:'solo'};
+    this.details.set(detailId,{tier,context});
     return detailId;
   }
 
@@ -393,8 +395,13 @@ export class Session {
     try{
       const result=await this.engine.detail(context,job.signal,this.usage('detail',tiers[tier]),tier);
       job.signal.throwIfAborted();
-      entry.detail=validateDetail(result);
+      const solo=context.control?.profile==='solo';
+      entry.detail=validateDetail(result,solo);
       entry.context=null;
+      // Enrich follow-ups only for the current Solo reply. Titles can repeat,
+      // and the speaker may have dismissed this answer while details loaded.
+      if(solo && this.lastDetailId===detailId && this.memory.lastReply)
+        this.memory={...this.memory,lastReply:{...this.memory.lastReply,...entry.detail}};
       send('ready',entry.detail);
     }catch{
       if(!job.signal.aborted)send('failed');
@@ -477,8 +484,9 @@ export class Session {
     const job=new AbortController();
     const solo=this.control.profile==='solo';
     job.automatic=!solo && !this.requested;
-    // Replay engines can retain their historical complete-card contract.
-    job.primary=job.automatic && typeof this.engine.detail==='function';
+    // Solo uses the serial scheduler even for spoken requests. Only the
+    // Reply now button and engines without details need a full card upfront.
+    job.primary=!this.requested && typeof this.engine.detail==='function';
     job.start=performance.now();
     if(soloScripts.has(this.input) && queueMs!=null && !this.requested)
       job.trace={line:this.segments,queueMs,readyWaitMs:this.readyWait,...this.gate,calls:[]};
@@ -627,7 +635,8 @@ export class Session {
       // A review approves the card for display. Its older snapshot can
       // miss a correction, so only refresh Conversation facts when current.
       const {title,body,alternatives,why}=card;
-      const lastReply=solo?{title,body,alternatives,why}:{title,body};
+      const lastReply=solo&&!job.primary?{title,body,alternatives,why}:{title,body};
+      this.lastDetailId=detailId;
       this.memory={...this.memory,...(solo||covered===this.revision?{facts,open}:{}),
         prior:[...prior,title].slice(-8),lastReply};
     } else {
