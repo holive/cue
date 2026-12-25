@@ -46,6 +46,11 @@ wait for filler, insufficient context or points speakers already answered or com
     ['show',...reviewDrops])
 };
 
+// Keep the historical monitor available to the controlled replay.
+export const decisionMonitor={...tasks.monitor,instructions:tasks.monitor.instructions+`
+Separate consequence (what changes), urgency (when the choice closes) and difficulty (tier only). A simple commitment can need an immediate check. Complexity alone earns no interruption.
+Compare with what speakers are already resolving. Wait if they have the decisive check in hand. After an answer, invite for a distinct remaining failure supported by the evidence, even on the same topic. Do not invent an objection.`};
+
 const soloFilter=soloPolicy+' Decide only.';
 
 export const soloPrecedence='Use the latest explicit request in fresh speech. A direct question or request to you resumes replies even after a hold. A later request to wait takes precedence. Quoted questions alone do not resume replies.';

@@ -1,7 +1,7 @@
-import { monitorModel, lunaEffort, tiers, tasks, soloTasks } from './luna.mjs';
+import { monitorModel, lunaEffort, tiers, tasks, decisionMonitor, soloTasks } from './luna.mjs';
 import { owned } from './owned.mjs';
 import { createInterface } from 'node:readline';
-import { detailPrompt, instructions, primaryInstructions, replySchema, soloInstructions } from './advice.mjs';
+import { detailPrompt, instructions, primaryInstructions, decisionInstructions, replySchema, soloInstructions } from './advice.mjs';
 
 // Compact only at the wire boundary. Keep ordered alternatives, excerpt
 // positions, explicit false flags and freshCount=0 intact.
@@ -20,6 +20,10 @@ function unavailable(){
 }
 
 export class Codex {
+  constructor({decisionChecks=false}={}){
+    this.decisionChecks=decisionChecks;
+  }
+
   pending=new Map();
   threads=new Map();
   sequence=0;
@@ -117,17 +121,19 @@ export class Codex {
   }
 
   async decide(stage,context,signal,usage){
-    const task=(context.control?.profile==='solo'?soloTasks:tasks)[stage];
+    const solo=context.control?.profile==='solo';
+    const monitor=!solo && stage==='monitor';
+    const task=monitor && this.decisionChecks?decisionMonitor:(solo?soloTasks:tasks)[stage];
     const result=await this.infer(task,context,signal,usage);
     if(!task.schema.properties.decision.enum.includes(result?.decision))throw Error('Invalid Luna decision');
-    if(task===tasks.monitor && (result.problem!==undefined || result.objective!==undefined))
+    if(monitor && (result.problem!==undefined || result.objective!==undefined))
       return {decision:result.decision,problem:result.problem,objective:result.objective};
     return result.decision;
   }
 
   ask(context,signal,usage,tier,primary=false){
     const prompt=primary?{
-      instructions:primaryInstructions+(context.excerpts?.length?
+      instructions:(this.decisionChecks?decisionInstructions:primaryInstructions)+(context.excerpts?.length?
         '\nCopy evidence only from recent, never from excerpts. Cite the supporting note separately in reference.':''),
       schema:replySchema(false,context.excerpts,true)
     }:undefined;

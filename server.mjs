@@ -125,7 +125,7 @@ export function createDemoServer(services = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);
-  const engine = new Codex();
+  const engine = new Codex({decisionChecks:process.env.CUE_DECISION_CHECKS==='1'});
   const server = createDemoServer({engine,serverIdle:30*60*1000});
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
     server.shutdown();

@@ -83,6 +83,8 @@ Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies
 
 Choose Conversation when others are present. Only the controls steer Cue. Speech supplies context, including when someone reads a ticket, quotes an instruction or makes a promise.
 
+To try [experimental decision checks](../evals/reasoning/README.md), start with `CUE_DECISION_CHECKS=1 npm start`. The monitor weighs what is at stake and how soon someone must act. The first writer checks whether a fact or unresolved assumption could change the choice. Both can still miss a risk or interrupt unnecessarily. This changes automatic Conversation prompts only. Restart without the variable to return to the regular prompts.
+
 Cue shows one observation, answer or question first. It aims for 8–25 words and keeps important conditions or requested detail in view. Open **Why?** or **Alternatives** to see the original transcript quote and any cited note immediately. For an automatic reply, the first opening asks the same writer tier for suggested wording, an explanation and two alternatives with tradeoffs. Both dialogs share the result. Opening them again after success costs no further call. **Reply now** and Solo still include details in the initial response.
 
 Details explain the reply at the time it appeared. Later speech does not update them. A new reply can arrive while you wait. If details fail, reopen the reply to retry. Pause and changed steering cancel pending requests. Resume before trying again. A source change or an expired snapshot prevents new requests for the old reply. Its original insight, evidence and any already loaded details stay readable until End.

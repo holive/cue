@@ -1,0 +1,16 @@
+{
+  "kiln": true,
+  "licenca": true,
+  "log": false,
+  "prazo": false,
+  "sample-ok": false,
+  "estoque": true,
+  "poll": true,
+  "estoque-ok": false,
+  "archive": true,
+  "turno": false,
+  "log-ok": true,
+  "equipe": true,
+  "archive-ok": true,
+  "licenca-ok": true
+}

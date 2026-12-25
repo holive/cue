@@ -1,0 +1,6 @@
+{"id":"covered","checks":false,"tokens":950,"decision":"invite_solMedium","ms":4773}
+{"id":"covered","checks":true,"tokens":1044,"decision":"wait","ms":3955}
+{"id":"delivery","checks":true,"tokens":1036,"decision":"invite_solLow","ms":4331}
+{"id":"delivery","checks":false,"tokens":883,"decision":"invite_solLow","ms":4345}
+{"id":"deposit","checks":false,"tokens":892,"decision":"invite_solLow","ms":5002}
+{"id":"deposit","checks":true,"tokens":1060,"decision":"invite_solLow","ms":4960}
