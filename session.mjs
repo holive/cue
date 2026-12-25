@@ -1,5 +1,5 @@
 import { Anticipation } from './anticipation.mjs';
-import { audience, checkout } from './solo-replay.mjs';
+import { audience, checkout, cutover } from './solo-replay.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { monitorModel, lunaEffort, tiers, reviewDrops } from './luna.mjs';
 import { folders, select, createRetriever } from './knowledge.mjs';
@@ -12,7 +12,7 @@ import { lines, modes } from './public/data.js';
 
 export const script = lines.map(line => line[2].replaceAll('*', ''));
 export const correction = ['We need everything Friday.', 'What is due Friday?', 'Only the trial is due Friday.'];
-const soloScripts = new Map([['solo-peak',audience],['solo-demo',checkout]]);
+const soloScripts = new Map([['solo-cutover',cutover],['solo-peak',audience],['solo-demo',checkout]]);
 
 // Resolve a quote only against the speech window that supplied it.
 // A repeat on both inputs makes the channel ambiguous.

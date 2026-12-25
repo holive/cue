@@ -23,7 +23,7 @@ The app uses B plus an instruction to classify without solving the problem. The 
 
 D restricts choices during holds, so it cannot dismiss a hypothesis there. Compare D with C on held cases. Outside a hold their prompts are identical and differences reflect run variation.
 
-[Cases](monitor-cases.mjs) pair 20 scenarios in two languages. They include fixed snapshots from both Solo replays and new examples. Each starts from its specified hold state, up to five speech segments and fixed memory. The model never receives case names, expected behavior, variant names or later speech. Snapshots isolate decisions and do not reconstruct the exact memory of a previous live session. First position rotates across cases and rounds.
+[Cases](monitor-cases.mjs) pair 20 scenarios in two languages. They include fixed snapshots from the peak audience and duplicate orders replays and new examples. Each starts from its specified hold state, up to five speech segments and fixed memory. The model never receives case names, expected behavior, variant names or later speech. Snapshots isolate decisions and do not reconstruct the exact memory of a previous live session. First position rotates across cases and rounds.
 
 ## Read the results
 

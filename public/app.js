@@ -1,6 +1,6 @@
 import { Microphone } from './mic.js';
 import { SessionClock } from './clock.js';
-import { soloReplays, replayChecks, replayOutcome } from './replays.js';
+import { defaultSoloReplay, soloReplays, replayChecks, replayOutcome } from './replays.js';
 let live=null;
 import { topics, lines, bases, referenceIndex, modes } from "./data.js";
 const $=id=>document.getElementById(id);
@@ -339,7 +339,7 @@ $('listenNow').onclick=()=>startLive('live',$('homeLanguage').value,true);
 $('localStart').onclick=()=>startLive('live',$('homeLanguage').value,false);
 $('replays').onclick=()=>{
  $('live').click();
- $('input').value='solo-peak';
+ $('input').value=defaultSoloReplay;
  $('language').value=$('homeLanguage').value;
  $('input').onchange();
 };
@@ -705,11 +705,11 @@ $('replyNow').onclick=()=>{
 };
 
 $('live').onclick=()=>{
- modal('Start a session','<label class="setting">Mode<select id="profile"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label><p id="profileHint"></p><label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="solo-peak">Replay demo lines</option><option value="solo-demo">Replay demo live</option><option value="script">Replay team handoff</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
+ modal('Start a session','<label class="setting">Mode<select id="profile"><option value="solo">Solo</option><option value="conversation">Conversation</option></select></label><p id="profileHint"></p><label class="setting">Input<select id="input"><option value="live">Live microphone</option><option value="solo-cutover">Replay demo lines</option><option value="solo-peak">Replay peak audience</option><option value="solo-demo">Replay demo live</option><option value="script">Replay team handoff</option><option value="correction">Replay Friday correction</option></select></label><label class="setting">Speech<select id="language"><option value="auto">Auto</option><option value="pt">Português (Brasil)</option><option value="en">English</option></select></label><p>Recent text, conversation memory, directions, matching excerpts and draft replies go to OpenAI through your ChatGPT sign-in. Usage limits apply. Audio stays on this Mac.</p><div class="launch"><button id="begin" class="dark">Start with Codex</button><button id="localOnly" class="bare">Transcript only</button></div>');
  const profile=$('profile'),input=$('input');
  profile.onchange=()=>{
   if(profile.value==='conversation'&&soloReplays[input.value])input.value='script';
-  if(profile.value==='solo'&&['script','correction'].includes(input.value))input.value='solo-peak';
+  if(profile.value==='solo'&&['script','correction'].includes(input.value))input.value=defaultSoloReplay;
   const replay=soloReplays[input.value];
   $('profileHint').textContent=replay
    ? replay.hint+' No microphone. Auto plays English. Choose Português for Brazilian Portuguese.'

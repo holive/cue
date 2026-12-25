@@ -127,16 +127,17 @@ Select **Local · trial**. Cue reads text and Markdown files directly in that fo
 
 ## Replays and checks
 
-Open **Replay options** to start with the Solo coding session. All four replays use scripted text, so you can run them without a microphone or Whisper. **Start with Codex** generates replies using your subscription. **Transcript only** plays the script locally without replies.
+Open **Replay options** to start with the catalog cutover in Solo. All five replays use scripted text, so you can run them without a microphone or Whisper. **Start with Codex** generates replies using your subscription. **Transcript only** plays the script locally without replies.
 
 | Input | What to watch for |
 | --- | --- |
-| **Replay demo lines** (default) | Solo, 15 lines. A programmer debugs a JavaScript audience report. Can Cue spot a flawed AI suggestion, help with syntax and remember the tie rule after a correction? |
+| **Replay demo lines** (default) | Solo, 11 lines. Decide whether to switch a client’s search index. Watch for useful challenges before the manager asks, restraint during corrections and a final recommendation you can say aloud. |
+| **Replay peak audience** | Solo, 15 lines. A programmer debugs a JavaScript audience report. Can Cue spot a flawed AI suggestion, help with syntax and remember the tie rule after a correction? |
 | **Replay demo live** | Solo, five lines. The original checkout bug goes from a suspected double click to a PostgreSQL race and a request for a deterministic regression test. |
 | **Replay team handoff** | Conversation, 16 lines. The original handoff replay. Does Cue distinguish readiness from approval and check whether the delay actually fell? |
 | **Replay Friday correction** | Conversation, three lines. Only the trial is due Friday. Check whether later advice reflects the correction. |
 
-For both Solo replays, **Auto** and **English** play English. Choose **Português (Brasil)** for Brazilian Portuguese. Each numbered line appears about eight seconds after the previous decision finishes, including silent turns. The Conversation scripts run in English every eight seconds, even while Cue is thinking. You can pause, resume or exit focus to use **Next line**.
+For all three Solo replays, **Auto** and **English** play English. Choose **Português (Brasil)** for Brazilian Portuguese. Each numbered line appears about eight seconds after the previous decision finishes, including silent turns. The Conversation scripts run in English every eight seconds, even while Cue is thinking. You can pause, resume or exit focus to use **Next line**.
 
 For a comparison, keep **General** and let each Solo script run automatically with Codex. After the last decision, open **Session → Replay checks**. Review the [coding checkpoints](../evals/solo.md) before ending the session. The browser counts replies, interruptions, wait time and tokens without an extra model call. It clears the results at End.
 

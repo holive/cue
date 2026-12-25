@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session, script } from '../session.mjs';
-import { audience, checkout } from '../solo-replay.mjs';
-import { replayChecks, replayOutcome, soloReplays } from '../public/replays.js';
+import { audience, checkout, cutover } from '../solo-replay.mjs';
+import { defaultSoloReplay, replayChecks, replayOutcome, soloReplays } from '../public/replays.js';
 
-test('both coding replays match their checkpoints in either language and Auto selects English', () => {
-  for (const [input,source] of [['solo-peak',audience],['solo-demo',checkout]]) {
+test('all Solo replays match their checkpoints in either language and Auto selects English', () => {
+  for (const [input,source] of [['solo-cutover',cutover],['solo-peak',audience],['solo-demo',checkout]]) {
     const {turns}=soloReplays[input];
     for (const language of ['en','pt','auto']) {
       const events=[];
@@ -51,15 +51,18 @@ test('a missing engine reports a failure and keeps the script available',()=>{
   s.end();
 });
 
-test('the audience replay uses normal Solo windows and sends no future lines or scoring hints',async t=>{
+for(const [input,source,holds,waits] of [
+  ['solo-peak',audience,[1,6,11],[2,7,12]],
+  ['solo-cutover',cutover,[1,6,10],[2]]
+])test(input+' uses normal Solo windows and sends no future lines or scoring hints',async t=>{
   const monitors=[],answers=[];
   const engine={
     ready:async()=>'fixture',
     decide:async(stage,context)=>{
       assert.equal(stage,'monitor');
       monitors.push(context);
-      return [1,6,11].includes(monitors.length)?'hold':
-        [2,7,12].includes(monitors.length)?'wait':'respond_solMedium';
+      return holds.includes(monitors.length)?'hold':
+        waits.includes(monitors.length)?'wait':'respond_solMedium';
     },
     ask:async context=>{
       answers.push(context);
@@ -69,23 +72,23 @@ test('the audience replay uses normal Solo windows and sends no future lines or 
   let idle;
   const s=new Session(e=>{if(e.type==='idle')idle()},{engine,delay:0,interval:0});
   t.after(()=>s.end());
-  s.receive({type:'start',input:'solo-peak',language:'en',advice:true});
-  for(let i=0;i<audience.en.length;i++){
+  s.receive({type:'start',input,language:'en',advice:true});
+  for(let i=0;i<source.en.length;i++){
     const previous=answers.length;
     await new Promise(resolve=>{idle=resolve;s.receive({type:'next'})});
-    const spoken=audience.en.slice(0,i+1);
+    const spoken=source.en.slice(0,i+1);
     assert.deepEqual(monitors[i].recent,spoken.slice(-5));
     const answered=answers.length>previous;
-    assert.equal(answered,![1,2,6,7,11,12].includes(i+1));
+    assert.equal(answered,![...holds,...waits].includes(i+1));
     if(answered)assert.deepEqual(answers.at(-1).recent,spoken.slice(-12));
     for(const context of answered?[monitors[i],answers.at(-1)]:[monitors[i]]){
       assert.equal(context.control.profile,'solo');
       assert.ok(!('turns' in context || 'replay' in context));
-      for(const line of audience.en.slice(i+1))assert.ok(!JSON.stringify(context).includes(line));
+      for(const line of source.en.slice(i+1))assert.ok(!JSON.stringify(context).includes(line));
     }
   }
   assert.ok(monitors[2].control.holding);
-  assert.equal(answers.length,9);
+  assert.equal(answers.length,source.en.length-holds.length-waits.length);
 });
 
 test('replay checks separate missed questions, interruptions, and volunteered advice',()=>{
@@ -169,4 +172,37 @@ test('the reference cases distinguish a half-open boundary, overlapping tabs and
   const tabs=[['Ana',1,9],['Ana',3,5],['Ben',6,7]];
   assert.deepEqual(trace(tabs),[2,6]);
   assert.deepEqual(trace([...tabs,['Cy',8,10]]),[2,6]);
+});
+
+test('the default cutover distinguishes questions, holds and chances to intervene',()=>{
+  assert.equal(defaultSoloReplay,'solo-cutover');
+  const {turns}=soloReplays[defaultSoloReplay];
+  assert.deepEqual(turns,['hold','hold','ask','open','ask','hold','ask','ask','open','hold','ask']);
+  const result=replayChecks(turns,turns.map((turn,i)=>({line:i+1,seconds:turn==='hold'?null:2})));
+  assert.equal(result.answered,'5 / 5');
+  assert.equal(result.interrupted,'0 / 4');
+  assert.equal(result.offered,'4, 9');
+  for(const script of [cutover.en,cutover.pt]){
+    assert.match(script[0],/60/);
+    assert.match(script[6],/1[.,]800.*50.*40/);
+    assert.match(script[10],/delete|exclus/i);
+  }
+});
+
+test('cutover answer key distinguishes batch age, queue drain and future arrival delay',()=>{
+  // Advance a second at a time, independent of the closed-form drain calculation.
+  function simulate(backlog,incoming,capacity){
+    let seconds=0;
+    while(backlog>0 && seconds<=200){
+      if(backlog>60*capacity)return {firstOverLimit:seconds};
+      backlog=Math.max(0,backlog+incoming-capacity);
+      seconds++;
+    }
+    return {empty:seconds};
+  }
+  assert.deepEqual(simulate(12000,400,600),{empty:60});
+  assert.equal(35+12000/600,55);
+  assert.deepEqual(simulate(1800,50,40),{firstOverLimit:61});
+  assert.deepEqual(simulate(1800,50,60),{empty:180});
+  assert.equal(20+1800/60,50);
 });

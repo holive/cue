@@ -1,6 +1,12 @@
 // Browser-only checkpoints. Never send expected behavior to the models.
 // "open" marks a statement worth challenging, even without a question.
+export const defaultSoloReplay = 'solo-cutover';
 export const soloReplays = {
+  [defaultSoloReplay]: {
+    name: 'Catalog cutover',
+    hint: 'A programmer weighs a client’s search launch in 11 scripted lines.',
+    turns: ['hold','hold','ask','open','ask','hold','ask','ask','open','hold','ask']
+  },
   'solo-peak': {
     name: 'Peak audience',
     hint: 'A programmer debugs a JavaScript audience report in 15 scripted lines.',

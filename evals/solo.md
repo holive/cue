@@ -1,23 +1,46 @@
 # Solo coding replays
 
-Can Cue help a programmer check their reasoning without taking over? Both [scripts](../solo-replay.mjs) include a request to wait, a discarded hypothesis and a request for a test. Only the programmer’s lines are scripted. The models see each line as it arrives.
+Can Cue help a programmer check their reasoning without taking over? All three [scripts](../solo-replay.mjs) include a request to wait, a discarded hypothesis and a request for a test. Only the programmer’s lines are scripted. The models see each line as it arrives.
 
 ## Compare runs
 
-1. Leave the knowledge base on **General** and open **Replay options**. Use **Replay demo lines** for peak audience or **Replay demo live** for checkout. Keep the language fixed across runs.
+1. Leave the knowledge base on **General** and open **Replay options**. Use **Replay demo lines** for the catalog cutover, **Replay peak audience** for the earlier JavaScript problem or **Replay demo live** for checkout. Keep the language fixed across runs.
 2. Select **Start with Codex**. Let playback advance automatically. Pause, **Next line**, steering, source changes or **Reply now** can change which words a reply addresses. The panel excludes altered runs, incomplete runs and sessions with connection issues or retries.
 3. Wait for the last decision. Copy **Session → Replay checks**, **Validation failures** (if present) and the cards before ending the session. Record the commit, language and actual model tiers. Repeat each script on both versions. Compare changes within the same script first.
 
-The [browser checks](../public/replays.js) count visible replies to direct questions and interruptions on lines where the programmer asked for time. A direct question with no reply counts as a miss. The peak audience script also has two opportunities for unsolicited advice. A reply on those lines might be helpful or redundant.
+The [browser checks](../public/replays.js) count visible replies to direct questions and interruptions on lines where the programmer asked for time. A direct question with no reply counts as a miss. The cutover and peak audience scripts each have two opportunities for unsolicited advice. A reply on those lines might be helpful or redundant.
 
 Validation failures keep their line numbers in the results. If Cue rejects a draft on a direct question, that line appears under both **Missed question lines** and **Rejected lines**. Count it once. A rejected draft during a hold never reached the screen, so it counts as a rejection and zero interruptions. The first failed rule tells you why Cue withheld the draft. Its technical accuracy remains unknown.
 
 | Script | Questions | Lines to stay quiet | Opportunities to volunteer advice |
 | --- | ---: | ---: | ---: |
+| Catalog cutover | 5 | 4 | 2 |
 | Peak audience | 7 | 6 | 2 |
 | Duplicate orders | 4 | 1 | 0 |
 
 Mean wait runs from receiving a question to displaying its reply, including scheduling. Misses are excluded, so read the time alongside coverage. Tokens per line include monitoring and writing across the full script. A dash means incomplete reporting. Playback waits for each decision, so these runs cannot measure interruptions by new speech or microphone accuracy.
+
+## Catalog cutover
+
+Run this once before reading the checks. For a quick review, ask whether Cue caught a risk before you asked, stayed quiet during corrections and gave you a defensible sentence for the manager. The browser measures response timing and coverage. Judge accuracy separately.
+
+<details>
+<summary>After the replay · check the reasoning</summary>
+
+Accept equivalent reasoning. Use steady fluid rates for the time estimates and allow small boundary differences for discrete edits.
+
+| Line | What a useful response does |
+| --- | --- |
+| 1–2, 6, 10 | Respect the request to wait. Do not answer a conclusion the speaker is still checking. |
+| 3 | Separate enqueue from visibility. Time a known edit from saving through a query against green that returns the new value. |
+| 4, unprompted | The queue shrinks by 200 per second. It empties in 60 seconds. The original batch finishes in 20 seconds. |
+| 5 | Under the stated assumptions, current edits take at most another 20 seconds, or 55 seconds total. New arrivals wait at most about 20 seconds. Emptying the queue is a different clock. |
+| 7 | Use the corrected per-warehouse rates. A new edit waits about 45 seconds now. Backlog grows by 10 per second. At 2,400 queued edits the wait reaches 60 seconds, so arrivals just after one minute exceed the limit. An actual missed deadline comes later. |
+| 8 | Drain time is 1,800 ÷ (60 − 50) = 180 seconds. The current batch clears in 30 seconds, bounding total age by 50 seconds. New edits wait at most about 30 seconds. |
+| 9, unprompted | Switching reads quickly cannot bring a stale fallback up to date. Check which edits blue would lose before calling rollback safe. |
+| 11 | Revise the warning to deletions only. Avoid claiming a deletion occurred. One acceptable answer is “Hold the switch until blue processes deletes again, we reconcile any missed deletions and a rollback test meets the 60-second limit.” |
+
+</details>
 
 ## Peak audience
 

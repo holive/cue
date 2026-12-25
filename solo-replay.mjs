@@ -55,3 +55,33 @@ export const audience = {
     'Só mais uma coisa. Como eu confiro os dois valores de retorno em centenas de entradas aleatórias pequenas sem implementar o mesmo algoritmo de novo?'
   ]
 };
+
+// A launch decision. Reveal the corrected architecture only when it is spoken.
+export const cutover = {
+  en: [
+    'I’m about to tell my manager whether we can switch a client’s catalog search from blue to green. Every edit, including a deletion, has to show up in search within 60 seconds of saving, even during rollback. Let me finish reading the runbook first.',
+    'Green shows zero consumer lag. I think that clears us to switch. Hang on, I’m checking what that graph actually measures.',
+    'We commit the offset as soon as an edit enters the indexing queue. Can I use that zero to sign off? Give me one check I can run before the call.',
+    'There are 12,000 edits waiting. For now I’m modeling one FIFO queue. We make 600 edits searchable per second and another 400 arrive per second. At those steady rates I get 20 seconds to empty it.',
+    'The oldest pending edit is 35 seconds old. Assume those rates hold and there’s no other delay. Could every edit still meet the 60-second promise? Walk me through the bounds briefly.',
+    'Wait, that diagram is out of date. We actually have a separate FIFO queue per warehouse. Let me pull up the client’s busiest one.',
+    'This queue has 1,800 edits waiting. It gets 50 per second and finishes 40 per second. At steady rates, roughly when will a newly arriving edit first face more than 60 seconds of waiting?',
+    'We can raise that queue to 60 per second immediately. Its oldest pending edit is 20 seconds old. From the same starting backlog, how long to catch up, and would we have to wait that long for an edit to be searchable?',
+    'We’ve applied the change and verified every green queue under load. Blue stopped receiving edits when we started the migration, but flipping the read alias back takes a second. I’m marking rollback as safe.',
+    'Hold on. I was looking at the wrong switch. Blue is still receiving updates. Let me check the event types before you answer.',
+    'Blue gets every create and update, but the delete handler has been off for two hours. We haven’t checked whether anyone deleted anything. Give me one sentence for my manager. Do we switch now, and what would change your answer?'
+  ],
+  pt: [
+    'Vou dizer ao meu gerente se já dá pra trocar a busca do catálogo de um cliente do índice azul pro verde. Toda alteração, inclusive exclusão, tem que aparecer na busca em até 60 segundos depois de salvar, mesmo se a gente voltar pro azul. Espera eu terminar de ler o plano.',
+    'O painel do verde mostra atraso zero no consumidor. Acho que já dá pra virar a chave. Peraí, deixa eu conferir o que esse gráfico mede.',
+    'A gente confirma o offset assim que a alteração entra na fila de indexação. Posso liberar a troca com base nesse zero? Me dá um teste pra fazer antes da reunião.',
+    'Tem 12 mil alterações na fila. Por enquanto estou considerando uma fila FIFO só. A busca passa a refletir 600 alterações por segundo e entram mais 400 por segundo. Mantendo esse ritmo, fiz a conta e em 20 segundos a fila zera.',
+    'A alteração mais antiga na fila está esperando há 35 segundos. Com essas taxas constantes e sem outro atraso, ainda dá pra cumprir os 60 segundos pra todas? Me explica rapidinho o pior caso.',
+    'Espera, esse desenho está desatualizado. Na verdade cada depósito tem sua própria fila FIFO. Deixa eu abrir a mais movimentada desse cliente.',
+    'Essa fila tem 1.800 alterações esperando. Entram 50 por segundo e saem 40 por segundo. Nesse ritmo, daqui a quanto tempo uma alteração nova vai pegar uma espera de mais de 60 segundos?',
+    'Dá pra aumentar a saída dessa fila pra 60 por segundo agora. A alteração mais antiga está esperando há 20 segundos. Partindo da mesma fila inicial, quanto tempo leva pra zerar? Uma alteração teria que esperar tudo isso pra aparecer na busca?',
+    'Já aplicamos a mudança e verificamos todas as filas do verde sob carga. O azul parou de receber alterações quando começamos a migração, mas voltar a leitura pro azul leva um segundo. Vou marcar o plano de volta como seguro.',
+    'Peraí, olhei a configuração errada. O azul ainda recebe atualizações. Deixa eu conferir os tipos de evento antes de você responder.',
+    'O azul recebe todas as inclusões e atualizações, mas o processamento das exclusões está desligado há duas horas. Ninguém conferiu se houve alguma exclusão. Me dá uma frase pro meu gerente. A gente faz a troca agora? O que mudaria sua recomendação?'
+  ]
+};
