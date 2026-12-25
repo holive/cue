@@ -200,6 +200,7 @@ export class Session {
       const model=await this.engine.ready();
       if(this.closed || id!==this.connectionId)return;
       this.connected=true;
+      if(this.queueStart!=null)this.readyWait=performance.now()-this.queueStart;
       this.send({type:'status',text:model,model,monitor:monitorModel,lunaEffort});
       this.schedule();
     } catch(error) {
@@ -254,7 +255,10 @@ export class Session {
     if(this.settled || this.paused || !this.recent.length) return;
     // Count time spent connecting or finishing the previous turn toward this burst.
     this.queuedAt ??= this.activity;
-    this.queueStart ??= performance.now();
+    if(this.queueStart==null){
+      this.queueStart=performance.now();
+      this.readyWait=0;
+    }
     this.lastInput=this.activity;
     this.schedule();
   }
@@ -274,6 +278,8 @@ export class Session {
     const delay=active?1800:(this.services.delay ?? 1800);
     const debounce=this.requested?0:Math.min(this.lastInput+delay,this.queuedAt+6000)-now;
     const wait=Math.max(debounce,this.nextTime-now,0);
+    if(soloScripts.has(this.input))this.gate={plannedMs:wait,
+      gate:wait===0?'none':wait>debounce?'cooldown':'debounce'};
     this.send({type:'queued',wait});
     this.timer=setTimeout(()=>this.run(),wait);
   }
@@ -408,21 +414,34 @@ export class Session {
     for(;;){
       signal.throwIfAborted();
       this.send({type:'thinking',stage,tier,...route,...(tier && job.selected?{selected:job.selected}:{})});
+      const attempt=job.trace && {stage,...route};
+      if(attempt)job.trace.calls.push(attempt);
+      const report=attempt?(tokens,details)=>{
+        // Never include text, raw protocol events, or IDs in the trace.
+        for(const key of ['inputTokens','cachedInputTokens','outputTokens','reasoningOutputTokens']){
+          if(Number.isSafeInteger(details?.[key]))attempt[key]=details[key];
+        }
+        usage(tokens,details);
+      }:usage;
       const start=performance.now();
       try {
         const result=stage==='answer'
-          ? await this.engine.ask(context,signal,usage,tier,job.primary)
-          : await this.engine.decide(stage,context,signal,usage);
+          ? await this.engine.ask(context,signal,report,tier,job.primary,attempt)
+          : await this.engine.decide(stage,context,signal,report,attempt);
         signal.throwIfAborted();
         return result;
       } catch(error){
         if(signal.aborted || !error.transient || job.retried)throw error;
         job.retried=true;
       } finally {
-        if(!this.closed)this.send({type:'timing',stage,ms:performance.now()-start});
+        const ms=performance.now()-start;
+        if(attempt)attempt.ms=ms;
+        if(!this.closed)this.send({type:'timing',stage,ms});
       }
       this.send({type:'retry',text:'Temporary failure. Retrying once…'});
+      const retry=performance.now();
       await sleep(this.services.backoff ?? 3000,undefined,{signal});
+      if(attempt)attempt.retryWaitMs=performance.now()-retry;
     }
   }
 
@@ -450,7 +469,8 @@ export class Session {
   }
 
   async run() {
-    if(this.queueStart!=null)this.send({type:'timing',stage:'queue',ms:performance.now()-this.queueStart});
+    const queueMs=this.queueStart==null?null:performance.now()-this.queueStart;
+    if(queueMs!=null)this.send({type:'timing',stage:'queue',ms:queueMs});
     this.queuedAt=this.queueStart=null;
     const [previous]=this.jobs;
     const job=new AbortController();
@@ -459,6 +479,8 @@ export class Session {
     // Replay engines can retain their historical complete-card contract.
     job.primary=job.automatic && typeof this.engine.detail==='function';
     job.start=performance.now();
+    if(soloScripts.has(this.input) && queueMs!=null && !this.requested)
+      job.trace={line:this.segments,queueMs,readyWaitMs:this.readyWait,...this.gate,calls:[]};
     job.done=new Promise(resolve=>{job.finish=resolve});
     this.jobs.add(job);
     if(previous?.stage==='monitor'){
@@ -516,7 +538,7 @@ export class Session {
         if(this.control.holding || (!directed && decision!=='invite')){
           if(this.anticipation?.item && covered>this.anticipation.item.revision)this.anticipation.cancel();
           this.settled=covered===this.revision;
-          this.send({type:'wait'});
+          this.decision(job,{type:'wait'});
           return;
         }
       }
@@ -567,19 +589,27 @@ export class Session {
     }
   }
 
+  decision(job,event){
+    if(job.trace)event.trace={...job.trace,workMs:performance.now()-job.start};
+    this.send(event);
+  }
+
   // Share the evidence, freshness and history gates with replay experiments.
   async publish(job,snapshot,tier,requested,result,validated) {
     const {revision:covered,profile}=snapshot;
     const solo=profile==='solo';
+    const start=job.trace && performance.now();
     try {
       validated??=(this.services.validate??validate)(result,snapshot,{primary:job.primary});
     } catch(error) {
       // Later speech can arrive while the writer is working. Attribute a
       // failure to the last segment it received and never forward raw errors.
       const reason=error instanceof ReplyValidationError?error.message:'Unexpected validation error';
-      this.send({type:'rejected',segment:snapshot.segment,reason});
+      if(job.trace)job.trace.validationMs=performance.now()-start;
+      this.decision(job,{type:'rejected',segment:snapshot.segment,reason});
       return;
     }
+    if(job.trace)job.trace.validationMs=performance.now()-start;
     const {facts,open,card}=validated;
     const {prior}=this.memory;
     if(card && (requested || !prior.includes(card.title))) {
@@ -592,7 +622,7 @@ export class Session {
       const {channels}=snapshot.context;
       if(channels)card.channel=channelOf(card.evidence,snapshot.recent,channels);
       const detailId=job.primary?this.rememberDetail(card,snapshot.recent,tier,channels):undefined;
-      this.send({type:'advice',card,detailId,...(job.early?{early:true}:{}),...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
+      this.decision(job,{type:'advice',card,detailId,...(job.early?{early:true}:{}),...tiers[tier],version:this.version??0,elapsed:performance.now()-job.start});
       // A review approves the card for display. Its older snapshot can
       // miss a correction, so only refresh Conversation facts when current.
       const {title,body,alternatives,why}=card;
@@ -600,7 +630,7 @@ export class Session {
       this.memory={...this.memory,...(solo||covered===this.revision?{facts,open}:{}),
         prior:[...prior,title].slice(-8),lastReply};
     } else {
-      this.send({type:'quiet',duplicate:!!card});
+      this.decision(job,{type:'quiet',duplicate:!!card});
       if(covered===this.revision)this.memory={...this.memory,facts,open,prior};
     }
     if(covered===this.revision)this.settled=true;

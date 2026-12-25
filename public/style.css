@@ -454,6 +454,7 @@ input[type=range]{width:100%}
 #replyNow{margin-top:12px}
 /* Session diagnostics */
 #stats{font-variant-numeric:tabular-nums}
+#latencyReport{display:block;width:100%;margin-bottom:16px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:var(--control);font:0.82rem/1.5 monospace;resize:vertical}
 #sources{width:100%;min-height:46px;border-radius:12px;text-align:left}
 #sources span{margin-left:auto;color:var(--blue);max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stats h3{margin:26px 0 12px}

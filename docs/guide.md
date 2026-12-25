@@ -209,6 +209,7 @@ Open **Session** for the latest decision and any recent issue. The clock starts 
 | Panel | What it measures |
 | --- | --- |
 | **Replay checks** | Which Solo questions received a reply, which lines had rejected drafts, interruptions, unsolicited replies, mean wait and tokens per line. Rejected drafts count as undelivered. |
+| **Replay latency** | Automatic Solo replays with Codex on General. See which question took longest and how much time scheduling, Luna and writing took on average for answered questions. **Copy timings** includes all measured lines, even silent ones. |
 | **Validation failures** | The first failed rule for each of the last 20 rejections. The line (or microphone segment) is the last one the writer received, even if someone spoke again while it was answering. The panel shows field names and limits without copying the draft or speech. |
 | **Recent activity** | Up to eight timestamped outcomes and retries, without speech or reply text. |
 | **Reply decisions** | Luna waits, silent replies, duplicates, stale drafts and validation failures. Last and average times cover the first model call through display for shown replies. They exclude capture, transcription and scheduling. |
@@ -219,6 +220,11 @@ Open **Session** for the latest decision and any recent issue. The clock starts 
 | **Models and usage** | Luna’s effort, the last reply effort, reply attempts per tier and token reports. Optional detail attempts and tokens have separate counts and contribute to total usage. A missing report leaves usage unknown. |
 | **Token cache by model** | Input, cached input, cached share, output and reasoning by model. Cached share divides total cached input by total input across complete reports and all effort levels. Reports with totals alone still count toward overall usage. A dash means unavailable or no denominator. |
 | **Input and reliability** | Active sessions across the server. Other counts belong to this tab and reset at End. Separate microphone and tab durations include silence sent to the local server. The echo count estimates skipped mic copies. |
+
+For a latency trace, let the replay finish its last decision without intervening. Open **Session → Replay latency → Copy timings** before ending the session. The trace stays in this tab and excludes speech, replies, prompts and identifiers. It requires no additional model calls.
+
+- **Line times** are in milliseconds. Total runs from browser receipt of a line through the reply’s DOM update or silent decision. It excludes the eight-second reading break, microphone capture, transcription and display paint. Queue includes any wait for Codex to become ready and the remaining scheduled delay (debounce or cooldown). Work includes calls, retry waits and validation on the server. UI measures browser handling of the result. These intervals use independent clocks and may differ slightly from the total.
+- **Call times** separate readiness, login and thread setup. The acknowledgement, first assistant text, full message and turn completion are cumulative offsets from sending the turn. Don’t add them together. First text includes network and service delays and can include reasoning. A dash means the event or count was unavailable. Cached and reasoning tokens are already part of input and output, respectively.
 
 A temporary disconnect, timeout or supported server failure gets one retry per cycle. A failed review retries only the review. Authentication, quota and policy failures don’t trigger a turn retry. Higher effort and reviews can increase latency and usage. Reported tokens and cache shares can’t tell you what you were charged or how much quota remains.
 

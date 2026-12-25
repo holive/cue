@@ -13,6 +13,7 @@ const files = new Map([
   ['app.js', 'text/javascript; charset=utf-8'],
   ['clock.js', 'text/javascript; charset=utf-8'],
   ['replays.js', 'text/javascript; charset=utf-8'],
+  ['latency.js', 'text/javascript; charset=utf-8'],
   ['data.js', 'text/javascript; charset=utf-8'],
   ['OFL.txt', 'text/plain; charset=utf-8'],
   ['DMSans_400Regular.ttf', 'font/ttf'],

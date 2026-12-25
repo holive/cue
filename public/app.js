@@ -1,4 +1,5 @@
 import { Microphone } from './mic.js';
+import { latencyReport } from './latency.js';
 import { SessionClock } from './clock.js';
 import { defaultSoloReplay, soloReplays, replayChecks, replayOutcome } from './replays.js';
 let live=null;
@@ -605,6 +606,25 @@ function renderDiagnostics(){
   const hint=checks.querySelector('p');
   if(hint.textContent!==note)hint.textContent=note;
  }
+ const report=$('latencyReport');
+ if(report){
+  const button=$('copyLatency');
+  const invalid=live.manual||base!==0;
+  const count=d.traces.length;
+  $('latencyHint').textContent=invalid?'Run automatically on General for per-line timings.':
+   !count?'Waiting for a decision.':
+   count+' of '+live.replay.turns.length+' decisions. Means cover answered questions. Indented times are part of each call.';
+  button.disabled=invalid||!count;
+  $('latencyData').hidden=button.disabled;
+  if(!button.disabled && report.count!==count){
+   const {rows,text}=latencyReport(live.replay.name,live.replay.turns,d.traces);
+   report.count=count;
+   report.value=text;
+   $('copyStatus').textContent='';
+   $('latencySummary').innerHTML=rows.map(([label,value])=>
+    '<div><dt>'+escapeText(label)+'</dt><dd>'+escapeText(value)+'</dd></div>').join('');
+  }
+ }
  const panel=$('stats');
  panel.querySelectorAll('[data-stat]').forEach(node=>{
   const value=String(values[node.dataset.stat]??'');
@@ -673,6 +693,15 @@ $('diagnostics').onclick=()=>{
    ...(live.replay.turns.includes('open')?{offered:'Unprompted reply lines'}:{}),rejectedLines:'Rejected lines',questionTime:'Mean wait for an answer',
    tokensPerLine:'Tokens per scripted line'
   })}<p></p></details>`:''}
+  ${live.replay&&live.advice?`<details><summary>Replay latency</summary>
+   <p id="latencyHint"></p>
+   <div id="latencyData" hidden>
+    <dl id="latencySummary"></dl>
+    <button id="copyLatency">Copy timings</button> <span id="copyStatus" role="status"></span>
+    <p>Includes every measured line and model call. No transcript or reply text.</p>
+    <textarea id="latencyReport" aria-label="Per-line timings in milliseconds" readonly wrap="off" rows="6"></textarea>
+   </div>
+  </details>`:''}
   <details id="validationFailures" hidden ${mic?'':'open'}><summary>Validation failures · <span data-stat="rejected"></span></summary>
    <dl></dl><p hidden>Showing the last 20 failures.</p>
   </details>
@@ -693,6 +722,17 @@ $('diagnostics').onclick=()=>{
   ${group('Input and reliability',{profile:'Mode',input:'Input',capture:mic?'Microphone':'Lines played',...(mic?{audio:'Mic audio sent locally',...(live.profile==='conversation'?{tabAudio:'Tab audio sent locally',echoes:'Likely mic echoes skipped'}:{}),gaps:'Audio gaps',filtered:'Non-speech clips skipped'}:{}),recent:'Last transcript at',retries:'Retries scheduled',errors:'Issues',sessions:'Active sessions on server'})}
   <details id="activityGroup"><summary>Recent activity</summary><ol id="activity"></ol></details>
  </div>`);
+ if($('copyLatency'))$('copyLatency').onclick=async()=>{
+  const report=$('latencyReport'),status=$('copyStatus');
+  try{
+   await navigator.clipboard.writeText(report.value);
+   status.textContent='Copied';
+  }catch{
+   report.focus();
+   report.select();
+   status.textContent='Timings selected. Copy with your keyboard.';
+  }
+ };
  $('sources').onclick=chooseBase;
 };
 $('keep').onclick=()=>send({type:'keep'});
@@ -767,7 +807,7 @@ function startLive(input,language,advice){
  stats.failures=[];
  stats.discards=Object.fromEntries(Object.keys(discardLabels).map(reason=>[reason,0]));
  const replay=soloReplays[input];
- if(replay&&advice)stats.outcomes=[];
+ if(replay&&advice){stats.outcomes=[];stats.traces=[]}
  const session=live={stats,profile,input,replay,advice,ws,clock:new SessionClock(),mic:new Microphone(),cards:new Map(),details:new Map(),sequence:0,transcript:[],status:'Connecting…',tokens:0,version:0,mode:-1,direction:''};
  for(const id of ['demo','mic','prev','speed','config','summary'])$(id).hidden=true;
  document.body.classList.add('meeting');
@@ -788,7 +828,8 @@ function startLive(input,language,advice){
  ws.onmessage=e=>{
   if(live!==session)return;
   // Stamp the transcript, cards and activity at receipt, even between repaints.
-  seconds=session.clock.seconds();
+  const received=performance.now();
+  seconds=session.clock.seconds(received);
   const msg=JSON.parse(e.data);
   if(['retry','gap'].includes(msg.type)||msg.failed){
    stats.errors++;
@@ -853,7 +894,7 @@ function startLive(input,language,advice){
     break;
    case 'complete':live.complete=true;clearInterval(live.timer);break;
    case 'final':
-    stats.segments++;stats.lastSegment=seconds;
+    stats.segments++;stats.lastSegment=seconds;stats.received=received;
     if(replay)appendScriptLine(msg.text);
     live.transcript.push([seconds,msg.text,msg.channel]);
     if(live.transcript.length>150)live.transcript.shift();
@@ -943,7 +984,13 @@ function startLive(input,language,advice){
   if(replay){
    if(advice&&!session.manual){
     const outcome=replayOutcome(msg,stats.segments,seconds-stats.lastSegment);
-    if(outcome)stats.outcomes.push(outcome);
+    if(outcome){
+     stats.outcomes.push(outcome);
+     if(msg.trace?.line===stats.segments){
+      const updated=performance.now();
+      stats.traces.push({...msg.trace,outcome:msg.type,totalMs:updated-stats.received,uiMs:updated-received});
+     }
+    }
    }
    clearTimeout(session.timer);
    // Leave room to read each response. A wait decision, missing model,
