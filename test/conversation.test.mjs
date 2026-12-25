@@ -327,3 +327,20 @@ test('review drops, exhausted checks and overflow stay distinct and never commit
     s.end();
   }
 });
+
+test('different decisions on one topic keep distinct replies, with suppression for a repeated title',async t=>{
+  const base='Can we restore this backup safely?';
+  const risk='The test database still uses the live mail service.';
+  const cards=[
+    {...suggestion(base),title:'Restore isolation',body:'Use a separate instance without access to the live database.'},
+    {...suggestion(risk),title:'Block outbound email',body:'Can the restored instance still deliver mail to customers?'}
+  ];
+  const {turn,events,answers}=conversation(t,()=> 'invite_solLow',
+    c=>({...quiet([]),card:cards[Number(c.recent.includes(risk))]}));
+  await turn(base);
+  await turn(risk);
+  await turn('Could it still send emails?');
+  assert.deepEqual(events.filter(e=>e.type==='advice').map(e=>e.card.body),cards.map(c=>c.body));
+  assert.deepEqual(answers.at(-1).memory.lastReply,{title:cards[1].title,body:cards[1].body});
+  assert.equal(events.find(e=>e.type==='quiet').duplicate,true);
+});

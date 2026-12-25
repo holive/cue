@@ -2,6 +2,8 @@
 
 **Keep A in production.** This is a benchmark for automatic Conversation only. The browser cannot enable the experimental services. Solo, manual replies, display, retrieval and production routing stay as they were. Nothing in the replay reads a microphone or selects a real project folder.
 
+**Step 3 compatibility.** The production app keeps A’s routing and now shows the body first. This controlled replay retains the Step 2 writer instructions for A, F and H, derives B and C from those same instructions, and still grades the title first. Use the [separate first-view check](../first-view/README.md) for the current prompt and browser presentation.
+
 ## First run
 
 Use Node 20+ from the repository root after `npm ci`. The following are offline.

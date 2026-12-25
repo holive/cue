@@ -71,7 +71,7 @@ Choose a mode before you start. Each session lets you opt into advice. The offli
 | **Pause** or **Resume** | Pause releases the microphone, discards unfinished audio and cancels pending work. Resume reacquires the microphone. Space toggles these outside controls. |
 | **End** | Clear the live transcript, session notes and bookmarks. Reload to return to Demo. |
 
-Replies appear in order. Scroll up to read an earlier one and Cue stops following new entries. Earlier replies and their original evidence stay visible until End, even if you switch sources.
+Replies appear in order. Scroll up to read an earlier one and Cue stops following new entries. Earlier replies and their original evidence remain available until End, even if you switch sources.
 
 ### Solo
 
@@ -83,9 +83,11 @@ Say “Wait, let me finish” or “Espera, deixa eu terminar” to hold replies
 
 Choose Conversation when others are present. Only the controls steer Cue. Speech supplies context, including when someone reads a ticket, quotes an instruction or makes a promise.
 
-Cue suggests wording under **You could say**. The microphone mixes voices, so Cue has no speaker labels. It should preserve named owners and avoid assuming a spoken “I” belongs to you. Check the wording before you use it.
+Cue shows one observation, answer or question first. It aims for 8–25 words and keeps important conditions or requested detail in view. Open **Why?** to see suggested wording, reasoning, an exact transcript quote and any supporting note. **Alternatives** offers two options with tradeoffs. Both dialogs use the original reply, so opening them makes no model call.
 
-Both modes follow the latest substantive speech in English or Brazilian Portuguese. Cue asks for one or two sentences of explanation in Conversation. **Why?** shows the reasoning and an exact transcript excerpt. **Alternatives** offers two options with tradeoffs.
+Use the bookmark to keep a reply in **Saved** for this session. Exit focus to open that list. Tab through the reply controls, press Enter to open a dialog and Escape to close it. Choose **Latest** to return to a new reply after scrolling back.
+
+Both modes follow the latest substantive speech in English or Brazilian Portuguese. The microphone mixes voices, so Cue has no speaker labels. It should preserve named owners and avoid assuming a spoken “I” belongs to you. Check the wording before you use it.
 
 For English, the prompts request [ASD-STE100 Simplified Technical English, Issue 9](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf), with targets of 20 words per instruction and 25 per descriptive sentence. For Portuguese, they request *linguagem simples*, with familiar words and direct sentences. These instructions apply across reply fields, including titles and suggested wording. Code identifiers and quoted text must stay exact. Cue validates transcript quotes but doesn’t check the full STE dictionary or writing rules.
 
@@ -122,7 +124,7 @@ For a comparison, keep **General** and let each Solo script run automatically wi
 - `node scripts/check-conversation.mjs` runs eight synthetic conversations and two draft reviews. It checks whether Cue speaks on the final turn. One case plays the first 14 team handoff lines in five groups and checks memory after each group. Others check for silence when both measures are covered and for a switch to billing when the topic changes.
 - `node scripts/check-conversation.mjs --quality` runs three conversations in English and Portuguese and two draft reviews. Check that the original speaker keeps the call and Joana keeps the measurement. In the database case, expect a reply, silence for a paraphrase, then advice about a new email risk. The script checks those decisions and reports sentence counts.
 
-The [evaluation history](../evals/README.md) includes the original cards, timing and token counts. Results vary between runs.
+The [first-view comparison](../evals/first-view/README.md) includes screenshots and an offline browser check. The [evaluation history](../evals/README.md) includes the original cards, timing and token counts. Results vary between runs.
 
 ## When to reply
 
@@ -174,7 +176,7 @@ Luna tracks the problem and the desired outcome separately, even when it waits o
 
 Each field accepts an exact quote of up to 160 characters from a new segment. Luna can update either quote after a correction or clear it when the topic changes. Invalid updates leave the previous quote in place. The quotes count as untrusted context. A card still needs evidence from recent speech.
 
-Luna sees up to two saved facts. Both Luna and the writer see the title and explanation of the last displayed reply, plus earlier titles. They should skip a repeated suggestion while allowing a new risk or deeper question. Waiting, silent answers and discarded drafts leave the last displayed reply in place. Only validated results that still match the current transcript can update Conversation facts, including silent results.
+Luna sees up to two saved facts. Both Luna and the writer see the title and body of the last displayed reply, plus earlier titles. They should skip a repeated suggestion while allowing a new risk or deeper question. Waiting, silent answers and discarded drafts leave the last displayed reply in place. Only validated results that still match the current transcript can update Conversation facts, including silent results.
 
 ## Diagnostics
 

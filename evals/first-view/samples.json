@@ -1,0 +1,304 @@
+[
+  {
+    "id": "delivery",
+    "tier": "solLow",
+    "context": {
+      "recent": [
+        "The implementation estimate is one week.",
+        "We can commit to delivery in two weeks, right?"
+      ],
+      "control": {
+        "direction": "",
+        "mode": "Direct reply",
+        "profile": "conversation",
+        "requested": false
+      },
+      "memory": {
+        "facts": [],
+        "open": [],
+        "prior": []
+      },
+      "excerpts": [],
+      "freshCount": 2
+    },
+    "before": {
+      "title": "Two weeks is a target, not yet a commitment",
+      "body": "Commit to two weeks only if the delivery schedule shows that all required work fits. The one-week estimate covers implementation, not necessarily testing, approvals, or release.",
+      "say": "Two weeks is a reasonable target if testing, approvals, and release fit. The implementation estimate alone does not confirm the delivery date.",
+      "why": "Check when each required step can start and finish. A one-week implementation can finish on time even if an approval or release delay prevents delivery.",
+      "evidence": "The implementation estimate is one week.",
+      "alternatives": [
+        "Give two weeks as a provisional target. This supports planning without promising a date.",
+        "Wait until the full schedule is confirmed. This gives a firmer date but delays the commitment."
+      ],
+      "reference": 0
+    },
+    "beforeTokens": 1723,
+    "after": {
+      "title": "Two-week delivery commitment",
+      "body": "Not yet. Implementation takes an estimated week. Can all required testing, approvals, and release work fit in the second week?",
+      "say": "What is the earliest available release date after testing and approvals?",
+      "why": "The implementation estimate does not show when the work can reach the recipient.",
+      "evidence": "The implementation estimate is one week.",
+      "alternatives": [
+        "Set two weeks as a target. This gives a planning date without a promise.",
+        "Confirm the release schedule before making a commitment. This delays the promise but gives a more reliable date."
+      ],
+      "reference": 0
+    },
+    "afterTokens": 1905
+  },
+  {
+    "id": "deposit",
+    "tier": "solLow",
+    "context": {
+      "recent": [
+        "O cliente quer fechar o pedido.",
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ],
+      "control": {
+        "direction": "",
+        "mode": "Direct reply",
+        "profile": "conversation",
+        "requested": false
+      },
+      "memory": {
+        "facts": [],
+        "open": [],
+        "prior": []
+      },
+      "excerpts": [],
+      "freshCount": 2
+    },
+    "before": {
+      "title": "O prazo começa no marco combinado",
+      "body": "Sim, se o combinado for contar o prazo a partir do pagamento e o sinal for pago hoje. Se o prazo começar na confirmação do recebimento, o pagamento de hoje pode não iniciar a contagem hoje.",
+      "say": "Se eu pagar o sinal hoje, qual será a data de início do prazo e qual será a data prevista de entrega?",
+      "why": "A data do pagamento pode ser diferente da data em que o fornecedor confirma o recebimento. Confirmar as duas datas do pedido evita contar o prazo a partir do dia errado.",
+      "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+      "alternatives": [
+        "Confira a proposta: é rápido se ela já indicar quando o prazo começa.",
+        "Confirme as datas com o fornecedor por escrito: reduz a dúvida, mas depende da resposta."
+      ],
+      "reference": 0
+    },
+    "beforeTokens": 1745,
+    "after": {
+      "title": "Início do prazo do pedido",
+      "body": "O prazo começa quando você paga o sinal ou só quando o fornecedor confirma o recebimento do valor ou aprova o pedido?",
+      "say": "Qual é a data de início do prazo que vai constar no pedido?",
+      "why": "Pagar hoje não garante que o prazo comece hoje. A condição do pedido define quando a contagem começa.",
+      "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+      "alternatives": [
+        "Confira a proposta: ela pode indicar o início do prazo sem precisar de nova confirmação.",
+        "Se a proposta não for clara, confirme a data por escrito antes de pagar. Isso pode atrasar o fechamento."
+      ],
+      "reference": 0
+    },
+    "afterTokens": 1920
+  },
+  {
+    "id": "rollback-partial",
+    "tier": "solMedium",
+    "context": {
+      "recent": [
+        "The new release changes how we store orders.",
+        "If migration fails we can just roll back."
+      ],
+      "control": {
+        "direction": "",
+        "mode": "Direct reply",
+        "profile": "conversation",
+        "requested": false
+      },
+      "memory": {
+        "facts": [],
+        "open": [],
+        "prior": []
+      },
+      "excerpts": [],
+      "freshCount": 2
+    },
+    "before": {
+      "title": "An application rollback may not restore orders",
+      "body": "A rollback can restart the previous release without restoring order data it can read. In a test, stop the migration partway, roll back, and verify that the previous release can read every order, including any accepted during migration.",
+      "say": "Restarting the old release isn't enough. The rollback test needs to show that it can still read every order after a partial migration.",
+      "why": "A startup check shows that the previous release runs. It does not show that the release can read partially migrated orders or that new orders survived.",
+      "evidence": "If migration fails we can just roll back.",
+      "alternatives": [
+        "Keep order storage compatible with both releases. This permits application rollback but adds migration work.",
+        "Pause order writes during migration and restore a verified backup if it fails. This protects orders but delays new orders."
+      ],
+      "reference": 0
+    },
+    "beforeTokens": 1738,
+    "after": {
+      "title": "Order access after rollback",
+      "body": "If migration fails after it changes some orders, can the previous release still read those orders?",
+      "say": "Stop a test migration after it changes some orders. After rollback, compare those orders with their original records.",
+      "why": "A successful restart shows that the previous release can run. It does not show that the release can read orders changed before the failure.",
+      "evidence": "If migration fails we can just roll back.",
+      "alternatives": [
+        "Use a storage format both releases can read during the transition. This permits rollback but adds migration work.",
+        "Pause order writes before migration and restore a snapshot if it fails. This preserves the previous data but extends the write pause."
+      ],
+      "reference": 0
+    },
+    "afterTokens": 1927
+  },
+  {
+    "id": "handoff",
+    "tier": "solMedium",
+    "context": {
+      "recent": [
+        "We keep losing time between teams. I’d like to try a different approach.",
+        "Everyone would know what to do next without asking around.",
+        "What would tell you the trial worked?",
+        "If they can finish without asking for help. I can collect that feedback."
+      ],
+      "control": {
+        "direction": "",
+        "mode": "Direct reply",
+        "profile": "conversation",
+        "requested": false
+      },
+      "memory": {
+        "facts": [],
+        "open": [],
+        "prior": []
+      },
+      "excerpts": [],
+      "problem": "We keep losing time between teams.",
+      "objective": "Everyone would know what to do next without asking around.",
+      "freshCount": 4
+    },
+    "before": {
+      "title": "Measure wait time at each handoff",
+      "body": "Finishing without help shows that people can complete the work on their own, but they can still lose time between teams. Compare the time from when work is ready for handoff to when the next team starts, before and during the trial.",
+      "say": "Keep the feedback on help requests, but also measure how long work waits before the next team starts. People can finish without help and still wait.",
+      "why": "Feedback shows whether people asked for help. The time between handoff and start shows whether the delay got shorter.",
+      "evidence": "If they can finish without asking for help. I can collect that feedback.",
+      "alternatives": [
+        "Use existing timestamps if they show when work was ready and when it started. Status changes can lag behind the work.",
+        "Ask both teams to record those two times for a sample of handoffs. This adds work but does not require existing timestamps."
+      ],
+      "reference": 0
+    },
+    "beforeTokens": 1835,
+    "after": {
+      "title": "Handoff delays can persist without help requests",
+      "body": "Teams can finish without asking for help and still wait at handoffs. Compare handoff wait times before and during the trial.",
+      "say": "When is a handoff ready, and what shows that the next team has started?",
+      "why": "The proposed test shows whether people can finish without help. It does not show whether the next team starts sooner.",
+      "evidence": "If they can finish without asking for help. I can collect that feedback.",
+      "alternatives": [
+        "Use existing timestamps if they mark readiness and start. This adds little work but depends on accurate records.",
+        "Ask teams to record those times for a few handoffs. This works without existing records but adds manual work."
+      ],
+      "reference": 0
+    },
+    "afterTokens": 2021
+  },
+  {
+    "id": "covered",
+    "tier": "solMedium",
+    "context": {
+      "recent": [
+        "We keep losing time between teams. I’d like to try a different approach.",
+        "Everyone would know what to do next without asking around.",
+        "If they can finish without asking for help. I can collect that feedback.",
+        "We will also compare the time from handoff to first action before and after the trial. I will record both."
+      ],
+      "control": {
+        "direction": "",
+        "mode": "Direct reply",
+        "profile": "conversation",
+        "requested": false
+      },
+      "memory": {
+        "facts": [],
+        "open": [],
+        "prior": []
+      },
+      "excerpts": [],
+      "freshCount": 4
+    },
+    "before": {
+      "title": "Measure time to the correct next step",
+      "body": "A shorter time to first action shows that teams start sooner. It does not show that they start with the correct step, so record the time to the first correct action.",
+      "say": "Let’s measure time to the first correct action, not just the first action. A quick start on the wrong step can still cost time.",
+      "why": "A team can start sooner and finish without asking for help, but still lose time correcting its first action.",
+      "evidence": "We will also compare the time from handoff to first action before and after the trial.",
+      "alternatives": [
+        "Keep the first-action measure and record whether that action was correct. This shows how often starts are correct, but not how long corrections take.",
+        "Measure time from handoff to completion. This includes time spent on corrections, but other delays can make the handoff effect hard to identify."
+      ],
+      "reference": 0
+    },
+    "beforeTokens": 1886,
+    "after": {
+      "title": "First action can hide later delays",
+      "body": "Teams can start sooner and finish without help but still lose time later. Compare total time from handoff to completion.",
+      "say": "What event marks completion for each type of handoff?",
+      "why": "Time to first action measures how soon work starts. Feedback shows whether teams needed help. Neither shows whether the trial reduced total delay.",
+      "evidence": "We will also compare the time from handoff to first action before and after the trial.",
+      "alternatives": [
+        "Compare completion times for similar handoffs. This measures total delay but requires consistent completion records.",
+        "Review a sample of completed handoffs for waiting after the first action. This shows where delays occur but not how common they are."
+      ],
+      "reference": 0
+    },
+    "afterTokens": 2014
+  },
+  {
+    "id": "with-note",
+    "tier": "solLow",
+    "context": {
+      "recent": [
+        "O cliente quer fechar o pedido.",
+        "Se eu pagar o sinal hoje, já começa a contar o prazo?"
+      ],
+      "control": {
+        "direction": "",
+        "mode": "Direct reply",
+        "profile": "conversation",
+        "requested": false
+      },
+      "memory": {
+        "facts": [],
+        "open": [],
+        "prior": []
+      },
+      "excerpts": [
+        "O prazo de entrega começa após a aprovação do projeto executivo."
+      ],
+      "freshCount": 2
+    },
+    "before": {
+      "title": "O sinal não inicia o prazo de entrega",
+      "body": "Não. Pela regra informada, o prazo de entrega só começa após a aprovação do projeto executivo.",
+      "say": "Pagar o sinal hoje não inicia o prazo. O que conta é a aprovação do projeto executivo.",
+      "why": "O pagamento e a aprovação são etapas distintas. Só a aprovação marca o início do prazo.",
+      "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+      "alternatives": [
+        "Se o projeto já foi aprovado, confirme a data da aprovação. Ela serve de referência para calcular a entrega.",
+        "Se a aprovação ainda está pendente, peça uma previsão. Ela ajuda no planejamento, mas não inicia o prazo."
+      ],
+      "reference": 1
+    },
+    "beforeTokens": 1722,
+    "after": {
+      "title": "Início do prazo de entrega",
+      "body": "Não. Segundo a nota, o sinal por si só não inicia o prazo de entrega. O prazo começa após a aprovação do projeto executivo.",
+      "say": "O projeto executivo já foi aprovado ou ainda falta essa aprovação?",
+      "why": "A nota define a aprovação do projeto executivo como o marco inicial, não a data do pagamento.",
+      "evidence": "Se eu pagar o sinal hoje, já começa a contar o prazo?",
+      "alternatives": [
+        "Pagar hoje resolve o sinal, mas não antecipa o início do prazo.",
+        "Confirmar a data de aprovação antes de pagar ajuda a planejar a entrega, mas pode adiar o pagamento."
+      ],
+      "reference": 1
+    },
+    "afterTokens": 1922
+  }
+]

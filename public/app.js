@@ -47,7 +47,13 @@ function suggestionActions(id){
   '<button data-alt="'+id+'" aria-haspopup="dialog">'+icon('split')+'Alternatives</button>'+bookmark(id)+'</div>';
 }
 function row(id){
- if(live)return '<article class="row"><button class="open" data-open="'+id+'"><strong>'+escapeText(title(id))+'</strong><span class="copy">'+escapeText(live.cards.get(id).body)+'</span></button>'+bookmark(id)+'</article>';
+ if(live){
+  const c=live.cards.get(id);
+  const text=live.profile==='conversation'
+   ? '<strong>'+escapeText(c.body)+'</strong>'
+   : '<strong>'+escapeText(c.title)+'</strong><span class="copy">'+escapeText(c.body)+'</span>';
+  return '<article class="row"><button class="open" aria-haspopup="dialog" data-open="'+id+'">'+text+'</button>'+bookmark(id)+'</article>';
+ }
  const [t,n]=unpack(id),type=['ask','alert','bulb'][n];
  return '<article class="row"><div class="ico '+type+'">'+icon(type)+'</div><button class="open" data-open="'+id+'"><strong>'+title(id)+'</strong><span class="copy">'+tip(id)[1]+'</span></button>'+bookmark(id)+'</article>';
 }
@@ -189,7 +195,17 @@ $('modal').onclick=e=>{if(e.target===$('modal')){let r=$('modal').getBoundingCli
 function detail(id,alt=false){
  if(live){
   const c=live.cards.get(id);
-  modal(alt?'Alternatives':'Why this reply?', '<h3>'+escapeText(c.title)+'</h3><p>'+escapeText(c.body)+'</p>'+sayLine(c)+(alt?'<ul>'+c.alternatives.map(a=>'<li>'+escapeText(a)+'</li>').join('')+'</ul>':'<p>'+escapeText(c.why)+'</p><p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c))+'<button data-'+(alt?'open':'alt')+'="'+id+'">'+(alt?'Why?':'Alternatives')+'</button>'+bookmark(id));
+  const heading='<h3>'+escapeText(c.title)+'</h3>';
+  const body=c.body===c.title?'':'<p class="answer">'+escapeText(c.body)+'</p>';
+  const details=alt
+   ? '<ul>'+c.alternatives.map(a=>'<li>'+escapeText(a)+'</li>').join('')+'</ul>'
+   : '<p>'+escapeText(c.why)+'</p><p>Transcript · '+escapeText(c.evidence)+'</p>'+reference(c);
+  const toggle='<button data-'+(alt?'open':'alt')+'="'+id+'">'+(alt?'Why?':'Alternatives')+'</button>';
+  modal(alt?'Alternatives':'Why this reply?',heading+body+sayLine(c)+details+toggle+bookmark(id));
+  // Switching between dialogs replaces the focused button and can leave the
+  // new content scrolled past its beginning on a small screen.
+  $('modal').scrollTop=0;
+  $('close').focus({preventScroll:true});
   return;
  }
  const [t,n]=unpack(id),a=topics[t];
@@ -390,7 +406,7 @@ function reference({note}){
  return note?'<p class="reference">'+icon('book')+'<span>'+escapeText(note.name)+' · line '+note.line+' — '+escapeText(note.text)+'</span></p>':'';
 }
 function sayLine(card){
- if(!card.say)return '';
+ if(!card.say||card.say===card.body||card.say===card.why)return '';
  return '<div class="say"><strong>You could say</strong><div>“'+escapeText(card.say)+'”</div></div>';
 }
 // The reply log is append-only for the life of this meeting. Transcript
@@ -409,7 +425,7 @@ function renderLive(){
 function atLatest(el){
  const last=el.lastElementChild;
  return el.scrollHeight-el.clientHeight-el.scrollTop<40 ||
-  (last && last.offsetHeight>el.clientHeight && last.getBoundingClientRect().top<=el.getBoundingClientRect().top+4);
+  (last && last.offsetHeight>el.clientHeight && Math.abs(last.getBoundingClientRect().top-el.getBoundingClientRect().top)<=4);
 }
 // Show the entire latest reply when it fits, otherwise start at its conclusion.
 function showLatest(log){
@@ -429,10 +445,14 @@ function appendReply(card,model){
  const author=model==='gpt-6.3-astra'?'Astra':model==='gpt-6.2-sol'?'Sol':model||'Codex';
  const entry=document.createElement('article');
  entry.className='reply';
+ // Conversation's complete answer lives in body, including for Reply now.
+ // Keep the original card for the dialogs and do not clip qualifications.
+ const answer=live.profile==='conversation'
+  ? '<h3 class="insight">'+escapeText(card.body)+'</h3>'
+  : '<h3>'+escapeText(card.title)+'</h3><p class="analysis">'+escapeText(card.body)+'</p>'+reference(card);
  entry.innerHTML='<div class="byline">'+icon('spark')+'<strong>'+escapeText(author)+'</strong><time>'+time(seconds)+'</time>'+
   (base?'<span class="sourceName">'+escapeText(bases[base].name)+'</span>':'')+'</div>'+
-  '<h3>'+escapeText(card.title)+'</h3><p class="analysis">'+escapeText(card.body)+'</p>'+
-  sayLine(card)+reference(card)+suggestionActions(id);
+  answer+suggestionActions(id);
  appendEntry(entry);
 }
 function appendEntry(entry){

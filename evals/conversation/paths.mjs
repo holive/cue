@@ -1,6 +1,6 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {Codex} from '../../codex.mjs';
-import {instructions,replySchema,validate} from '../../advice.mjs';
+import {benchmarkInstructions as instructions,replySchema,validate} from '../../advice.mjs';
 import {tasks,tiers,monitorModel,lunaEffort} from '../../luna.mjs';
 
 // Change only requirements specific to the omitted fields. Revisit these edits
@@ -74,6 +74,10 @@ const ms=()=>performance.now();
 // The app-server multiplexes requests. Use per-call context for outbound RPCs
 // and the returned ephemeral thread ID for inbound events. Never log RPC bodies.
 export class MeasuredCodex extends Codex {
+  // A, F and historical comparisons retain the same full prompt as the pilot.
+  ask(context,signal,usage,tier){
+    return this.infer(null,context,signal,usage,tier,{instructions,schema:replySchema(false,context.excerpts)});
+  }
   observers=new Map();
   startups=[];
   async start(){
