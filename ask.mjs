@@ -1,0 +1,137 @@
+import { AskCodex } from './ask-codex.mjs';
+import { pngError } from './ask-png.mjs';
+
+const errors={
+  MODE_BUSY:'End Live or the other Ask session first.',
+  BUSY:'Wait for the current answer.',
+  INVALID_INPUT:'Check your question and PNG attachment.',
+  IMAGE_TOO_LARGE:'Try a smaller crop.',
+  MODEL_UNAVAILABLE:'Choose an available image model and effort.',
+  CODEX_ERROR:'Codex lost the chat. Start a New Chat.'
+};
+const allowed=new Set(['type','text','id','model','effort','pngBase64']);
+
+export class AskSession {
+  constructor(send,claim,create=()=>new AskCodex()){
+    this.send=send;
+    this.claim=claim;
+    this.create=create;
+  }
+
+  error(code,id,message=errors[code]){
+    this.send({type:'error',code,id,message});
+  }
+
+  async start(){
+    if(!this.claim()){
+      this.error('MODE_BUSY');
+      return this.end(false);
+    }
+    this.started=true;
+    this.send({type:'ready'});
+    try {
+      this.client=this.create();
+      this.choices=await this.client.ready();
+      if(!this.closed)this.send({type:'models',choices:this.choices});
+    } catch {
+      if(!this.closed){
+        this.client?.close();
+        this.client=null;
+        this.error('CODEX_ERROR',undefined,'Check Codex and your ChatGPT login, then end and reopen Ask.');
+      }
+    }
+  }
+
+  receive(event){
+    if(this.closed)return;
+    if(event?.type==='end')return this.end();
+    if(!this.started && event?.type==='start')return this.start();
+    if(!this.started || !event)return this.error('INVALID_INPUT');
+    if(event.type==='reset'){
+      // Discovery may still be pending when the window first opens.
+      if(this.choices){
+        this.discard();
+        this.client=this.create();
+      }
+      return this.send({type:'resetDone'});
+    }
+    const {id}=event;
+    if(event.type==='cancel'){
+      const job=this.job;
+      if(job && job.id===id && !job.signal.aborted){
+        job.abort();
+        clearTimeout(job.timer);
+        job.timer=setTimeout(()=>this.lost(job),5000);
+      }
+      return;
+    }
+    if(event.type!=='send' || typeof id!=='string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id))
+      return this.error('INVALID_INPUT');
+    if(this.job)return this.error('BUSY',id);
+    if(typeof event.text!=='string' || !event.text.trim() || event.text.length>16000 ||
+      Object.keys(event).some(key=>!allowed.has(key)))return this.error('INVALID_INPUT',id);
+    if(!this.choices?.some(c=>c.model===event.model && c.effort===event.effort))
+      return this.error('MODEL_UNAVAILABLE',id);
+    if(!this.client)return this.error('CODEX_ERROR',id);
+    this.run(event);
+  }
+
+  async run(event){
+    const {id}=event;
+    const job=this.job=new AbortController();
+    job.id=id;
+    job.timer=setTimeout(()=>this.lost(job),180000);
+    let result;
+    try {
+      const code=event.pngBase64===undefined?null:await pngError(event.pngBase64,job.signal);
+      job.signal.throwIfAborted();
+      if(code)return this.error(code,id);
+      const text=await this.client.answer(event,job.signal,text=>{
+        if(this.job===job && !job.signal.aborted)this.send({type:'delta',id,text});
+      });
+      if(typeof text!=='string' || !text.trim())throw Error('Missing answer');
+      result={type:'done',id,text};
+    } catch(error){
+      if(this.job!==job)return;
+      if(!job.signal.aborted){
+        if(error.code==='MODEL_UNAVAILABLE')return this.error(error.code,id);
+        return this.lost(job);
+      }
+    } finally {
+      clearTimeout(job.timer);
+      if(this.job===job){
+        this.job=null;
+        if(job.signal.aborted)this.send({type:'cancelled',id});
+        else if(result)this.send(result);
+      }
+    }
+  }
+
+  lost(job){
+    if(this.job!==job)return;
+    this.job=null;
+    clearTimeout(job.timer);
+    job.abort();
+    this.client.close();
+    this.client=null;
+    this.error('CODEX_ERROR',job.id);
+  }
+
+  discard(){
+    if(this.job){
+      clearTimeout(this.job.timer);
+      this.job.abort();
+      this.send({type:'cancelled',id:this.job.id});
+      this.job=null;
+    }
+    this.client?.close();
+    this.client=null;
+  }
+
+  end(notify=true){
+    if(this.closed)return;
+    this.closed=true;
+    this.discard();
+    if(notify)this.send({type:'ended'});
+  }
+}

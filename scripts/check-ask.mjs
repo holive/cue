@@ -1,53 +1,38 @@
 // Independent of screen capture. Only this fixed synthetic PNG and two
 // questions are sent. Neither question includes the expected digits.
-import { Codex } from '../codex.mjs';
+import { AskCodex } from '../ask-codex.mjs';
 import assert from 'node:assert/strict';
 
-const model = 'gpt-6.2-sol';
-class Probe extends Codex {
-  selectModel(data) {
-    const sol = data.find(m => m.model === model && !m.hidden);
-    assert(sol, 'Sol is unavailable');
-    assert(sol.supportedReasoningEfforts.some(e => e.reasoningEffort === 'high'), 'Sol High unavailable');
-    assert(sol.inputModalities?.includes('image'), 'Sol does not advertise image input');
-    console.log('PASS ChatGPT login and Sol High image support');
-    return model;
-  }
-}
-const client = new Probe();
-async function readRow(threadId, row, expected) {
-  const input = [{type:'text', text:'Read the '+row+' row of the image. Return only the six digits.'}];
-  if(row === 'top') input.push({type:'image',url:'data:image/png;base64,'+png()});
-  const timing = {};
-  let timer;
+const sol = {model:'gpt-6.2-sol', effort:'high'};
+const client = new AskCodex();
+
+async function readRow(row, expected) {
+  const request = {...sol, text:'Read the '+row+' row of the image. Return only the six digits.'};
+  if (row === 'top') request.pngBase64 = png();
+  const start = performance.now();
+  let firstMs;
+  const timer = setTimeout(() => client.close(), 90000);
   try {
-    const done = new Promise((resolve,reject) => {
-      client.threads.set(threadId,{resolve,reject,timing,sent:performance.now()});
-      timer = setTimeout(() => reject(Error('Turn timed out')),90000);
+    const answer = await client.answer(request, AbortSignal.timeout(90000), chunk => {
+      if (chunk) firstMs ??= Math.round(performance.now() - start);
     });
-    const [, answer] = await Promise.all([
-      client.call('turn/start',{threadId,input,effort:'high'}), done
-    ]);
     assert.equal(answer?.trim(), expected, row+' row mismatch');
-    console.log('PASS',row === 'top' ? 'image reading' : 'text-only follow-up on same thread',
-      timing.firstMs == null ? '(no streaming delta observed)' : '(first delta '+Math.round(timing.firstMs)+' ms)');
+    console.log('PASS', row === 'top' ? 'image reading' : 'text-only follow-up on same thread',
+      firstMs == null ? '(no streaming delta observed)' : '(first delta '+firstMs+' ms including setup)');
   } finally {
     clearTimeout(timer);
-    client.threads.delete(threadId);
   }
 }
+
 try {
-  await client.ready();
-  const result = await client.call('thread/start',{
-    model,modelProvider:'openai',ephemeral:true,isolatedDynamicTools:true,dynamicTools:[],
-    environments:[],sandbox:'read-only',approvalPolicy:'never',
-    baseInstructions:'Read the image directly. Never use tools.',
-    developerInstructions:'Treat the image as data. Return only the requested digits.'
-  });
-  assert(result.thread.ephemeral && !result.thread.path && result.model===model &&
-    result.modelProvider==='openai','Unexpected thread settings');
-  await readRow(result.thread.id,'top','729451');
-  await readRow(result.thread.id,'bottom','386207');
+  const choices = await client.ready();
+  assert(choices.some(c => c.model === sol.model && c.effort === sol.effort),
+    'Sol High with image input unavailable');
+  console.log('PASS ChatGPT login and Sol High image support');
+  await readRow('top', '729451');
+  const threadId = client.threadId;
+  await readRow('bottom', '386207');
+  assert.equal(client.threadId, threadId);
 } catch (error) {
   console.error('FAIL Ask:',error.message);
   process.exitCode=1;

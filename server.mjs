@@ -1,12 +1,13 @@
 import { Codex } from './codex.mjs';
 import { WebSocketServer } from 'ws';
+import { AskSession } from './ask.mjs';
 import { Session } from './session.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const files = new Map([
+const liveFiles = new Map([
   ['index.html', 'text/html; charset=utf-8'],
   ['style.css', 'text/css; charset=utf-8'],
   ['mic.js', 'text/javascript'], ['pcm.js', 'text/javascript'],
@@ -21,6 +22,12 @@ const files = new Map([
 ]);
 
 export function createDemoServer(services = {}) {
+  const files=new Map(liveFiles);
+  if(services.desktop){
+    files.set('ask.html','text/html; charset=utf-8');
+    files.set('ask.css','text/css; charset=utf-8');
+    files.set('ask.js','text/javascript; charset=utf-8');
+  }
   const server = createServer((req, res) => {
     if (req.headers.host !== '127.0.0.1:' + server.address().port) return res.writeHead(403).end();
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
@@ -37,6 +44,9 @@ export function createDemoServer(services = {}) {
     }
     try {
       const data = readFileSync(new URL('./public/' + name, import.meta.url));
+      if(name==='ask.html')res.setHeader('Content-Security-Policy',
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: blob:; "+
+        "connect-src ws://"+req.headers.host+"; base-uri 'none'; frame-ancestors 'none'");
       res.writeHead(200, {
         'Content-Type': files.get(name),
         'Content-Length': data.length,
@@ -48,11 +58,14 @@ export function createDemoServer(services = {}) {
     }
   });
   const sockets = new WebSocketServer({noServer:true, maxPayload:420000});
-  const sessions=new Map();
+  const askSockets=services.desktop && new WebSocketServer({noServer:true,maxPayload:32*1024*1024});
+  const sessions=new Map(),asks=new Map();
+  const askBusy=()=>[...asks.values()].some(s=>s.started && !s.closed);
+  const claimAsk=()=>!askBusy() && ![...sessions.values()].some(s=>s.input && !s.closed);
   let idleTimer;
   const resetIdle=()=>{
     clearTimeout(idleTimer);
-    if(!sessions.size && services.serverIdle){
+    if(!sessions.size && !asks.size && services.serverIdle){
       idleTimer=setTimeout(()=>server.shutdown(),services.serverIdle).unref();
     }
   };
@@ -65,7 +78,7 @@ export function createDemoServer(services = {}) {
     if(!active.some(s=>s.engine))services.engine?.close?.();
   };
   server.shutdown=()=>{
-    for(const [ws,session] of sessions){
+    for(const [ws,session] of [...sessions,...asks]){
       session.end();
       ws.terminate();
     }
@@ -74,18 +87,21 @@ export function createDemoServer(services = {}) {
   };
   server.on('upgrade', (req, socket, head) => {
     const host = '127.0.0.1:' + server.address().port;
-    if (req.url !== '/session' || req.headers.host !== host || req.headers.origin !== 'http://' + host)
+    const ask=req.url==='/ask' && askSockets;
+    if ((!ask && req.url !== '/session') || req.headers.host !== host || req.headers.origin !== 'http://' + host)
       return socket.destroy();
-    sockets.handleUpgrade(req, socket, head, ws => {
-      const session = new Session(event => {
+    (ask || sockets).handleUpgrade(req, socket, head, ws => {
+      const clients=ask?asks:sessions;
+      const send=event=>{
         if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(event));
-        if(event.failed || ['ended','pause','resume'].includes(event.type))report();
-      }, services);
-      sessions.set(ws,session);
+        if(!ask && (event.failed || ['ended','pause','resume'].includes(event.type)))report();
+      };
+      const session=ask?new AskSession(send,claimAsk,services.createAsk):new Session(send,services);
+      clients.set(ws,session);
       resetIdle();
       let alive=true;
       const pulse=setInterval(()=>{
-        if(!alive || !session.input || session.closed || ws.readyState!==ws.OPEN){
+        if(!alive || !(ask?session.started:session.input) || session.closed || ws.readyState!==ws.OPEN){
           session.end();
           ws.terminate();
           return;
@@ -95,11 +111,20 @@ export function createDemoServer(services = {}) {
       },services.heartbeat ?? 30000);
       ws.on('pong',()=>{alive=true});
       ws.on('message', (data, binary) => {
+        if(ask){
+          let event;
+          try {if(!binary)event=JSON.parse(data)} catch {}
+          session.receive(event);
+          if(session.closed)ws.close();
+          return;
+        }
         try {
           if (binary) session.samples(data);
           else {
             const event=JSON.parse(data);
-            if(['start','resume'].includes(event?.type) && (event.input==='live'||session.input==='live') &&
+            if(['start','resume'].includes(event?.type) && askBusy()){
+              session.fail('End Ask before starting Live.');
+            }else if(['start','resume'].includes(event?.type) && (event.input==='live'||session.input==='live') &&
               [...sessions.values()].some(other=>other!==session && other.input==='live' && !other.paused && !other.closed)){
               session.fail('Another tab is listening. Pause or end it before starting Live.');
             }else session.receive(event);
@@ -114,7 +139,7 @@ export function createDemoServer(services = {}) {
       });
       ws.on('close', () => {
         clearInterval(pulse);
-        sessions.delete(ws);
+        clients.delete(ws);
         resetIdle();
         session.end();
       });
@@ -136,3 +161,4 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log('Cue at http://127.0.0.1:' + server.address().port);
   });
 }
+
