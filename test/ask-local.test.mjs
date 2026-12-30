@@ -3,7 +3,21 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { checkLocal } from '../scripts/check-ask-local.mjs';
-import { runLocal } from '../ask-local.mjs';
+import { localOptions, runLocal } from '../ask-local.mjs';
+
+test('macOS adds only read access to the Node OpenSSL config in the Ask profile',()=>{
+  const project='/projects/cue-test';
+  const standard=localOptions(project,'linux');
+  const mac=localOptions(project,'darwin');
+  const config='/System/Library/OpenSSL/openssl.cnf';
+  const key='permissions.cue_ask_read.filesystem=';
+  assert(!standard.some(option=>option.includes(config)));
+  assert(standard.includes('permissions.cue_ask_read.network.enabled=false'));
+  assert.deepEqual(mac,standard.map(option=>option.startsWith(key)
+    ? option.slice(0,-1)+',"'+config+'"="read"}'
+    : option));
+  assert.deepEqual(localOptions(project),process.platform==='darwin'?mac:standard);
+});
 
 function fixture({fail,reply,otherCommand}={}){
   const state={lines:[],commands:[],turns:0};

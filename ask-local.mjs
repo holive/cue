@@ -10,11 +10,14 @@ export const localTool={
 
 // Both supported Codex versions reject the old sandboxPolicy.readOnly.access.
 // A named profile applies to command/exec without enabling built-in tools.
-export function localOptions(project){
+export function localOptions(project,platform=process.platform){
   const bin=dirname(process.execPath);
   const prefix=dirname(bin);
   const runtime=prefix==='/' || prefix===homedir() ? bin : prefix;
   const roots=[...new Set([':minimal',project,runtime])];
+  // Node probes this path at startup. Even an absent config must be allowed
+  // so the sandbox doesn't turn a missing file into a fatal permission error.
+  if(platform==='darwin')roots.push('/System/Library/OpenSSL/openssl.cnf');
   const filesystem=roots.map(root=>JSON.stringify(root)+'="read"').join(',');
   return [
     '-c','default_permissions="'+profile+'"',
