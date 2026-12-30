@@ -99,3 +99,40 @@ tr:last-child td{border:0}
   #crop .controls{gap:5px}
   #crop button{padding:8px 10px}
 }
+
+/* A single menu leaves room for the conversation in the compact window. */
+header{position:relative}
+header>svg,h1,nav{flex:none}
+nav{white-space:nowrap}
+#chatTitle,.chatName,#attachment span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#chatTitle{color:var(--muted);font-size:13px;padding-inline:8px}
+#chats,#upload{display:inline-flex;align-items:center;gap:6px}
+#chats[aria-expanded=true]{background:#20232a}
+#chatPanel{position:absolute;z-index:3;top:calc(100% + 5px);right:12px;width:min(380px,100% - 24px);max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:#14161b;border:1px solid #343840;border-radius:14px;box-shadow:0 16px 44px #0009;padding:6px}
+.listHeader,.chatRow{display:flex;align-items:center;gap:5px}
+.listHeader{padding:8px 10px;font-weight:bold}
+.listHeader span{font-size:12px;font-weight:normal;margin-left:auto;color:var(--muted)}
+#chatList{overflow:auto}
+.chatRow{margin:2px 0;border-radius:9px}
+.chatRow.current{background:#202a39}
+.chatRow button:first-child{display:flex;min-width:0;flex:1;align-items:center;gap:9px;text-align:left}
+.chatRow.current button:first-child,#background{color:var(--blue)}
+.chatState{flex:none;margin-left:auto;font-size:12px;color:var(--muted)}
+.deleteChat{color:var(--muted);font-size:16px;padding:6px 10px}
+.deleteChat:hover,.deleteChat.confirm{color:#ffaaa6}
+.deleteChat.confirm{font-size:13px}
+#background{display:block;padding:6px;margin-bottom:4px}
+#upload{color:#ccd4e0;padding:8px}
+.model{max-width:calc(100% - 132px)}
+#attachment{max-width:calc(100% - 6px)}
+#attachment img,#remove{flex:none}
+#attachment span{min-width:0;display:block}
+#attachment small,.question .fileName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#attachment small{color:var(--muted);font-size:12px}
+.question .fileName{font-size:13px;color:#b9d6ff;font-weight:bold}
+.question .fileName:not(:last-child){margin-bottom:4px}
+@media(max-width:620px){
+  #chatTitle{display:none}
+  #chats{gap:4px}
+  #chats svg{width:15px;height:15px}
+}

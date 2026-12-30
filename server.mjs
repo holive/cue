@@ -26,7 +26,7 @@ export function createDemoServer(services = {}) {
   if(services.desktop){
     files.set('ask.html','text/html; charset=utf-8');
     files.set('ask.css','text/css; charset=utf-8');
-    for(const name of ['ask.js','ask-markdown.js','ask-crop.js','marked.js'])
+    for(const name of ['ask.js','ask-markdown.js','ask-crop.js','ask-files.js','marked.js'])
       files.set(name,'text/javascript; charset=utf-8');
   }
   const server = createServer((req, res) => {
@@ -61,7 +61,7 @@ export function createDemoServer(services = {}) {
   const sockets = new WebSocketServer({noServer:true, maxPayload:420000});
   const askSockets=services.desktop && new WebSocketServer({noServer:true,maxPayload:32*1024*1024});
   const sessions=new Map(),asks=new Map();
-  const askBusy=()=>[...asks.values()].some(s=>s.started && !s.closed);
+  const askBusy=()=>[...asks.values()].some(s=>s.started && !s.suspended && !s.closed);
   const claimAsk=()=>!askBusy() && ![...sessions.values()].some(s=>s.input && !s.closed);
   let idleTimer;
   const resetIdle=()=>{

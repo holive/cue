@@ -1,5 +1,6 @@
 // Exercise the real hidden web view with the shipped Ask page, without screen permission.
 import AppKit
+import WebKit
 
 @main
 @MainActor
@@ -46,6 +47,34 @@ enum Check {
         await ask.abortCapture()
         try await ask.prepare(capture: false)
         precondition(!ask.visible && !other.visible)
+        guard let web = ask.window.contentView as? WKWebView, web.uiDelegate === ask else {
+            throw Notice("Missing Ask file picker delegate")
+        }
+        // Test actual WebKit File and canvas APIs without opening a chooser
+        // or reading a file from the user's Mac.
+        let passed: Bool = try await withDeadline {
+            let result = try await web.callAsyncJavaScript("""
+                const el = id => document.getElementById(id);
+                const pause = () => new Promise(resolve => setTimeout(resolve, 25));
+                while (el('reset').disabled) await pause();
+                const file = new File(['First note'], 'notes.txt', {type:'text/plain'});
+                const data = new DataTransfer();
+                data.items.add(file);
+                el('file').files = data.files;
+                await el('file').onchange();
+                if (el('attachment').hidden || el('send').disabled) return false;
+                el('reset').click();
+                if (!el('attachment').hidden || !el('send').disabled) return false;
+                el('chats').click();
+                document.querySelector('[data-chat="main"]').click();
+                if (!el('attachment').textContent.includes('First note')) return false;
+                const bytes = Uint8Array.from(atob(sample), c => c.charCodeAt(0));
+                const image = await window.readCueFile(new File([bytes], 'sample.png', {type:'image/png'}));
+                return image.width === 1 && image.height === 1 && image.url.startsWith('data:image/png');
+                """, arguments: ["sample": png.base64EncodedString()], in: nil, contentWorld: .page)
+            return result as? Bool == true
+        }
+        precondition(passed, "Switching chats must preserve the attachment and allow image uploads")
     }
 
     static func main() {
