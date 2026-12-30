@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { createDemoServer } from '../server.mjs';
 import { launch } from './launch.mjs';
 
 function fixture(t, handler) {
@@ -61,22 +62,12 @@ test('hidden WKWebView handles denial, structured preview, abort and reopen', {
   skip: (process.platform !== 'darwin' || process.env.CUE_TEST_WEBKIT !== '1') &&
     'set CUE_TEST_WEBKIT=1 on macOS 14+ with Command Line Tools'
 }, async t => {
-  const {server, executable} = fixture(t, (req, res) => {
-    assert.equal(req.url, '/ask.html');
-    res.writeHead(200, {'Content-Type':'text/html'}).end(`<!doctype html><button id="apply"></button><button id="full"></button><button id="send"></button><script>
-      let step = 0;
-      window.cueAsk = {
-        async prepare(intent) {
-          if (step++ === 0) return {ok:false, code:'MODE_BUSY'};
-          return {ok:(step === 2 && intent === 'capture') || (step === 5 && intent === 'open')};
-        },
-        async preview({pngBase64, widthPx, heightPx}) {
-          return {ok:++step === 3 && pngBase64 === 'AP8=' && widthPx === 3360 && heightPx === 2100};
-        },
-        async abortCapture() { step++; }
-      };
-    </script>`);
-  });
+  const dir = mkdtempSync(join(tmpdir(), 'cue-webkit-'));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  const executable = join(dir,'fixture');
+  const server = createDemoServer({desktop:true,createAsk:()=>({
+    ready:async()=>[{model:'gpt-6.2-sol',effort:'high'}],close(){}
+  })});
   execFileSync('sh', ['scripts/build-desktop.sh']);
   execFileSync('xcrun', ['swiftc', '-parse-as-library', '-swift-version', '5',
     '-target', execFileSync('uname', ['-m'], {encoding:'utf8'}).trim() + '-apple-macos14.0',

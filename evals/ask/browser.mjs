@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {createRequire} from 'node:module';
 import {createDemoServer} from '../../server.mjs';
 
-const {chromium} = createRequire(import.meta.url)('playwright');
+const {chromium,webkit} = createRequire(import.meta.url)('playwright');
 const calls = [], errors = [], frames = [];
 const sol = {model:'gpt-6.2-sol',effort:'high'};
 const other = {model:'test-model',effort:'medium'};
@@ -24,7 +24,9 @@ const server = createDemoServer({desktop:true,createAsk:()=>({
   },
   close(){}
 })});
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
+const useWebKit = process.env.CUE_BROWSER==='webkit';
+const browser = useWebKit ? await webkit.launch({executablePath:process.env.WEBKIT}) :
+  await chromium.launch({executablePath:process.env.CHROMIUM});
 try {
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
@@ -94,9 +96,11 @@ try {
   assert.equal(await page.locator('.answer img,.answer a').count(),0);
   assert.equal(await page.innerText('.answer strong'),'green');
   assert.equal(await page.innerText('pre code'),'const x = 2;');
-  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
-  await page.click('.codeBar button');
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'const x = 2;');
+  if(!useWebKit) {
+    await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+    await page.click('.codeBar button');
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'const x = 2;');
+  }
   assert.doesNotMatch(await page.innerText('.answer'),/Provisional/);
   await page.selectOption('select','0');
   await page.fill('textarea','Tell me more');
@@ -127,6 +131,11 @@ try {
   assert(await page.isDisabled('#send'));
   await page.click('#end');
   assert.deepEqual(errors,[]);
+  // A failed parser download must never block the native screenshot bridge.
+  await page.route('**/marked.js',route=>route.abort());
+  await page.reload();
+  await capture();
+  await page.click('#cancel');
   console.log('Ask browser checks passed');
 } finally {
   await browser.close();

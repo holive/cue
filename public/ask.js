@@ -1,6 +1,5 @@
-import { cropView } from './ask-crop.js';
-import { render } from './ask-markdown.js';
-
+(() => {
+'use strict';
 const $ = id => document.getElementById(id);
 const input = document.querySelector('textarea');
 const model = document.querySelector('select');
@@ -35,7 +34,7 @@ function attach(file) {
   } else img.removeAttribute('src');
 }
 
-const crop = cropView(file => {
+const crop = window.createCueCrop(file => {
   attach(file);
   releasePreview();
   input.focus();
@@ -187,7 +186,8 @@ function ask(event) {
 
 function paint(job,text) {
   const follow = scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<42;
-  render(job.answer,text);
+  if(window.renderCueReply)window.renderCueReply(job.answer,text);
+  else job.answer.textContent = text;
   if(follow)scroll.scrollTop = scroll.scrollHeight;
 }
 
@@ -262,3 +262,4 @@ input.oninput = resize;
 input.onkeydown = event => {
   if(event.key==='Enter' && !event.shiftKey && !event.isComposing)ask(event);
 };
+})();

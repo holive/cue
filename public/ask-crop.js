@@ -1,14 +1,16 @@
+(() => {
+'use strict';
 const $ = id => document.getElementById(id);
 const svg = $('surface');
 const hint = $('instruction');
 const source = $('source');
 
-export function rectangle(a,b) {
+function rectangle(a,b) {
   return {x:Math.min(a.x,b.x), y:Math.min(a.y,b.y),
     width:Math.abs(a.x-b.x), height:Math.abs(a.y-b.y)};
 }
 
-export function cropView(accept) {
+window.createCueCrop = function(accept) {
   let image, first, selection, busy;
   function draw(box) {
     const {naturalWidth:w,naturalHeight:h} = image;
@@ -106,4 +108,5 @@ export function cropView(accept) {
       source.removeAttribute('href');
     }
   };
-}
+};
+})();

@@ -39,7 +39,7 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
     private let page: URL
     private let web: WKWebView
     private let window: NSWindow
-    private enum PageState { case loading, ready, failed, incompatible }
+    private enum PageState { case loading, ready, failed }
     private var state: PageState = .loading
     private var expectingPage = false
 
@@ -85,18 +85,7 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard webView.url == page else { state = .failed; return }
-        // Check the actual loaded document without claiming Ask or taking a screenshot.
-        let check = """
-        ['apply','full','send'].every(id => document.getElementById(id)) &&
-        ['prepare','preview','abortCapture'].every(name => typeof window.cueAsk?.[name] === 'function')
-        """
-        webView.evaluateJavaScript(check) { [weak self] result, _ in
-            guard let self, self.state == .loading else { return }
-            let ready = (result as? Bool) == true
-            self.state = ready ? .ready : .incompatible
-            print(ready ? "Ask Cue: crop controls and chat loaded." :
-                  "Ask Cue: missing crop controls or chat bridge. Check this checkout and run npm ci.")
-        }
+        state = .ready
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -146,19 +135,28 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
                 throw error
             }
         }
-        if state == .incompatible {
-            throw Notice("This Ask window did not load the crop controls and chat. Quit Cue, run npm ci in the updated checkout and restart.")
-        }
+        // Check in the same page world and at the same time as the real request.
+        // A failed startup check must not permanently disable this window.
         let response: [String: Any]
         do {
-            response = try await invoke("return await window.cueAsk.prepare(intent)",
-                                        ["intent": capture ? "capture" : "open"])
+            response = try await invoke("""
+                const missing = ['apply','full','send'].filter(id => !document.getElementById(id));
+                if (missing.length) return {code:'HTML', missing:missing.join(', ')};
+                if (typeof window.createCueCrop !== 'function') return {code:'CROP_JS'};
+                if (typeof window.cueAsk?.prepare !== 'function') return {code:'ASK_JS'};
+                return await window.cueAsk.prepare(intent);
+                """, ["intent": capture ? "capture" : "open"])
         } catch {
             if capture { await abortCapture() }
             throw error
         }
         guard response["ok"] as? Bool == true else {
             switch response["code"] as? String {
+            case "HTML":
+                let missing = response["missing"] as? String ?? "unknown"
+                throw Notice("The Ask page is missing controls (\(missing)). Check the running checkout.")
+            case "CROP_JS": throw Notice("The screenshot editor failed to load (ask-crop.js).")
+            case "ASK_JS": throw Notice("The chat interface failed to start (ask.js).")
             case "MODE_BUSY": throw Notice("End Live, including paused sessions and replays, before opening Ask Cue.")
             case "BUSY": throw Notice("Finish the current reply or crop before capturing again.")
             default: throw Notice("Ask Cue is offline. Check the desktop server and try again.")

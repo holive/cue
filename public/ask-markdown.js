@@ -1,5 +1,5 @@
-import { marked } from './marked.js';
-
+(() => {
+'use strict';
 // Only build known DOM nodes. Model output never becomes HTML or a resource URL.
 const tags = new Map(Object.entries({paragraph:'p',strong:'strong',em:'em',del:'del',
   blockquote:'blockquote',codespan:'code',hr:'hr',br:'br'}));
@@ -80,7 +80,8 @@ function nodes(tokens) {
   return fragment;
 }
 
-export function render(node,text) {
-  try { node.replaceChildren(nodes(marked.lexer(text))); }
+window.renderCueReply = function(node,text) {
+  try { node.replaceChildren(nodes(window.marked.lexer(text))); }
   catch { node.textContent = text; }
-}
+};
+})();

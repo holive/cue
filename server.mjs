@@ -44,7 +44,7 @@ export function createDemoServer(services = {}) {
       return;
     }
     try {
-      const data = readFileSync(new URL(name==='marked.js' ? './node_modules/marked/lib/marked.esm.js' : './public/' + name, import.meta.url));
+      const data = readFileSync(new URL(name==='marked.js' ? './node_modules/marked/lib/marked.umd.js' : './public/' + name, import.meta.url));
       if(name==='ask.html')res.setHeader('Content-Security-Policy',
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: blob:; font-src 'self'; "+
         "connect-src ws://"+req.headers.host+"; base-uri 'none'; frame-ancestors 'none'");

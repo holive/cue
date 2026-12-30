@@ -19,6 +19,6 @@ npm run desktop
 ## Checks
 
 - `npm test` runs the portable tests.
-- `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and exercises a hidden native window against a fixture on macOS. It does not capture a screen.
+- `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and exercises the real Ask page in a hidden native window with a synthetic PNG on macOS. It does not capture a screen.
 - `sh scripts/check-ask.sh --codex-only` uses two subscription turns with a fixed synthetic image to check the Ask adapter and follow-up context. This check does not use your screen.
-- With Playwright and Chromium available, run `node evals/ask/browser.mjs` for the local browser regression test. It uses a generated display and simulated replies.
+- With Playwright and Chromium available, run `node evals/ask/browser.mjs` for the local browser regression test. Set `CUE_BROWSER=webkit` to run it with Playwright WebKit. Both use a generated display and simulated replies.
