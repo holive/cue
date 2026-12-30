@@ -12,9 +12,26 @@ npm run desktop
 1. Click **Cue → Capture Screen** on the display you want. If macOS asks for permission, allow screen recording for the requesting app, quit and relaunch if prompted, then click again. The earlier Cue Test probe has a separate identity.
 2. Click two opposite corners on the frozen preview, then choose **Use crop**. Alternatively choose **Use full screen**. Cancel keeps an existing draft. The thumbnail shows the image that will go to Codex with your question.
 3. To share several screenshots, click **Send** with the text field empty after each capture. Wait for **Screenshot added to this chat** before capturing the next one. Each send uses one Codex turn. Ask your question in the same chat, with or without a final screenshot. Enter sends and Shift-Enter adds a line. Send transmits the question, approved image or both to OpenAI through Codex. Additional screenshots join the same thread. Text follow-ups use existing context. Stopping a reply cannot retract an already submitted image.
-4. Closing the window hides it. **Open Ask** restores it. **New chat** clears the current conversation. **End Ask** also releases the mode. The window keeps thumbnails in the chat history. Codex can still refer to the full approved images in the current thread. If the connection drops, reopen Ask to recover the pending draft in a new conversation. It won’t be sent automatically.
+4. Closing the window hides it. **Open Ask** restores it. **New chat** starts a separate conversation. **Chats** lets you switch back. **End Ask** releases the mode for Live and keeps your chats in memory.
 5. Use **Open Live** to open Chrome. While Live is running or paused, Ask should decline capture. End Live and retry. Starting Live while Ask holds the session should also be blocked.
-6. Choose **Quit** to stop the app and its server. The original browser-only command remains `npm start`.
+6. Choose **Quit** to stop the app and its server and clear the chats. The original browser-only command remains `npm start`.
+
+## Conversations
+
+Each chat keeps its own Codex context, visible messages, model selection, draft and pending attachment. The first message or file names the chat. Open **Chats** to choose a conversation. To delete one, click its **×** and then **Delete?**. Cue keeps up to 12 Codex sessions open and asks you to delete one when full. It never silently replaces an older conversation.
+
+You can switch chats and draft a question while a reply streams. Click **Return to chat** to see the reply or stop it. Only one reply runs at a time. Wait for it to finish or stop it before sending elsewhere or choosing **End Ask**.
+
+Cue keeps this history in the running app and does not write a chat archive to disk. Quitting or reloading the web view clears it. If the connection drops, reopen Ask. Previous messages can still be read in the same window, but offline chats have lost their Codex context. **New chat** lets you recover an offline draft without sending it automatically.
+
+## Attach a file
+
+Click the paperclip beside the model selector. Pick one file, check the preview and click **Send**. You can add a question or leave it blank and ask later. A successful selection replaces the pending attachment. Use **×** to remove it. To compare several files, send them one at a time in the same chat.
+
+- **Images** support PNG, JPEG and WebP up to 32 megapixels. The source and converted PNG must each fit in 20 MiB. Ask sends the converted image and keeps a thumbnail in the chat.
+- **Text** supports UTF-8 files up to 256 KiB, including TXT, Markdown, CSV, logs, JSON and common source files. This limit is separate from the 16,000-character question. Ask sends the filename and text, without the local path.
+
+Only attach material you want sent to Codex. Selecting a file does not give Ask access to its containing folder. Local commands still use the project shown above the composer.
 
 ## Long replies
 
@@ -51,6 +68,6 @@ Choose a project directory, not your home folder or the filesystem root. Command
 - `sh scripts/check-ask.sh --local` checks Node and runs a temporary test in the same restricted environment as Ask. If `node --test` fails, it also tries the file directly and reports the original failure. If either works, one subscription turn checks that Ask runs it again and returns the new random value. Failed probes show a bounded excerpt of the command output.
 
 - `npm test` runs the portable tests.
-- `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and checks pinning, both window layouts, saved preferences and crop controls in a hidden native window on macOS. It uses separate test preferences and a synthetic PNG.
+- `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and checks pinning, both layouts, saved preferences, crop controls, chat switching and synthetic file attachments in a hidden native window on macOS. Manually check the native file chooser with the paperclip.
 - `sh scripts/check-ask.sh --codex-only` uses two subscription turns with a fixed synthetic image to check the Ask adapter and follow-up context. This check does not use your screen.
 - With Playwright and Chromium available, run `node evals/ask/browser.mjs` for the local browser regression test. Set `CUE_BROWSER=webkit` to run it with Playwright WebKit. Both use a generated display and simulated replies.

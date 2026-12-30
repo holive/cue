@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 import WebKit
 
 struct Notice: Error {
@@ -35,7 +36,7 @@ func withDeadline<T>(_ operation: @escaping @MainActor () async throws -> T) asy
 }
 
 @MainActor
-final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
+final class AskWindow: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     private let page: URL
     private let web: WKWebView
     private let defaults: UserDefaults
@@ -47,6 +48,7 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
     private enum PageState { case loading, ready, failed }
     private var state: PageState = .loading
     private var expectingPage = false
+    private var fileTypes: [UTType] = []
 
     init(origin: URL, defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -72,6 +74,7 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged(_:)),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         web.navigationDelegate = self
+        web.uiDelegate = self
         load()
     }
 
@@ -185,6 +188,26 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
         web.load(URLRequest(url: page))
     }
 
+    // Only WebKit gets the selected URL. The page reads one browser File,
+    // and neither the page nor Codex can ask Swift to open a supplied path.
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
+        guard webView === web, state == .ready, web.url == page, frame.isMainFrame,
+              window.isVisible, window.attachedSheet == nil, !fileTypes.isEmpty,
+              !parameters.allowsDirectories, !parameters.allowsMultipleSelection else { return nil }
+        let panel = NSOpenPanel()
+        panel.prompt = "Attach"
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        // Reuse the page's extension list as a picker filter. File contents
+        // are validated separately before they can be attached.
+        panel.allowedContentTypes = fileTypes
+        guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url,
+              url.isFileURL, state == .ready, web.url == page else { return nil }
+        return [url]
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard expectingPage, action.targetFrame?.isMainFrame == true, action.request.url == page,
               action.request.httpMethod == "GET", !action.shouldPerformDownload
@@ -240,6 +263,7 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
     }
 
     func prepare(capture: Bool) async throws {
+        if window.attachedSheet != nil { throw Notice("Finish choosing a file first.") }
         if state == .failed { load() }
         if state == .loading {
             do {
@@ -261,7 +285,8 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
                 if (missing.length) return {code:'HTML', missing:missing.join(', ')};
                 if (typeof window.createCueCrop !== 'function') return {code:'CROP_JS'};
                 if (typeof window.cueAsk?.prepare !== 'function') return {code:'ASK_JS'};
-                return await window.cueAsk.prepare(intent);
+                const result = await window.cueAsk.prepare(intent);
+                return {...result, fileAccept: window.cueFileAccept || ''};
                 """, ["intent": capture ? "capture" : "open"])
         } catch {
             if capture { await abortCapture() }
@@ -279,6 +304,8 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
             default: throw Notice("Ask Cue is offline. Check the desktop server and try again.")
             }
         }
+        let accept = response["fileAccept"] as? String ?? ""
+        fileTypes = accept.split(separator: ",").compactMap { UTType(filenameExtension: String($0.dropFirst())) }
     }
 
     @discardableResult

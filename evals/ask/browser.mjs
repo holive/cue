@@ -52,6 +52,10 @@ try {
   page.on('websocket',ws=>ws.on('framesent',e=>frames.push(JSON.parse(e.payload).type)));
   await page.goto('http://127.0.0.1:'+server.address().port+'/ask.html');
   const prepare = intent => page.evaluate(i=>window.cueAsk.prepare(i),intent);
+  async function selectChat(id) {
+    await page.click('#chats');
+    await page.click('#chatList button[data-chat="'+id+'"]');
+  }
   async function checkLayout(selectors) {
     const overflow = await page.evaluate(list=>{
       const bad = list.filter(selector=>{
@@ -177,8 +181,40 @@ try {
   await page.click('#reset');
   await page.waitForSelector('#empty');
   assert.equal(await page.locator('article').count(),0);
+  const beforeFiles = calls.length;
+  const content = 'Café & notes <img src="file:///private">';
+  await page.setInputFiles('#file',{name:'notes.md',mimeType:'text/markdown',buffer:Buffer.from(content)});
+  await page.waitForSelector('#attachment small');
+  assert.equal(await page.innerText('#attachment small'),content);
+  await selectChat('main');
+  assert.equal(await page.inputValue('textarea'),'hold');
+  assert.equal(await page.locator('article').count(),3);
+  await selectChat('c2');
+  assert.equal(calls.length,beforeFiles);
   await page.click('#end');
   assert((await prepare('open')).ok);
+  await page.click('#send');
+  await page.waitForSelector('.waiting');
+  assert.deepEqual(calls.at(-1).textFile,{name:'notes.md',content});
+  assert.equal(calls.at(-1).chat,'c2');
+  assert.equal(calls.at(-1).text,'');
+  const jpg=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]);
+  await page.setInputFiles('#file',{name:'sample.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpg,'base64')});
+  await page.waitForSelector('#attachment img');
+  assert.equal(calls.length,beforeFiles+1);
+  await page.fill('textarea','Compare this with the notes');
+  await page.click('#send');
+  await page.waitForSelector('article:nth-child(2) table');
+  assert.match(calls.at(-1).pngBase64,/^iVBOR/);
+  assert(!calls.at(-1).textFile);
+  await page.click('#reset');
+  await page.click('#chats');
+  const remove=page.locator('[data-chat="c2"] + .deleteChat');
+  await remove.click();
+  assert.equal(await remove.innerText(),'Delete?');
+  await remove.click();
+  assert.equal(await remove.count(),0);
+  await page.click('#chats');
   await page.fill('textarea','long');
   await page.click('#send');
   await page.waitForSelector('pre');
@@ -188,7 +224,7 @@ try {
     return s.scrollHeight-s.scrollTop-s.clientHeight<2;
   });
   await checkLayout(['#scroll','#project','#stop']);
-  await page.focus('#end');
+  await page.focus('#chats');
   await page.evaluate(()=>{
     document.querySelector('#scroll').scrollTop=40;
     document.querySelector('pre').scrollLeft=68;
@@ -197,7 +233,7 @@ try {
   await page.setViewportSize({width:880,height:660});
   finishLong();
   await page.waitForSelector('#send');
-  assert.equal(await page.evaluate(()=>document.activeElement.id),'end');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'chats');
   assert.deepEqual(await page.evaluate(()=>[document.querySelector('#scroll').scrollTop,
     document.querySelector('pre').scrollLeft]),[40,68]);
   assert((await prepare('open')).ok);
@@ -232,6 +268,10 @@ try {
   await page.waitForSelector('#empty');
   assert.equal(await page.inputValue('textarea'),'');
   assert(await page.isHidden('#attachment'));
+  await page.click('#background');
+  await page.click('#stop');
+  await page.waitForSelector('#attachment');
+  await page.click('#reset');
   await page.click('#end');
 
   assert((await prepare('open')).ok);
@@ -261,6 +301,7 @@ try {
   await page.click('#end');
 
   for(choices of [null,[]]) {
+    await page.reload();
     assert((await prepare('open')).ok);
     await page.waitForSelector('#notice:not(:empty)');
     assert(await page.isDisabled('#reset'));
@@ -269,6 +310,7 @@ try {
     await page.click('#end');
   }
   choices=[other];
+  await page.reload();
   assert((await prepare('open')).ok);
   await page.waitForSelector('#notice:not(:empty)');
   await page.fill('textarea','Question');
