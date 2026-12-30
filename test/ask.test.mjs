@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { once, on } from 'node:events';
 import WebSocket from 'ws';
 import { createDemoServer } from '../server.mjs';
+import { Codex } from '../codex.mjs';
+import { realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { AskCodex } from '../ask-codex.mjs';
 import { pngError } from '../ask-png.mjs';
 
@@ -35,6 +38,13 @@ class Fake extends AskCodex {
     const turnId=String(this.calls.length);
     this.notify('item/agentMessage/delta',{turnId:'stale',delta:'bad'});
     this.notify('turn/completed',{turn:{id:'stale',status:'failed'}});
+    if(params.input[0].text==='run tests'){
+      const item={type:'commandExecution',command:'private',aggregatedOutput:'private'};
+      this.notify('item/started',{turnId:'old',item});
+      this.notify('item/completed',{turnId,item:{type:'agentMessage',phase:'commentary',text:'Testing'}});
+      this.notify('item/started',{turnId,item:{...item,status:'inProgress'}});
+      this.notify('item/completed',{turnId,item:{...item,status:'failed',exitCode:1}});
+    }
     this.notify('item/agentMessage/delta',{turnId,delta:'part'});
     if(params.input[0].text!=='hold'){
       this.notify('item/completed',{turnId,item:{type:'agentMessage',text:'answer'}});
@@ -105,7 +115,11 @@ test('one isolated thread, image then text, model change, stale notifications an
   assert.deepEqual(threads[0].dynamicTools,[]);
   const [first,second]=calls('turn/start');
   assert.equal(first.input[1].url,'data:image/png;base64,'+pngBase64);
-  assert.deepEqual(second,{threadId:'chat',input:[{type:'text',text:send.text}],model:'other',effort:'high'});
+  assert.equal(second.model,'other');
+  assert.deepEqual(second.input,[{type:'text',text:send.text}]);
+  assert.equal(second.threadId,'chat');
+  assert.equal(second.effort,'high');
+  assert.deepEqual(second.sandboxPolicy,first.sandboxPolicy);
   ask.send({...send,id:'t3',text:'hold'});
   await ask.next('delta');
   ask.send({type:'cancel',id:'t2'});
@@ -165,7 +179,7 @@ test('reject paths, malformed images, oversized dimensions and unavailable model
   ask.send(start);
   await ask.next('models');
   for(const extra of [{pngBase64:'/tmp/screen.png'},{pngBase64:'https://example.org'},
-    {pngBase64:pngBase64.slice(0,-4)},{path:'file'},{text:' '},{text:'a'.repeat(16001)}]){
+    {project:'/'},{cwd:'/'},{local:true},{sandboxPolicy:{}},{pngBase64:pngBase64.slice(0,-4)},{path:'file'},{text:' '},{text:'a'.repeat(16001)}]){
     ask.send({...send,...extra});
     assert.equal((await ask.next()).code,'INVALID_INPUT');
   }
@@ -221,4 +235,70 @@ test('missing heartbeats and shutdown close Ask workers',async t=>{
   await next.next('delta');
   server.shutdown();
   assert.equal(clients[1].child,null);
+});
+
+test('Ask defaults to local read-only tests across turns and reset, Live stays isolated',async t=>{
+  assert.equal(new Codex().shellEnabled,false);
+  const env={...process.env};
+  t.after(()=>{process.env=env});
+  process.env={...env};
+  delete process.env.CUE_ASK_LOCAL;
+  delete process.env.CUE_ASK_PROJECT;
+  const {connect,clients}=await fixture(t);
+  const ask=await connect();
+  ask.send(start);
+  const root=realpathSync(process.cwd());
+  assert.equal((await ask.next('models')).project,root);
+  for(const id of ['first','followup','fresh']){
+    if(id==='fresh'){
+      ask.send({type:'reset'});
+      await ask.next('resetDone');
+    }
+    ask.send({...send,id,text:'run tests'});
+    assert.deepEqual(await ask.next(),{type:'command',id,status:'inProgress'});
+    assert.deepEqual(await ask.next(),{type:'command',id,status:'failed',exitCode:1});
+    assert.equal((await ask.next()).type,'delta');
+    assert.deepEqual(await ask.next(),{type:'done',id,text:'answer'});
+    const client=clients.at(-1);
+    assert(client.shellEnabled);
+    const thread=client.calls.find(c=>c.method==='thread/start').params;
+    assert.equal(thread.cwd,root);
+    assert.equal(thread.sandbox,'read-only');
+    assert.equal(thread.approvalPolicy,'never');
+    assert(!('environments' in thread));
+    assert.equal(thread.config.shell_environment_policy.inherit,'none');
+    assert.equal(thread.config.allow_login_shell,false);
+    const turn=client.calls.at(-1).params;
+    assert.equal(turn.cwd,root);
+    assert.equal(turn.approvalPolicy,'never');
+    assert.equal(turn.sandboxPolicy.type,'readOnly');
+    assert.equal(turn.sandboxPolicy.networkAccess,false);
+    assert.equal(turn.sandboxPolicy.access.type,'restricted');
+    assert(turn.sandboxPolicy.access.readableRoots.includes(root));
+  }
+  assert.equal(clients.length,2);
+});
+
+test('Ask can use a selected project or disable local tools entirely',async t=>{
+  const custom=new Fake({local:true,project:'test'});
+  assert.equal(custom.project,realpathSync('test'));
+  assert.throws(()=>new Fake({local:true,project:'/'}));
+  assert.throws(()=>new Fake({local:true,project:homedir()}));
+  assert.throws(()=>new Fake({local:true,project:'package.json'}));
+  const before=process.env;
+  t.after(()=>{process.env=before});
+  process.env={...before,CUE_ASK_LOCAL:'0'};
+  const client=new Fake();
+  const {connect}=await fixture(t,{createAsk:()=>client});
+  const ask=await connect();
+  ask.send(start);
+  assert.equal((await ask.next('models')).project,undefined);
+  ask.send(send);
+  assert.equal((await ask.next('done')).text,'answer');
+  assert.equal(client.shellEnabled,false);
+  const thread=client.calls.find(c=>c.method==='thread/start').params;
+  assert.deepEqual(thread.environments,[]);
+  assert.match(thread.baseInstructions,/Never use tools/);
+  assert.equal(thread.cwd,undefined);
+  assert.equal(client.calls.at(-1).params.sandboxPolicy,undefined);
 });

@@ -16,7 +16,22 @@ npm run desktop
 5. Use **Open Live** to open Chrome. While Live is running or paused, Ask should decline capture. End Live and retry. Starting Live while Ask holds the session should also be blocked.
 6. Choose **Quit** to stop the app and its server. The original browser-only command remains `npm start`.
 
+## Local commands
+
+Ask can inspect a project and run tests by default. The folder above the composer defaults to the Cue checkout when launched with npm. Try “Run `node --test test/clock.test.mjs` and report any failures.” The reply shows the last local command’s exit code when available. Live and replay keep their shell disabled.
+
+Choose a trusted project at launch or disable commands for all Ask chats in that launch.
+
+```sh
+CUE_ASK_PROJECT="$HOME/projects/my-app" npm run desktop
+CUE_ASK_LOCAL=0 npm run desktop
+```
+
+Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. Tests that need writes, temporary files, sockets, other toolchains or more than three minutes may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
+
 ## Checks
+
+- `node scripts/check-ask-local.mjs` uses one subscription turn and a temporary test project. It checks for a successful local test command and verifies that Ask returned the random value printed during that run.
 
 - `npm test` runs the portable tests.
 - `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and exercises the real Ask page in a hidden native window with a synthetic PNG on macOS. It does not capture a screen.

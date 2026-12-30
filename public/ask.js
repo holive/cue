@@ -66,6 +66,7 @@ function finish(message = 'Choose Open Ask or Capture Screen from the Cue menu.'
     input.value = draft.text;
     attach(draft.file);
   }
+  $('project').hidden = true;
   model.replaceChildren(new Option('Checking models…',''));
   releasePreview();
   $('idle').textContent = message;
@@ -201,6 +202,10 @@ function receive(msg) {
   if(msg.type==='ended')return finish();
   if(msg.type==='models') {
     session.choices = msg.choices;
+    const project = $('project');
+    project.hidden = !msg.project;
+    project.textContent = msg.project ? 'Local commands · Read-only · '+msg.project : '';
+    project.title = msg.project ? msg.project+' · Command output may be sent to OpenAI.' : '';
     model.replaceChildren(new Option(msg.choices.length ? 'Select a model' : 'Models unavailable',''));
     msg.choices.forEach(({model:name,effort},i) => {
       const label = name.replace(/^gpt-([0-9.]+)-(sol|astra|luna|terra)$/,
@@ -225,6 +230,17 @@ function receive(msg) {
     $('notice').textContent = msg.message;
   } else if(turn && msg.id===turn.id) {
     const job = turn;
+    if(msg.type==='command') {
+      if(!job.status) {
+        job.status = document.createElement('div');
+        job.status.className = 'command';
+        job.status.setAttribute('role','status');
+        job.answer.before(job.status);
+      }
+      job.status.textContent = msg.status==='inProgress' ? 'Running locally…' :
+        Number.isInteger(msg.exitCode) ? 'Local command · exit '+msg.exitCode : 'Local command · '+msg.status;
+      return;
+    }
     if(msg.type==='delta') {
       job.partial += msg.text;
       job.frame ??= requestAnimationFrame(() => {

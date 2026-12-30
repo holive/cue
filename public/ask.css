@@ -36,6 +36,8 @@ select:disabled{opacity:.75}
 #send:disabled{background:#252c37;color:#a1aabb;opacity:1}
 #stop{background:#303641}
 textarea::placeholder{color:#929bad}
+.command{color:var(--muted);margin-top:12px;font-size:12px}
+#project{color:var(--muted);font-size:12px;margin:0 6px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #notice:not(:empty){color:#ffce90;padding-bottom:8px;font-size:13px}
 #attachment{width:fit-content;background:#23262c;padding:6px;border-radius:10px;margin:0 0 10px 5px;font-size:13px}
 #attachment img{width:72px;height:46px;object-fit:contain}

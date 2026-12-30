@@ -4,7 +4,7 @@ import { AskCodex } from '../ask-codex.mjs';
 import assert from 'node:assert/strict';
 
 const sol = {model:'gpt-6.2-sol', effort:'high'};
-const client = new AskCodex();
+const client = new AskCodex({local:false});
 
 async function readRow(row, expected) {
   const request = {...sol, text:'Read the '+row+' row of the image. Return only the six digits.'};

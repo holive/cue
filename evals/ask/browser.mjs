@@ -16,12 +16,15 @@ const reply = [
 let choices = [other,sol], finishLong;
 const long = 'Text\n\n'.repeat(90)+'```js\n'+'a'.repeat(200)+'\n```';
 const server = createDemoServer({desktop:true,createAsk:()=>({
+  project:'/tmp/Example Project',
   ready:async()=>{
     if(!choices)throw Error('Discovery failed');
     return choices;
   },
-  async answer(event,signal,delta) {
+  async answer(event,signal,delta,onCommand) {
     calls.push(event);
+    onCommand({status:'inProgress'});
+    onCommand({status:'completed',exitCode:0});
     if(event.text==='fail')throw Error('Simulated model disconnect');
     if(event.text==='long') {
       delta(long);
@@ -76,6 +79,8 @@ try {
   await page.waitForSelector('#idle');
   await page.setViewportSize({width:880,height:660});
   assert((await prepare('open')).ok);
+  await page.waitForSelector('#project');
+  assert.match(await page.textContent('#project'),/Local commands · Read-only · .*Example Project/);
   await page.fill('textarea','Look here');
   await capture();
   await corner(2500,1600);
@@ -119,6 +124,7 @@ try {
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'const x = 2;');
   }
   assert.doesNotMatch(await page.innerText('.answer'),/Provisional/);
+  assert.match(await page.locator('.command').first().textContent(),/exit 0/);
   await page.selectOption('select','0');
   assert.equal(await page.innerText('option:checked'),'Luna 6 · Medium');
   await page.fill('textarea','Tell me more');

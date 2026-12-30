@@ -41,13 +41,16 @@ export class Codex {
     return this.starting;
   }
 
+  // Only the desktop Ask adapter opts into a local shell.
+  get shellEnabled(){return false}
+
   async start() {
     const env={...process.env};
     for(const key of ['OPENAI_API_KEY','CODEX_API_KEY','OPENAI_BASE_URL','CODEX_ACCESS_TOKEN']) delete env[key];
     const child=this.child=owned('codex',['app-server',
       '-c','forced_login_method="chatgpt"','-c','history.persistence="none"',
       '-c','web_search="disabled"','-c','analytics.enabled=false',
-      '--disable','hooks','--disable','shell_tool','--disable','apps'],
+      '--disable','hooks',this.shellEnabled?'--enable':'--disable','shell_tool','--disable','apps'],
       {env});
     const fail=()=>{if(child===this.child)this.close()};
     child.on('error',fail);

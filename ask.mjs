@@ -32,12 +32,12 @@ export class AskSession {
     try {
       this.client=this.create();
       this.choices=await this.client.ready();
-      if(!this.closed)this.send({type:'models',choices:this.choices});
+      if(!this.closed)this.send({type:'models',choices:this.choices,project:this.client.project});
     } catch {
       if(!this.closed){
         this.client?.close();
         this.client=null;
-        this.error('CODEX_ERROR',undefined,'Check Codex and your ChatGPT login, then end and reopen Ask.');
+        this.error('CODEX_ERROR',undefined,'Check CUE_ASK_PROJECT, Codex and your ChatGPT login, then end and reopen Ask.');
       }
     }
   }
@@ -51,7 +51,9 @@ export class AskSession {
       // Discovery may still be pending when the window first opens.
       if(this.choices){
         this.discard();
-        this.client=this.create();
+        try {this.client=this.create()} catch {
+          return this.error('CODEX_ERROR',undefined,'Check CUE_ASK_PROJECT, then end and reopen Ask.');
+        }
       }
       return this.send({type:'resetDone'});
     }
@@ -88,6 +90,10 @@ export class AskSession {
       if(code)return this.error(code,id);
       const text=await this.client.answer(event,job.signal,text=>{
         if(this.job===job && !job.signal.aborted)this.send({type:'delta',id,text});
+      },item=>{
+        // Keep raw commands, project contents and output out of status events.
+        if(this.job===job && !job.signal.aborted)
+          this.send({type:'command',id,status:item.status,exitCode:item.exitCode});
       });
       if(typeof text!=='string' || !text.trim())throw Error('Missing answer');
       result={type:'done',id,text};
