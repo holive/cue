@@ -67,13 +67,15 @@ export class AskCodex extends Codex {
     signal.throwIfAborted();
     if(!owner || owner!==this.child)throw Error('Lost thread');
     const threadId=this.threadId;
-    const input=[{type:'text',text}];
+    const contextOnly=!!pngBase64 && !text.trim();
+    const input=[{type:'text',text:contextOnly ?
+      'Keep this screenshot as context for my next question. Do not analyze it or use tools. Reply only with OK.' : text}];
     if(pngBase64)input.push({type:'image',url:'data:image/png;base64,'+pngBase64});
 
     // Notifications may precede the RPC response. Replay only those with
     // the acknowledged turn ID, including when cancelling during startup.
     const early=[];
-    const job={delta,early,onCommand,signal};
+    const job={delta,early,onCommand,signal,contextOnly};
     const done=new Promise((resolve,reject)=>Object.assign(job,{resolve,reject}));
     this.threads.set(threadId,job);
     const interrupt=()=>{
@@ -90,7 +92,8 @@ export class AskCodex extends Codex {
         for(const event of early)this.message(event);
         early.length=0;
       }).catch(error=>job.reject(Object.assign(error,{stage:'turn/start'})));
-      return await done;
+      const answer=await done;
+      return contextOnly ? '' : answer;
     } finally {
       signal.removeEventListener('abort',interrupt);
       this.threads.delete(threadId);
@@ -106,6 +109,9 @@ export class AskCodex extends Codex {
       const reply=result=>{
         if(this.threads.get(params.threadId)===job && this.child)this.write({id,result});
       };
+      if(job.contextOnly)return reply({success:false,contentItems:[
+        {type:'inputText',text:'No local commands authorized for a screenshot without a question.'}
+      ]});
       runLocal(this,job,params).then(reply,()=>reply({success:false,contentItems:[
         {type:'inputText',text:'Local execution unavailable. Report that the command could not run.'}
       ]}));
@@ -117,6 +123,7 @@ export class AskCodex extends Codex {
       if((params.turnId??params.turn?.id)!==job.turnId)return;
       // A tool turn may stream several separate assistant messages.
       if(method==='item/agentMessage/delta'){
+        if(job.contextOnly)return;
         if(job.itemId && job.itemId!==params.itemId)job.delta('\n\n');
         job.itemId=params.itemId;
         return job.delta(params.delta);

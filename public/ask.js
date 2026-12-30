@@ -23,7 +23,7 @@ function update() {
   $('remove').disabled = input.readOnly = blocked;
   model.disabled = blocked || !session?.choices?.length;
   $('send').hidden = Boolean(turn);
-  $('send').disabled = blocked || !model.value || !input.value.trim() || !!session?.lost;
+  $('send').disabled = blocked || !model.value || (!attachment && !input.value.trim()) || !!session?.lost;
   $('stop').hidden = !turn;
   $('stop').disabled = !!turn?.stopping || !!session?.resetting;
 }
@@ -36,7 +36,7 @@ function attach(file) {
     img.src = file.thumbnail;
     area.querySelector('span').textContent = file.width+' × '+file.height;
   } else img.removeAttribute('src');
-  input.placeholder = file ? 'Ask about this screenshot…' : 'Ask Cue…';
+  input.placeholder = file ? 'Ask a question or send just the screenshot…' : 'Ask Cue…';
 }
 
 const crop = window.createCueCrop(file => {
@@ -178,9 +178,11 @@ function ask(event) {
   const question = document.createElement('div'), answer = document.createElement('div');
   question.className = 'question';
   if(attachment)question.append($('attachment').querySelector('img').cloneNode());
-  question.append(text);
+  if(text)question.append(text);
+  else question.className = 'question imageOnly';
   answer.className = 'answer';
   answer.setAttribute('aria-label','Cue reply');
+  if(!text)answer.textContent = 'Adding screenshot…';
   article.append(question,answer);
   $('history').append(article);
   turn = {id,text,file:attachment,article,answer,partial:''};
@@ -259,7 +261,13 @@ function receive(msg) {
     }
     if(!['done','cancelled','error'].includes(msg.type))return;
     cancelAnimationFrame(job.frame);
-    if(msg.type==='done')paint(job,msg.text);
+    if(msg.type==='done' && !msg.text.trim()) {
+      job.answer.className = 'waiting';
+      job.answer.removeAttribute('aria-label');
+      job.answer.setAttribute('role','status');
+      job.answer.textContent = job.text ? 'Waiting for your next message…' : 'Screenshot added to this chat.';
+      if(following)scroll.scrollTop = scroll.scrollHeight;
+    } else if(msg.type==='done')paint(job,msg.text);
     else {
       job.article.remove();
       input.value = job.text;
@@ -282,7 +290,7 @@ function focusIfIdle() {
 
 $('end').onclick = () => finish();
 $('cancel').onclick = abortCapture;
-$('remove').onclick = () => { attach(null); input.focus(); };
+$('remove').onclick = () => { attach(null); update(); input.focus(); };
 $('stop').onclick = () => {
   if(turn && post({type:'cancel',id:turn.id}))turn.stopping = true;
   update();

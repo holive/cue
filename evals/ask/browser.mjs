@@ -23,6 +23,7 @@ const server = createDemoServer({desktop:true,createAsk:()=>({
   },
   async answer(event,signal,delta,onCommand) {
     calls.push(event);
+    if(!event.text)return "";
     onCommand({status:'inProgress'});
     onCommand({status:'completed',exitCode:0});
     if(event.text==='fail')throw Error('Simulated model disconnect');
@@ -228,6 +229,32 @@ try {
   await page.waitForSelector('#empty');
   assert.equal(await page.inputValue('textarea'),'');
   assert(await page.isHidden('#attachment'));
+  await page.click('#end');
+
+  assert((await prepare('open')).ok);
+  await page.waitForSelector('#project');
+  assert(await page.isDisabled('#send'));
+  for(const count of [1,2]){
+    await capture();
+    await page.click('#full');
+    await page.waitForSelector('#attachment');
+    if(count===1){
+      await page.click('#remove');
+      assert(await page.isDisabled('#send'));
+      await capture();
+      await page.click('#full');
+      await page.waitForSelector('#attachment');
+    }
+    await page.click('#send');
+    await page.waitForSelector('article:nth-child('+count+') .waiting');
+    assert.equal(calls.at(-1).text,'');
+    assert(calls.at(-1).pngBase64);
+    assert(await page.isDisabled('#send'));
+  }
+  await page.fill('textarea','Compare the screenshots');
+  await page.click('#send');
+  await page.waitForSelector('article:nth-child(3) table');
+  assert.equal(await page.locator('.question img').count(),2);
   await page.click('#end');
 
   for(choices of [null,[]]) {

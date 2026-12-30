@@ -16,7 +16,6 @@ function failureMessage(error){
   if(error?.stage==='thread/start')return 'Codex could not start the chat'+code+'.'+hint;
   if(error?.stage==='turn/start')return 'Codex rejected the request'+code+'.'+hint;
   if(error?.message==='Unexpected thread')return 'Codex did not confirm the requested isolated chat.'+hint;
-  if(error?.message==='Missing answer')return 'Codex returned no final answer.'+hint;
   if(error?.message==='Turn failed')return 'Codex failed while generating the reply.'+hint;
   if(error?.transient)return 'Codex became unavailable.'+hint;
   return errors.CODEX_ERROR;
@@ -83,7 +82,7 @@ export class AskSession {
     if(event.type!=='send' || typeof id!=='string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id))
       return this.error('INVALID_INPUT');
     if(this.job)return this.error('BUSY',id);
-    if(typeof event.text!=='string' || !event.text.trim() || event.text.length>16000 ||
+    if(typeof event.text!=='string' || (!event.text.trim() && event.pngBase64===undefined) || event.text.length>16000 ||
       Object.keys(event).some(key=>!allowed.has(key)))return this.error('INVALID_INPUT',id);
     if(!this.choices?.some(c=>c.model===event.model && c.effort===event.effort))
       return this.error('MODEL_UNAVAILABLE',id);
@@ -108,8 +107,8 @@ export class AskSession {
         if(this.job===job && !job.signal.aborted)
           this.send({type:'command',id,status:item.status,exitCode:item.exitCode});
       });
-      if(typeof text!=='string' || !text.trim())throw Error('Missing answer');
-      result={type:'done',id,text};
+      // A successful turn can intentionally end without a final message.
+      result={type:'done',id,text:text?.trim()?text:''};
     } catch(error){
       if(this.job!==job)return;
       if(!job.signal.aborted){

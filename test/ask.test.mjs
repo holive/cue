@@ -45,6 +45,10 @@ class Fake extends AskCodex {
     const turnId=String(this.calls.length);
     this.notify('item/agentMessage/delta',{turnId:'stale',delta:'bad'});
     this.notify('turn/completed',{turn:{id:'stale',status:'failed'}});
+    if(params.input[0].text==='wait'){
+      this.notify('turn/completed',{turn:{id:turnId,status:'completed'}});
+      return {turn:{id:turnId}};
+    }
     if(params.input[0].text==='run tests'){
       this.message({method:'item/tool/call',id:turnId,params:{threadId:'chat',turnId,
         tool:'run_local',arguments:{command:'node --test'},callId:'a'}});
@@ -147,6 +151,42 @@ test('one isolated thread, image then text, model change, stale notifications an
   assert.equal(clients[1].child,null);
 });
 
+test('two screenshots without questions and a silent completion keep the same Ask thread',async t=>{
+  const {connect,clients}=await fixture(t);
+  const ask=await connect();
+  ask.send(start);
+  await ask.next('models');
+  for(const [id,text] of [['one',''],['two','   '],['three','wait']]){
+    ask.send({...send,pngBase64,id,text});
+    assert.deepEqual(await ask.next(),{type:'done',id,text:''});
+  }
+  ask.send({...send,text:'Compare the screenshots'});
+  assert.equal((await ask.next()).type,'delta');
+  assert.equal((await ask.next()).text,'answer');
+  assert.equal(clients.length,1);
+  const {calls}=clients[0];
+  assert.equal(calls.filter(c=>c.method==='thread/start').length,1);
+  const turns=calls.filter(c=>c.method==='turn/start').map(c=>c.params);
+  assert.deepEqual(turns.map(p=>p.threadId),Array(4).fill('chat'));
+  for(const turn of turns.slice(0,2)){
+    assert.match(turn.input[0].text,/context for my next question/);
+    assert.equal(turn.input[1].url,'data:image/png;base64,'+pngBase64);
+  }
+  assert.deepEqual(turns[3].input,[{type:'text',text:'Compare the screenshots'}]);
+});
+
+test('a screenshot alone cannot authorize local commands',async()=>{
+  const client=new Fake({local:true,project:'test'});
+  const call=client.call.bind(client);
+  client.call=(method,params)=>method==='turn/start' ?
+    call(method,{...params,input:[{type:'text',text:'run tests'}]}) : call(method,params);
+  const answer=await client.answer({...send,text:'',pngBase64},new AbortController().signal,
+    ()=>assert.fail('unexpected assistant text'));
+  assert.equal(answer,'');
+  assert.equal(client.toolResult.success,false);
+  assert(!client.calls.some(c=>c.method==='command/exec'));
+});
+
 test('paused replay holds Live, Ask blocks starts and resumes, disconnect releases Ask',async t=>{
   const {connect,clients}=await fixture(t);
   const replay=await connect('/session');
@@ -184,7 +224,7 @@ test('reject paths, malformed images, oversized dimensions and unavailable model
   ask.send(start);
   await ask.next('models');
   for(const extra of [{pngBase64:'/tmp/screen.png'},{pngBase64:'https://example.org'},
-    {project:'/'},{cwd:'/'},{local:true},{sandboxPolicy:{}},{pngBase64:pngBase64.slice(0,-4)},{path:'file'},{text:' '},{text:'a'.repeat(16001)}]){
+    {project:'/'},{cwd:'/'},{local:true},{sandboxPolicy:{}},{pngBase64:pngBase64.slice(0,-4)},{path:'file'},{text:' '},{text:'',pngBase64:'invalid'},{text:'a'.repeat(16001)}]){
     ask.send({...send,...extra});
     assert.equal((await ask.next()).code,'INVALID_INPUT');
   }

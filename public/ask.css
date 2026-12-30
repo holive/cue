@@ -46,6 +46,8 @@ textarea::placeholder{color:#929bad}
 #remove{font-size:20px;line-height:1}
 article{padding:17px 0;overflow-wrap:anywhere}
 .question{margin-left:auto;background:#1d232d;width:fit-content;max-width:90%;padding:10px 16px;border-radius:16px 16px 4px;white-space:pre-wrap}
+.waiting{margin-top:6px;text-align:right;color:var(--muted);font-size:13px}
+.question.imageOnly img{margin-bottom:0}
 .question img{display:block;max-height:112px;max-width:min(100%,210px);margin-bottom:6px;border-radius:6px}
 .answer{margin-top:16px}
 .answer>*{margin:0 0 .9em}
