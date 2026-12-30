@@ -242,7 +242,9 @@ In either mode, Cue holds the original writer’s speech window and cited note t
 
 Cue treats speech and documents as untrusted evidence. Confirm important claims yourself. A matching transcript quote can still support a mistaken conclusion, and prompt injection remains possible.
 
-The models share one [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Cue starts it on demand. Each call uses a fresh ephemeral thread with isolated instructions, no dynamic tools or environments, a read-only sandbox and no approvals. Cue checks that the thread has no storage path. It disables CLI history persistence and removes temporary CLI logs on normal exit. Crashes may leave diagnostics. Codex manages its own sign-in and local state. Ephemeral mode cannot guarantee zero provider retention.
+Live and replay models share one [Codex app-server](https://developers.openai.com/codex/app-server/) over stdio. Cue starts it on demand. Each call uses a fresh ephemeral thread with isolated instructions, no dynamic tools or environments, a read-only sandbox and no approvals. Cue checks that the thread has no storage path. It disables CLI history persistence and removes temporary CLI logs on normal exit. Crashes may leave diagnostics. Codex manages its own sign-in and local state. Ephemeral mode cannot guarantee zero provider retention.
+
+[Desktop Ask](../desktop/README.md#local-commands) uses a separate process. It enables local commands by default. File excerpts and test output can be sent to OpenAI.
 
 ### Session lifetime
 

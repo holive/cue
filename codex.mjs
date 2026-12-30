@@ -41,13 +41,15 @@ export class Codex {
     return this.starting;
   }
 
+  get serverOptions(){return []}
+
   async start() {
     const env={...process.env};
     for(const key of ['OPENAI_API_KEY','CODEX_API_KEY','OPENAI_BASE_URL','CODEX_ACCESS_TOKEN']) delete env[key];
     const child=this.child=owned('codex',['app-server',
       '-c','forced_login_method="chatgpt"','-c','history.persistence="none"',
       '-c','web_search="disabled"','-c','analytics.enabled=false',
-      '--disable','hooks','--disable','shell_tool','--disable','apps'],
+      '--disable','hooks','--disable','shell_tool','--disable','apps',...this.serverOptions],
       {env});
     const fail=()=>{if(child===this.child)this.close()};
     child.on('error',fail);
@@ -87,11 +89,11 @@ export class Codex {
   }
 
   write(msg) {this.child.stdin.write(JSON.stringify(msg)+'\n')}
-  call(method,params) {
+  call(method,params,timeoutMs=30000) {
     if(!this.child)return Promise.reject(unavailable());
     return new Promise((resolve,reject)=>{
       const id=++this.sequence;
-      const timer=setTimeout(()=>{this.close()},30000);
+      const timer=setTimeout(()=>{this.close()},timeoutMs);
       this.pending.set(id,{resolve,reject,timer});
       this.write({method,params,id});
     });
@@ -104,7 +106,7 @@ export class Codex {
       if(!p)return;
       this.pending.delete(id);
       clearTimeout(p.timer);
-      return error?p.reject(Error(error.message)):p.resolve(result);
+      return error?p.reject(Object.assign(Error(error.message),{rpcCode:error.code})):p.resolve(result);
     }
     const job=this.threads.get(params?.threadId);
     if(!job)return;

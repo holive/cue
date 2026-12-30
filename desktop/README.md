@@ -1,0 +1,50 @@
+# Ask Cue desktop preview
+
+Capture a display from the menu bar and ask Codex about it. The default model is Sol 6.2 High when available. Use Open Ask to ask a text-only question.
+
+Use macOS 14 or later with Xcode Command Line Tools, Node 20+ and the [existing Cue setup](../docs/guide.md). Run from the repository root. The launcher starts its own server. If port 3000 is busy, use `PORT=0 npm run desktop` to choose a free port. Ask and Live share a mode lock only when running on the same server.
+
+```sh
+npm ci
+npm run desktop
+```
+
+1. Click **Cue → Capture Screen** on the display you want. If macOS asks for permission, allow screen recording for the requesting app, quit and relaunch if prompted, then click again. The earlier Cue Test probe has a separate identity.
+2. Click two opposite corners on the frozen preview, then choose **Use crop**. Alternatively choose **Use full screen**. Cancel keeps an existing draft. The thumbnail shows the image that will go to Codex with your question.
+3. To share several screenshots, click **Send** with the text field empty after each capture. Wait for **Screenshot added to this chat** before capturing the next one. Each send uses one Codex turn. Ask your question in the same chat, with or without a final screenshot. Enter sends and Shift-Enter adds a line. Send transmits the question, approved image or both to OpenAI through Codex. Additional screenshots join the same thread. Text follow-ups use existing context. Stopping a reply cannot retract an already submitted image.
+4. Closing the window hides it. **Open Ask** restores it. **New chat** clears the current conversation. **End Ask** also releases the mode. The window keeps thumbnails in the chat history. Codex can still refer to the full approved images in the current thread. If the connection drops, reopen Ask to recover the pending draft in a new conversation. It won’t be sent automatically.
+5. Use **Open Live** to open Chrome. While Live is running or paused, Ask should decline capture. End Live and retry. Starting Live while Ask holds the session should also be blocked.
+6. Choose **Quit** to stop the app and its server. The original browser-only command remains `npm start`.
+
+## Floating Ask window
+
+Use the two buttons on the right of the macOS title bar.
+
+- **Pin** starts on. Ask stays above ordinary windows when you switch apps or desktops. Click the pin again for normal window behavior. Opening Ask or a new capture brings it forward. Incoming replies let you keep typing in another app.
+- **Compact window** opens a narrow chat near the right edge of the display. Click the arrows again to restore the regular window. Switch sizes during a reply or between the two crop clicks without restarting the chat.
+
+Cue saves the pin setting, the last layout and each layout's size and position on this Mac. Quitting still ends the conversation. Capture Screen hides Ask and excludes Cue's own windows from the screenshot.
+
+To check the floating window, send a question, then switch to another app and type while the reply streams. Try a capture with Ask pinned. Confirm the preview omits the window. Move and resize the compact window, quit Cue, relaunch and choose **Open Ask** to check the saved layout.
+
+## Local commands
+
+Ask can inspect a project and run tests by default. The folder above the composer defaults to the Cue checkout when launched with npm. Try “Run `node --test test/clock.test.mjs` and report any failures.” The reply shows the last local command’s exit code when available. Live and replay keep their shell disabled.
+
+Choose a trusted project at launch or disable commands for all Ask chats in that launch.
+
+```sh
+CUE_ASK_PROJECT="$HOME/projects/my-app" npm run desktop
+CUE_ASK_LOCAL=0 npm run desktop
+```
+
+Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. On macOS, Ask also requests read access to `/System/Library/OpenSSL/openssl.cnf` for Node startup. Tests that need writes, temporary files, sockets, other toolchains or more than 90 seconds per command or three minutes per reply may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
+
+## Checks
+
+- `sh scripts/check-ask.sh --local` checks Node and runs a temporary test in the same restricted environment as Ask. If `node --test` fails, it also tries the file directly and reports the original failure. If either works, one subscription turn checks that Ask runs it again and returns the new random value. Failed probes show a bounded excerpt of the command output.
+
+- `npm test` runs the portable tests.
+- `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and checks pinning, both window layouts, saved preferences and crop controls in a hidden native window on macOS. It uses separate test preferences and a synthetic PNG.
+- `sh scripts/check-ask.sh --codex-only` uses two subscription turns with a fixed synthetic image to check the Ask adapter and follow-up context. This check does not use your screen.
+- With Playwright and Chromium available, run `node evals/ask/browser.mjs` for the local browser regression test. Set `CUE_BROWSER=webkit` to run it with Playwright WebKit. Both use a generated display and simulated replies.
