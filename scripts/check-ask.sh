@@ -2,6 +2,39 @@
 # Run from the Cue checkout. No app install or change to the Live server.
 set -eu
 cd "$(dirname "$0")/.."
+case "${1:-}" in
+  "") ;;
+  --codex-only) ;;
+  *) echo 'Usage: sh scripts/check-ask.sh [--codex-only]' >&2; exit 2 ;;
+esac
+
+find_node() {
+  for candidate in "$(command -v node || true)" \
+    /opt/homebrew/bin/node /usr/local/bin/node \
+    /opt/homebrew/opt/node@*/bin/node /usr/local/opt/node@*/bin/node \
+    "${NVM_DIR:-$HOME/.nvm}"/versions/node/*/bin/node; do
+    [ -x "$candidate" ] || continue
+    if "$candidate" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' 2>/dev/null; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+status=0
+if [ "${1:-}" = --codex-only ] || [ "${CUE_CAPTURE_ONLY:-0}" != 1 ]; then
+  if runtime=$(find_node); then
+    echo "Checking Codex using $runtime ($("$runtime" -v)), two synthetic-image test turns."
+    PATH="$(dirname "$runtime"):$PATH" "$runtime" scripts/check-ask.mjs || status=1
+  else
+    echo "Cue requires Node 20+. Active Node: $(node -v 2>/dev/null || echo missing)." >&2
+    echo 'Activate Node 20+ and retry with sh scripts/check-ask.sh --codex-only' >&2
+    status=1
+  fi
+fi
+if [ "${1:-}" = --codex-only ]; then exit "$status"; fi
+
 if [ "$(uname -s)" != Darwin ]; then
   echo 'The capture probe requires macOS 14 or later.' >&2
   exit 1
@@ -9,11 +42,6 @@ fi
 if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 14 ]; then
   echo 'The capture probe requires macOS 14 or later.' >&2
   exit 1
-fi
-status=0
-  if [ "${CUE_CAPTURE_ONLY:-0}" != 1 ]; then
-  echo 'Checking Codex with a synthetic image (two subscription turns).'
-if ! node scripts/check-ask.mjs; then status=1; fi
 fi
 echo 'Starting independent local capture test.'
 app="$PWD/.local/Cue Test.app"
