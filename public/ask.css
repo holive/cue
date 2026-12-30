@@ -53,7 +53,8 @@ table{border-collapse:collapse;width:100%;font-size:14px;overflow-wrap:normal}
 th,td{text-align:left;padding:8px 12px;min-width:90px;border-bottom:1px solid var(--line)}
 th{background:#191c22}
 tr:last-child td{border:0}
-#crop{grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:16px}
+#crop .controls{flex-wrap:wrap}
+#crop{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:16px}
 #instruction{text-align:center;font-size:14px}
 #stage{min-height:0;overflow:hidden}
 #surface{display:block;width:100%;height:100%;cursor:crosshair;user-select:none;-webkit-user-select:none}

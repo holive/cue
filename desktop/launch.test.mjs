@@ -63,7 +63,7 @@ test('hidden WKWebView handles denial, structured preview, abort and reopen', {
 }, async t => {
   const {server, executable} = fixture(t, (req, res) => {
     assert.equal(req.url, '/ask.html');
-    res.writeHead(200, {'Content-Type':'text/html'}).end(`<!doctype html><script>
+    res.writeHead(200, {'Content-Type':'text/html'}).end(`<!doctype html><button id="apply"></button><button id="full"></button><button id="send"></button><script>
       let step = 0;
       window.cueAsk = {
         async prepare(intent) {

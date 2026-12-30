@@ -39,7 +39,7 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
     private let page: URL
     private let web: WKWebView
     private let window: NSWindow
-    private enum PageState { case loading, ready, failed }
+    private enum PageState { case loading, ready, failed, incompatible }
     private var state: PageState = .loading
     private var expectingPage = false
 
@@ -84,7 +84,19 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        state = webView.url == page ? .ready : .failed
+        guard webView.url == page else { state = .failed; return }
+        // Check the actual loaded document without claiming Ask or taking a screenshot.
+        let check = """
+        ['apply','full','send'].every(id => document.getElementById(id)) &&
+        ['prepare','preview','abortCapture'].every(name => typeof window.cueAsk?.[name] === 'function')
+        """
+        webView.evaluateJavaScript(check) { [weak self] result, _ in
+            guard let self, self.state == .loading else { return }
+            let ready = (result as? Bool) == true
+            self.state = ready ? .ready : .incompatible
+            print(ready ? "Ask Cue: crop controls and chat loaded." :
+                  "Ask Cue: missing crop controls or chat bridge. Check this checkout and run npm ci.")
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -134,6 +146,9 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
                 throw error
             }
         }
+        if state == .incompatible {
+            throw Notice("This Ask window did not load the crop controls and chat. Quit Cue, run npm ci in the updated checkout and restart.")
+        }
         let response: [String: Any]
         do {
             response = try await invoke("return await window.cueAsk.prepare(intent)",
@@ -155,6 +170,11 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
         let result = try await invoke("return await window.cueAsk.preview(frame)", [
             "frame": ["pngBase64": png.base64EncodedString(), "widthPx": width, "heightPx": height]
         ])
+        if ProcessInfo.processInfo.environment["CUE_DIAGNOSTICS"] == "1" {
+            print((result["controls"] as? Bool) == true ?
+                  "Cue 3: both crop actions are in the window." :
+                  "Cue 3: crop actions missing or outside the window.")
+        }
         guard result["ok"] as? Bool == true else {
             throw Notice("Ask Cue couldn’t display this capture. Check the display size and try again.")
         }

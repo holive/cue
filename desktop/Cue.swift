@@ -34,7 +34,9 @@ final class Cue: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        item.button?.title = "Cue"
+        let diagnostic = ProcessInfo.processInfo.environment["CUE_DIAGNOSTICS"] == "1"
+        item.button?.title = diagnostic ? "Cue 3" : "Cue"
+        if diagnostic { print("Cue 3 · \(origin.absoluteString) · PID \(ProcessInfo.processInfo.processIdentifier)") }
         let menu = NSMenu()
         menu.addItem(withTitle: "Capture Screen", action: #selector(capture), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Open Ask", action: #selector(openAsk), keyEquivalent: "").target = self

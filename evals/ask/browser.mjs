@@ -36,14 +36,17 @@ try {
   const prepare = intent => page.evaluate(i=>window.cueAsk.prepare(i),intent);
   async function capture() {
     assert((await prepare('capture')).ok);
-    assert((await page.evaluate(()=>{
+    const result = await page.evaluate(()=>{
       const canvas = document.createElement('canvas');
       canvas.width=3360; canvas.height=2100;
       const ctx=canvas.getContext('2d');
       ctx.fillStyle='red'; ctx.fillRect(0,0,3360,2100);
       ctx.fillStyle='green'; ctx.fillRect(600,300,2200,1500);
       return window.cueAsk.preview({widthPx:3360,heightPx:2100,pngBase64:canvas.toDataURL().split(',')[1]});
-    })).ok);
+    });
+    assert(result.ok && result.controls);
+    assert(await page.isVisible('#apply'));
+    assert(await page.isDisabled('#apply'));
   }
   async function corner(x,y) {
     const [cx,cy]=await page.evaluate(([x,y])=>{
@@ -53,9 +56,11 @@ try {
     await page.mouse.click(cx,cy);
   }
   assert.deepEqual(frames,[]);
+  await page.setViewportSize({width:420,height:400});
   await capture();
   await page.click('#cancel');
   await page.waitForSelector('#idle');
+  await page.setViewportSize({width:880,height:660});
   assert((await prepare('open')).ok);
   await page.fill('textarea','Look here');
   await capture();

@@ -128,7 +128,12 @@ async function preview({pngBase64,widthPx,heightPx}) {
     pending.shown = true;
     crop.show(image);
     update();
-    return ok;
+    const controls = ['full','apply'].every(id => {
+      const r = $(id).getBoundingClientRect();
+      return r.width>0 && r.height>0 && r.left>=-1 && r.top>=-1 &&
+        r.bottom<=innerHeight+1 && r.right<=innerWidth+1;
+    });
+    return {ok:true,controls};
   } catch {
     if(pending===capture)await abortCapture();
     return offline;
