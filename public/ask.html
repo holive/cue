@@ -34,8 +34,11 @@
       </div>
       <textarea rows="1" aria-label="Your question" placeholder="Ask Cue…" maxlength="16000"></textarea>
       <div class="controls">
-        <select aria-label="Model and effort"><option value="">Checking models…</option></select>
-        <button class="primary" id="send">Send ↑</button>
+        <div class="model">
+          <select aria-label="Model and effort"><option value="">Checking models…</option></select>
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.6"/></svg>
+        </div>
+        <button class="primary" id="send">Send<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path d="M8 13V3m-5 5 5-5 5 5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.8"/></svg></button>
         <button type="button" id="stop" hidden>Stop</button>
       </div>
     </form>

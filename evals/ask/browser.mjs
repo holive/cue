@@ -7,17 +7,27 @@ import {createDemoServer} from '../../server.mjs';
 const {chromium,webkit} = createRequire(import.meta.url)('playwright');
 const calls = [], errors = [], frames = [];
 const sol = {model:'gpt-6.2-sol',effort:'high'};
-const other = {model:'test-model',effort:'medium'};
+const other = {model:'gpt-6-luna',effort:'medium'};
 const reply = [
   'The **green** area.', '', '| Name | Count |','|---|---|','| Foo | 123 |','',
   '```js','const x = 2;','```','','![blocked](https://example.org/image)',
   '<img src="https://example.org/test">','[bad](javascript:alert(1))'
 ].join('\n');
-let choices = [other,sol];
+let choices = [other,sol], finishLong;
+const long = 'Text\n\n'.repeat(90)+'```js\n'+'a'.repeat(200)+'\n```';
 const server = createDemoServer({desktop:true,createAsk:()=>({
-  ready:async()=>choices,
+  ready:async()=>{
+    if(!choices)throw Error('Discovery failed');
+    return choices;
+  },
   async answer(event,signal,delta) {
     calls.push(event);
+    if(event.text==='fail')throw Error('Simulated model disconnect');
+    if(event.text==='long') {
+      delta(long);
+      await new Promise(resolve=>{finishLong=resolve});
+      return long+'\n\nFinal line';
+    }
     delta('Provisional text\n\n```js\nconst');
     if(event.text==='hold')await once(signal,'abort');
     return reply;
@@ -30,6 +40,8 @@ const browser = useWebKit ? await webkit.launch({executablePath:process.env.WEBK
 try {
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
+  let currentSocket;
+  server.on('upgrade',(req,socket)=>{if(req.url==='/ask')currentSocket=socket;});
   const page = await browser.newPage({viewport:{width:880,height:660}});
   page.setDefaultTimeout(6000);
   page.on('pageerror',e=>errors.push(e.message));
@@ -77,6 +89,11 @@ try {
   assert.deepEqual(frames,['start','end','start']);
   await page.click('#send');
   await page.waitForSelector('.answer table');
+  const thumbnail = await page.locator('.question img').evaluate(async img=>{
+    await img.decode();
+    return [img.naturalWidth,img.naturalHeight];
+  });
+  assert(thumbnail[0]<=480 && thumbnail[1]<=280);
   assert.equal(calls[0].model,sol.model);
   assert.equal(calls[0].effort,'high');
   const allGreen=await page.evaluate(async raw=>{
@@ -103,6 +120,7 @@ try {
   }
   assert.doesNotMatch(await page.innerText('.answer'),/Provisional/);
   await page.selectOption('select','0');
+  assert.equal(await page.innerText('option:checked'),'Luna 6 · Medium');
   await page.fill('textarea','Tell me more');
   await page.press('textarea','Enter');
   await page.waitForSelector('article:nth-child(2) table');
@@ -116,6 +134,12 @@ try {
   await page.click('#send');
   await page.waitForSelector('article:nth-child(3) pre');
   assert.equal((await prepare('capture')).code,'BUSY');
+  assert.deepEqual(await page.evaluate(async raw=>{
+    const img=new Image();
+    img.src='data:image/png;base64,'+raw;
+    await img.decode();
+    return [img.width,img.height];
+  },calls[2].pngBase64),[3360,2100]);
   await page.click('#stop');
   await page.waitForSelector('#attachment');
   assert.equal(await page.inputValue('textarea'),'hold');
@@ -124,6 +148,60 @@ try {
   await page.waitForSelector('#empty');
   assert.equal(await page.locator('article').count(),0);
   await page.click('#end');
+  assert((await prepare('open')).ok);
+  await page.fill('textarea','long');
+  await page.click('#send');
+  await page.waitForSelector('pre');
+  await page.evaluate(()=>{
+    document.querySelector('#scroll').scrollTop=40;
+    document.querySelector('pre').scrollLeft=68;
+  });
+  finishLong();
+  await page.waitForSelector('#send');
+  assert.deepEqual(await page.evaluate(()=>[document.querySelector('#scroll').scrollTop,
+    document.querySelector('pre').scrollLeft]),[40,68]);
+  assert((await prepare('open')).ok);
+  assert.match(await page.innerText('.answer'),/Final line/);
+  await page.click('#end');
+
+  // A failed screenshot retry must not keep a hidden session after a disconnect.
+  await capture();
+  await page.click('#full');
+  await page.waitForSelector('#attachment');
+  await page.fill('textarea','Keep this draft');
+  currentSocket.destroy();
+  await page.waitForSelector('#idle');
+  assert((await prepare('capture')).ok);
+  await page.evaluate(()=>window.cueAsk.abortCapture());
+  await page.waitForSelector('#idle');
+  assert((await prepare('open')).ok);
+  assert.equal(await page.inputValue('textarea'),'Keep this draft');
+  assert(await page.isVisible('#attachment'));
+  await page.fill('textarea','fail');
+  await page.click('#send');
+  await page.waitForSelector('#notice:not(:empty)');
+  assert(await page.isDisabled('#send'));
+  await page.click('#reset');
+  await page.waitForFunction(()=>!document.querySelector('#send').disabled);
+  assert.equal(await page.inputValue('textarea'),'fail');
+  assert(await page.isVisible('#attachment'));
+  await page.fill('textarea','hold');
+  await page.click('#send');
+  await page.waitForSelector('pre');
+  await page.click('#reset');
+  await page.waitForSelector('#empty');
+  assert.equal(await page.inputValue('textarea'),'');
+  assert(await page.isHidden('#attachment'));
+  await page.click('#end');
+
+  for(choices of [null,[]]) {
+    assert((await prepare('open')).ok);
+    await page.waitForSelector('#notice:not(:empty)');
+    assert(await page.isDisabled('#reset'));
+    assert(await page.isDisabled('select'));
+    assert.match(await page.innerText('option:checked'),/unavailable/);
+    await page.click('#end');
+  }
   choices=[other];
   assert((await prepare('open')).ok);
   await page.waitForSelector('#notice:not(:empty)');

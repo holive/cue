@@ -157,7 +157,7 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
                 throw Notice("The Ask page is missing controls (\(missing)). Check the running checkout.")
             case "CROP_JS": throw Notice("The screenshot editor failed to load (ask-crop.js).")
             case "ASK_JS": throw Notice("The chat interface failed to start (ask.js).")
-            case "MODE_BUSY": throw Notice("End Live, including paused sessions and replays, before opening Ask Cue.")
+            case "MODE_BUSY": throw Notice("End the active Live session, replay or other Ask chat first. Paused Live sessions still count.")
             case "BUSY": throw Notice("Finish the current reply or crop before capturing again.")
             default: throw Notice("Ask Cue is offline. Check the desktop server and try again.")
             }

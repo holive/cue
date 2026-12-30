@@ -80,7 +80,14 @@ window.createCueCrop = function(accept) {
         reader.onerror = reject;
         reader.readAsDataURL(blob);
       });
-      if(original===image)accept({url,width,height});
+      if(original!==image)return;
+      // History needs only a thumbnail. Scale from approved pixels, never the surrounding screen.
+      const scale = Math.min(1,480/width,280/height);
+      const thumb = document.createElement('canvas');
+      thumb.width = Math.max(1,Math.round(width*scale));
+      thumb.height = Math.max(1,Math.round(height*scale));
+      thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height);
+      accept({url,width,height,thumbnail:thumb.toDataURL('image/png')});
     } catch {
       if(original===image) {
         busy = false;

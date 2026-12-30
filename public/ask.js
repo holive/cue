@@ -16,8 +16,9 @@ function update() {
   document.querySelector('main').hidden = !active || cropping;
   document.querySelector('nav').hidden = !active;
   $('empty').hidden = !!$('history').childElementCount;
-  $('reset').disabled = !!capture || !!session?.resetting;
-  $('remove').disabled = model.disabled = input.readOnly = blocked;
+  $('reset').disabled = !!capture || !!session?.resetting || !session?.choices?.length;
+  $('remove').disabled = input.readOnly = blocked;
+  model.disabled = blocked || !session?.choices?.length;
   $('send').hidden = Boolean(turn);
   $('send').disabled = blocked || !model.value || !input.value.trim() || !!session?.lost;
   $('stop').hidden = !turn;
@@ -29,9 +30,10 @@ function attach(file) {
   const area = $('attachment'), img = area.querySelector('img');
   area.hidden = !file;
   if(file) {
-    img.src = file.url;
+    img.src = file.thumbnail;
     area.querySelector('span').textContent = file.width+' × '+file.height;
   } else img.removeAttribute('src');
+  input.placeholder = file ? 'Ask about this screenshot…' : 'Ask Cue…';
 }
 
 const crop = window.createCueCrop(file => {
@@ -42,7 +44,7 @@ const crop = window.createCueCrop(file => {
 function releasePreview() {
   capture = null;
   crop.release();
-  update();
+  resize();
 }
 
 function clearChat() {
@@ -109,7 +111,7 @@ function connect() {
 async function prepare(intent) {
   if(!['open','capture'].includes(intent) || (session && !session.ready) ||
     (intent==='capture' && (capture || turn || session?.resetting)))return {ok:false,code:'BUSY'};
-  if(intent==='capture')capture = {fresh:!session && !attachment && !input.value};
+  if(intent==='capture')capture = {fresh:!session};
   if(session)return ok;
   try { return await connect(); }
   catch { finish('Unable to open Ask.',true); return offline; }
@@ -141,7 +143,7 @@ async function preview({pngBase64,widthPx,heightPx}) {
 
 async function abortCapture() {
   if(!capture)return;
-  if(capture.fresh)return finish();
+  if(capture.fresh)return finish(undefined,true);
   releasePreview();
   input.focus();
 }
@@ -186,8 +188,12 @@ function ask(event) {
 
 function paint(job,text) {
   const follow = scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<42;
+  const offsets = Array.from(job.answer.querySelectorAll('pre,.table'),el=>el.scrollLeft);
   if(window.renderCueReply)window.renderCueReply(job.answer,text);
   else job.answer.textContent = text;
+  if(offsets.some(Boolean))job.answer.querySelectorAll('pre,.table').forEach((el,i)=>{
+    if(offsets[i])el.scrollLeft = offsets[i];
+  });
   if(follow)scroll.scrollTop = scroll.scrollHeight;
 }
 
@@ -195,9 +201,10 @@ function receive(msg) {
   if(msg.type==='ended')return finish();
   if(msg.type==='models') {
     session.choices = msg.choices;
-    model.replaceChildren(new Option('Select a model',''));
+    model.replaceChildren(new Option(msg.choices.length ? 'Select a model' : 'Models unavailable',''));
     msg.choices.forEach(({model:name,effort},i) => {
-      const label = name==='gpt-6.2-sol' ? 'Sol 6.2' : name==='gpt-6.3-astra' ? 'Astra 6.3' : name;
+      const label = name.replace(/^gpt-([0-9.]+)-(sol|astra|luna|terra)$/,
+        (_,version,family) => family[0].toUpperCase()+family.slice(1)+' '+version);
       model.add(new Option(label+' · '+effort.charAt(0).toUpperCase()+effort.slice(1),String(i)));
       if(name==='gpt-6.2-sol' && effort==='high')model.value = String(i);
     });
@@ -214,6 +221,7 @@ function receive(msg) {
     }
     input.focus();
   } else if(msg.type==='error' && !msg.id) {
+    if(!session.choices)model.replaceChildren(new Option('Models unavailable',''));
     $('notice').textContent = msg.message;
   } else if(turn && msg.id===turn.id) {
     const job = turn;
@@ -259,6 +267,7 @@ model.onchange = () => {
 };
 document.querySelector('form').onsubmit = ask;
 input.oninput = resize;
+window.addEventListener('resize',()=>{ if(session?.ready && !capture)resize(); });
 input.onkeydown = event => {
   if(event.key==='Enter' && !event.shiftKey && !event.isComposing)ask(event);
 };
