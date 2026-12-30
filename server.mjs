@@ -26,7 +26,8 @@ export function createDemoServer(services = {}) {
   if(services.desktop){
     files.set('ask.html','text/html; charset=utf-8');
     files.set('ask.css','text/css; charset=utf-8');
-    files.set('ask.js','text/javascript; charset=utf-8');
+    for(const name of ['ask.js','ask-markdown.js','ask-crop.js','marked.js'])
+      files.set(name,'text/javascript; charset=utf-8');
   }
   const server = createServer((req, res) => {
     if (req.headers.host !== '127.0.0.1:' + server.address().port) return res.writeHead(403).end();
@@ -43,9 +44,9 @@ export function createDemoServer(services = {}) {
       return;
     }
     try {
-      const data = readFileSync(new URL('./public/' + name, import.meta.url));
+      const data = readFileSync(new URL(name==='marked.js' ? './node_modules/marked/lib/marked.esm.js' : './public/' + name, import.meta.url));
       if(name==='ask.html')res.setHeader('Content-Security-Policy',
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: blob:; "+
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src data: blob:; font-src 'self'; "+
         "connect-src ws://"+req.headers.host+"; base-uri 'none'; frame-ancestors 'none'");
       res.writeHead(200, {
         'Content-Type': files.get(name),

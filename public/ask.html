@@ -4,18 +4,53 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ask Cue</title>
 <link rel="stylesheet" href="/ask.css">
-<script defer src="/ask.js"></script>
+<script type="module" src="/ask.js"></script>
 <header>
   <svg width="28" height="28" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M5 16v4M11.5 11v14M18 6v24M24.5 13v10M31 16v4"/></svg>
   <h1>Ask Cue</h1>
-  <button id="end" hidden>End Ask</button>
+  <nav hidden>
+    <button id="reset" title="Clear this conversation">New chat</button>
+    <button id="end">End Ask</button>
+  </nav>
 </header>
-<main>
-  <p id="hint">Choose Open Ask or Capture Screen from the Cue menu.</p>
-  <figure hidden><img alt="Local screen preview" draggable="false"></figure>
+<p id="idle">Choose Open Ask or Capture Screen from the Cue menu.</p>
+<main hidden>
+  <section id="scroll">
+    <div id="empty">
+      <h2>What are you looking at?</h2>
+      <p>Ask a question or choose <b>Cue → Capture Screen</b> from the menu bar.</p>
+    </div>
+    <div id="history"></div>
+  </section>
+  <footer>
+    <div id="notice" role="status"></div>
+    <form>
+      <div id="attachment" hidden>
+        <img alt="Attached screenshot"><span></span>
+        <button type="button" id="remove" aria-label="Remove screenshot">×</button>
+      </div>
+      <textarea rows="1" aria-label="Your question" placeholder="Ask Cue…" maxlength="16000"></textarea>
+      <div class="controls">
+        <select aria-label="Model and effort"><option value="">Checking models…</option></select>
+        <button class="primary" id="send">Send ↑</button>
+        <button type="button" id="stop" hidden>Stop</button>
+      </div>
+    </form>
+  </footer>
 </main>
-<footer>
-  <output id="status">Idle</output>
-  <button id="cancel" hidden>Cancel capture</button>
-</footer>
+<section id="crop" hidden>
+  <p id="instruction" role="status"></p>
+  <div id="stage">
+    <svg id="surface" aria-label="Local screenshot. Click two opposite corners to crop." xmlns="http://www.w3.org/2000/svg">
+      <image id="source"/>
+      <path id="shade" fill-rule="evenodd" fill="#020409" opacity=".65"/>
+      <circle id="anchor" r="0" fill="#96bfff" stroke="#08090c" vector-effect="non-scaling-stroke"/>
+      <rect id="outline" fill="none" stroke="#96bfff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    </svg>
+  </div>
+  <div class="controls">
+    <button id="cancel">Cancel</button><button id="clear">Reset</button>
+    <button id="full">Use full screen</button><button class="primary" id="apply">Use crop</button>
+  </div>
+</section>
 </html>

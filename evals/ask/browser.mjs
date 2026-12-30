@@ -1,0 +1,129 @@
+// Real desktop routes, WebSocket, image validation and UI. Fake the display and Codex.
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {createRequire} from 'node:module';
+import {createDemoServer} from '../../server.mjs';
+
+const {chromium} = createRequire(import.meta.url)('playwright');
+const calls = [], errors = [], frames = [];
+const sol = {model:'gpt-6.2-sol',effort:'high'};
+const other = {model:'test-model',effort:'medium'};
+const reply = [
+  'The **green** area.', '', '| Name | Count |','|---|---|','| Foo | 123 |','',
+  '```js','const x = 2;','```','','![blocked](https://example.org/image)',
+  '<img src="https://example.org/test">','[bad](javascript:alert(1))'
+].join('\n');
+let choices = [other,sol];
+const server = createDemoServer({desktop:true,createAsk:()=>({
+  ready:async()=>choices,
+  async answer(event,signal,delta) {
+    calls.push(event);
+    delta('Provisional text\n\n```js\nconst');
+    if(event.text==='hold')await once(signal,'abort');
+    return reply;
+  },
+  close(){}
+})});
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
+try {
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const page = await browser.newPage({viewport:{width:880,height:660}});
+  page.setDefaultTimeout(6000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('websocket',ws=>ws.on('framesent',e=>frames.push(JSON.parse(e.payload).type)));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/ask.html');
+  const prepare = intent => page.evaluate(i=>window.cueAsk.prepare(i),intent);
+  async function capture() {
+    assert((await prepare('capture')).ok);
+    assert((await page.evaluate(()=>{
+      const canvas = document.createElement('canvas');
+      canvas.width=3360; canvas.height=2100;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='red'; ctx.fillRect(0,0,3360,2100);
+      ctx.fillStyle='green'; ctx.fillRect(600,300,2200,1500);
+      return window.cueAsk.preview({widthPx:3360,heightPx:2100,pngBase64:canvas.toDataURL().split(',')[1]});
+    })).ok);
+  }
+  async function corner(x,y) {
+    const [cx,cy]=await page.evaluate(([x,y])=>{
+      const p=new DOMPoint(x,y).matrixTransform(document.querySelector('#surface').getScreenCTM());
+      return [p.x,p.y];
+    },[x,y]);
+    await page.mouse.click(cx,cy);
+  }
+  assert.deepEqual(frames,[]);
+  await capture();
+  await page.click('#cancel');
+  await page.waitForSelector('#idle');
+  assert((await prepare('open')).ok);
+  await page.fill('textarea','Look here');
+  await capture();
+  await corner(2500,1600);
+  await page.setViewportSize({width:760,height:600});
+  await corner(780,450);
+  await page.click('#apply');
+  await page.waitForSelector('#attachment');
+  assert.equal(await page.inputValue('textarea'),'Look here');
+  await capture();
+  await page.click('#cancel');
+  assert.deepEqual(frames,['start','end','start']);
+  await page.click('#send');
+  await page.waitForSelector('.answer table');
+  assert.equal(calls[0].model,sol.model);
+  assert.equal(calls[0].effort,'high');
+  const allGreen=await page.evaluate(async raw=>{
+    const img=new Image();
+    img.src='data:image/png;base64,'+raw;
+    await img.decode();
+    const c=document.createElement('canvas');
+    c.width=img.width; c.height=img.height;
+    if(Math.abs(c.width-1720)>8 || Math.abs(c.height-1150)>8)return false;
+    const ctx=c.getContext('2d');
+    ctx.drawImage(img,0,0);
+    const data=ctx.getImageData(0,0,c.width,c.height).data;
+    for(let i=0;i<data.length;i+=4)if(data[i]!==0 || data[i+1]!==128)return false;
+    return true;
+  },calls[0].pngBase64);
+  assert(allGreen);
+  assert.equal(await page.locator('.answer img,.answer a').count(),0);
+  assert.equal(await page.innerText('.answer strong'),'green');
+  assert.equal(await page.innerText('pre code'),'const x = 2;');
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.click('.codeBar button');
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'const x = 2;');
+  assert.doesNotMatch(await page.innerText('.answer'),/Provisional/);
+  await page.selectOption('select','0');
+  await page.fill('textarea','Tell me more');
+  await page.press('textarea','Enter');
+  await page.waitForSelector('article:nth-child(2) table');
+  assert.equal(calls[1].model,other.model);
+  assert(!calls[1].pngBase64);
+  await capture();
+  await page.click('#full');
+  await page.waitForSelector('#attachment');
+  assert.match(await page.innerText('#attachment'),/3360 × 2100/);
+  await page.fill('textarea','hold');
+  await page.click('#send');
+  await page.waitForSelector('article:nth-child(3) pre');
+  assert.equal((await prepare('capture')).code,'BUSY');
+  await page.click('#stop');
+  await page.waitForSelector('#attachment');
+  assert.equal(await page.inputValue('textarea'),'hold');
+  await page.click('#remove');
+  await page.click('#reset');
+  await page.waitForSelector('#empty');
+  assert.equal(await page.locator('article').count(),0);
+  await page.click('#end');
+  choices=[other];
+  assert((await prepare('open')).ok);
+  await page.waitForSelector('#notice:not(:empty)');
+  await page.fill('textarea','Question');
+  assert(await page.isDisabled('#send'));
+  await page.click('#end');
+  assert.deepEqual(errors,[]);
+  console.log('Ask browser checks passed');
+} finally {
+  await browser.close();
+  server.shutdown();
+}
