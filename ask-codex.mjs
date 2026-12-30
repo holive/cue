@@ -79,8 +79,10 @@ export class AskCodex extends Codex {
     const done=new Promise((resolve,reject)=>Object.assign(job,{resolve,reject}));
     this.threads.set(threadId,job);
     const interrupt=()=>{
+      // turn/completed closes the turn. A missing interrupt acknowledgement
+      // must not kill the thread, even if a follow-up is already in flight.
       if(job.turnId && this.child===owner)
-        this.call('turn/interrupt',{threadId,turnId:job.turnId}).catch(()=>{});
+        this.call('turn/interrupt',{threadId,turnId:job.turnId},30000,{closeOnTimeout:false}).catch(()=>{});
     };
     signal.addEventListener('abort',interrupt,{once:true});
     try {
@@ -121,6 +123,10 @@ export class AskCodex extends Codex {
       if(!['item/agentMessage/delta','item/completed','turn/completed'].includes(method))return;
       if(!job.turnId)return job.early.push(event);
       if((params.turnId??params.turn?.id)!==job.turnId)return;
+      // A terminal failure ends only this turn. Keep the live thread available
+      // for a manual retry, even if the provider timed out.
+      if(method==='turn/completed' && params.turn.status==='failed' && this.child)
+        return job.reject(Object.assign(Error('Turn failed'),{code:'TURN_FAILED'}));
       // A tool turn may stream several separate assistant messages.
       if(method==='item/agentMessage/delta'){
         if(job.contextOnly)return;

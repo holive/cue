@@ -240,6 +240,17 @@ function receive(msg) {
     $('notice').textContent = msg.message;
   } else if(turn && msg.id===turn.id) {
     const job = turn;
+    if(msg.type==='waiting' || msg.type==='stopping') {
+      $('notice').textContent = msg.type==='stopping' ?
+        'Waiting for Codex to stop this reply…' :
+        'Still waiting for Codex. You can wait or stop this reply and keep the chat.';
+      job.delayed = true;
+      return;
+    }
+    if(job.delayed) {
+      $('notice').textContent = '';
+      job.delayed = false;
+    }
     if(msg.type==='command') {
       if(!job.status) {
         job.status = document.createElement('div');
@@ -269,7 +280,14 @@ function receive(msg) {
       if(following)scroll.scrollTop = scroll.scrollHeight;
     } else if(msg.type==='done')paint(job,msg.text);
     else {
-      job.article.remove();
+      // Keep already streamed work visible, including the last unpainted chunk.
+      if(job.partial.trim()) {
+        paint(job,job.partial);
+        const label = document.createElement('p');
+        label.className = 'command';
+        label.textContent = 'Partial reply · Interrupted';
+        job.article.append(label);
+      } else job.article.remove();
       input.value = job.text;
       attach(job.file);
       $('notice').textContent = msg.message || 'Stopped. Your question is ready to edit.';

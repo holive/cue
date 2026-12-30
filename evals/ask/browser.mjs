@@ -169,6 +169,9 @@ try {
   },calls[2].pngBase64),[3360,2100]);
   await page.click('#stop');
   await page.waitForSelector('#attachment');
+  assert.match(await page.innerText('article:nth-child(3)'),/Partial reply/);
+  assert.match(await page.innerText('article:nth-child(3) .answer'),/Provisional text/);
+  assert(await page.isEnabled('#send'));
   assert.equal(await page.inputValue('textarea'),'hold');
   await page.click('#remove');
   await page.click('#reset');
