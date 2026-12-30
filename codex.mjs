@@ -89,11 +89,15 @@ export class Codex {
   }
 
   write(msg) {this.child.stdin.write(JSON.stringify(msg)+'\n')}
-  call(method,params,timeoutMs=30000) {
+  call(method,params,timeoutMs=30000,{closeOnTimeout=true}={}) {
     if(!this.child)return Promise.reject(unavailable());
     return new Promise((resolve,reject)=>{
       const id=++this.sequence;
-      const timer=setTimeout(()=>{this.close()},timeoutMs);
+      const timer=setTimeout(()=>{
+        if(closeOnTimeout)return this.close();
+        this.pending.delete(id);
+        reject(unavailable());
+      },timeoutMs);
       this.pending.set(id,{resolve,reject,timer});
       this.write({method,params,id});
     });

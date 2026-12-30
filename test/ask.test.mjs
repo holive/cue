@@ -151,6 +151,91 @@ test('one isolated thread, image then text, model change, stale notifications an
   assert.equal(clients[1].child,null);
 });
 
+test('a long Ask reply keeps the screenshot, active turn and thread until completion',async t=>{
+  const {connect,clients}=await fixture(t);
+  const ask=await connect();
+  ask.send(start);
+  await ask.next('models');
+  ask.send({...send,pngBase64,text:''});
+  await ask.next('done');
+  const client=clients[0];
+  t.mock.timers.enable({apis:['setTimeout']});
+  ask.send({...send,id:'slow',text:'hold'});
+  await ask.next('delta');
+  const {turnId,signal}=client.threads.get('chat');
+  t.mock.timers.tick(170000);
+  client.notify('item/agentMessage/delta',{turnId,delta:'progress'});
+  assert.equal((await ask.next()).text,'progress');
+  t.mock.timers.tick(170000);
+  ask.send({...send,id:'busy'});
+  assert.equal((await ask.next()).code,'BUSY');
+  t.mock.timers.tick(10000);
+  assert.deepEqual(await ask.next(),{type:'waiting',id:'slow'});
+  t.mock.timers.tick(3600000);
+  assert.equal(signal.aborted,false);
+  assert(client.child);
+  client.notify('item/completed',{turnId,item:{type:'agentMessage',text:'full result'}});
+  client.notify('turn/completed',{turn:{id:turnId,status:'completed'}});
+  assert.deepEqual(await ask.next(),{type:'done',id:'slow',text:'full result'});
+  ask.send({...send,id:'followup'});
+  assert.equal((await ask.next('done')).text,'answer');
+  assert.equal(client.calls.filter(c=>c.method==='thread/start').length,1);
+  assert.equal(client.calls.filter(c=>c.method==='turn/start').length,3);
+  assert(!client.calls.some(c=>c.method==='turn/interrupt'));
+});
+
+test('a failed turn on a live Codex thread permits manual retry without a reset',async t=>{
+  const {connect,clients}=await fixture(t);
+  const ask=await connect();
+  ask.send(start);
+  await ask.next('models');
+  ask.send({...send,text:'hold'});
+  await ask.next('delta');
+  const client=clients[0];
+  const {turnId}=client.threads.get('chat');
+  client.notify('turn/completed',{turn:{id:turnId,status:'failed',error:{message:'private'}}});
+  const error=await ask.next();
+  assert.equal(error.code,'TURN_FAILED');
+  assert.doesNotMatch(error.message,/New Chat|private/);
+  assert.equal(client.calls.filter(c=>c.method==='turn/start').length,1);
+  ask.send({...send,id:'retry'});
+  assert.equal((await ask.next('done')).text,'answer');
+  assert.equal(client.calls.filter(c=>c.method==='thread/start').length,1);
+});
+
+test('a delayed Stop waits for the interrupted turn before reusing the same thread',async t=>{
+  class SlowStop extends Fake {
+    write(){} // Lose the interrupt RPC reply, but still deliver turn/completed.
+    async call(method,...args){
+      if(method==='turn/interrupt')return Codex.prototype.call.call(this,method,...args);
+      return super.call(method,...args);
+    }
+  }
+  const client=new SlowStop();
+  const {connect}=await fixture(t,{createAsk:()=>client});
+  const ask=await connect();
+  ask.send(start);
+  await ask.next('models');
+  t.mock.timers.enable({apis:['setTimeout']});
+  ask.send({...send,text:'hold'});
+  await ask.next('delta');
+  const {turnId}=client.threads.get('chat');
+  ask.send({type:'cancel',id:send.id});
+  ask.send({...send,id:'tooSoon'});
+  assert.equal((await ask.next()).code,'BUSY');
+  t.mock.timers.tick(6000);
+  assert.deepEqual(await ask.next(),{type:'stopping',id:send.id});
+  client.notify('turn/completed',{turn:{id:turnId,status:'interrupted'}});
+  assert.equal((await ask.next()).type,'cancelled');
+  assert.equal(client.pending.size,1);
+  t.mock.timers.tick(30000);
+  assert.equal(client.pending.size,0);
+  assert(client.child);
+  ask.send({...send,id:'retry'});
+  assert.equal((await ask.next('done')).text,'answer');
+  assert.equal(client.calls.filter(c=>c.method==='thread/start').length,1);
+});
+
 test('two screenshots without questions and a silent completion keep the same Ask thread',async t=>{
   const {connect,clients}=await fixture(t);
   const ask=await connect();

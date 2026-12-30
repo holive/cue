@@ -7,6 +7,7 @@ const errors={
   INVALID_INPUT:'Check your question and PNG attachment.',
   IMAGE_TOO_LARGE:'Try a smaller crop.',
   MODEL_UNAVAILABLE:'Choose an available image model and effort.',
+  TURN_FAILED:'Codex could not finish this reply. You can retry in this chat.',
   CODEX_ERROR:'Codex lost the chat. Start a New Chat.'
 };
 // Only surface known stages and numeric codes. RPC error text may contain inputs.
@@ -16,7 +17,6 @@ function failureMessage(error){
   if(error?.stage==='thread/start')return 'Codex could not start the chat'+code+'.'+hint;
   if(error?.stage==='turn/start')return 'Codex rejected the request'+code+'.'+hint;
   if(error?.message==='Unexpected thread')return 'Codex did not confirm the requested isolated chat.'+hint;
-  if(error?.message==='Turn failed')return 'Codex failed while generating the reply.'+hint;
   if(error?.transient)return 'Codex became unavailable.'+hint;
   return errors.CODEX_ERROR;
 }
@@ -75,7 +75,9 @@ export class AskSession {
       if(job && job.id===id && !job.signal.aborted){
         job.abort();
         clearTimeout(job.timer);
-        job.timer=setTimeout(()=>this.lost(job),5000);
+        job.timer=setTimeout(()=>{
+          if(this.job===job)this.send({type:'stopping',id});
+        },5000);
       }
       return;
     }
@@ -94,25 +96,35 @@ export class AskSession {
     const {id}=event;
     const job=this.job=new AbortController();
     job.id=id;
-    job.timer=setTimeout(()=>this.lost(job,'Ask timed out after three minutes. Start a New Chat to retry.'),180000);
+    // Closing the client would destroy the ephemeral thread and all its images.
+    // Silence is only a UI hint. Only Stop, reset or end may interrupt this turn.
+    const waiting=()=>{
+      if(this.job===job && !job.signal.aborted)this.send({type:'waiting',id});
+    };
+    const progress=message=>{
+      if(this.job!==job || job.signal.aborted)return;
+      clearTimeout(job.timer);
+      job.timer=setTimeout(waiting,180000);
+      if(message)this.send(message);
+    };
+    progress();
     let result;
     try {
       const code=event.pngBase64===undefined?null:await pngError(event.pngBase64,job.signal);
       job.signal.throwIfAborted();
       if(code)return this.error(code,id);
       const text=await this.client.answer(event,job.signal,text=>{
-        if(this.job===job && !job.signal.aborted)this.send({type:'delta',id,text});
+        progress({type:'delta',id,text});
       },item=>{
         // Keep raw commands, project contents and output out of status events.
-        if(this.job===job && !job.signal.aborted)
-          this.send({type:'command',id,status:item.status,exitCode:item.exitCode});
+        progress({type:'command',id,status:item.status,exitCode:item.exitCode});
       });
       // A successful turn can intentionally end without a final message.
       result={type:'done',id,text:text?.trim()?text:''};
     } catch(error){
       if(this.job!==job)return;
       if(!job.signal.aborted){
-        if(error.code==='MODEL_UNAVAILABLE')return this.error(error.code,id);
+        if(error.code==='MODEL_UNAVAILABLE' || error.code==='TURN_FAILED')return this.error(error.code,id);
         return this.lost(job,failureMessage(error));
       }
     } finally {

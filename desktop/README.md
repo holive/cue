@@ -16,6 +16,12 @@ npm run desktop
 5. Use **Open Live** to open Chrome. While Live is running or paused, Ask should decline capture. End Live and retry. Starting Live while Ask holds the session should also be blocked.
 6. Choose **Quit** to stop the app and its server. The original browser-only command remains `npm start`.
 
+## Long replies
+
+After three minutes without new text or a command update, Ask shows a waiting message. It keeps the same turn running with the existing chat and screenshots. It never resends the question automatically.
+
+**Stop** requests cancellation of the current reply. Once it stops, Ask keeps any partial text visible and restores the question and attachment for editing. You can continue in the same chat. A process crash, a disconnected session or quitting Cue can still end the temporary thread.
+
 ## Floating Ask window
 
 Use the two buttons on the right of the macOS title bar.
@@ -38,7 +44,7 @@ CUE_ASK_PROJECT="$HOME/projects/my-app" npm run desktop
 CUE_ASK_LOCAL=0 npm run desktop
 ```
 
-Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. On macOS, Ask also requests read access to `/System/Library/OpenSSL/openssl.cnf` for Node startup. Tests that need writes, temporary files, sockets, other toolchains or more than 90 seconds per command or three minutes per reply may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
+Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. On macOS, Ask also requests read access to `/System/Library/OpenSSL/openssl.cnf` for Node startup. Tests that need writes, temporary files, sockets, other toolchains or more than 90 seconds per command may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
 
 ## Checks
 
