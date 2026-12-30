@@ -1,36 +1,85 @@
-// One real, subscription-backed Ask turn against a throwaway Node test.
-import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+// One subscription turn at most. Only fixed commands in the disposable project
+// may print diagnostic output. Never dump arbitrary model commands or replies.
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { AskCodex } from '../ask-codex.mjs';
+import { runLocal } from '../ask-local.mjs';
 
-const project=mkdtempSync(join(tmpdir(),'cue-ask-test-'));
-const client=new AskCodex({project});
-const timer=setTimeout(()=>client.close(),90000);
-try {
-  assert(client.shellEnabled,'Local execution is disabled');
-  writeFileSync(join(project,'probe.test.mjs'),`
+const runner='node --test probe.test.mjs';
+const direct='node probe.test.mjs';
+const result=output=>output?.match(/RESULT=([a-f0-9-]{36})/)?.[1];
+
+function diagnostic(output){
+  return output?.trim().slice(0,2000).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g,' ') || '(no output)';
+}
+
+async function verify(client,log){
+  if(!client.shellEnabled)throw Error('Local execution is disabled');
+  writeFileSync(join(client.project,'package.json'),'{"private":true,"type":"module"}');
+  writeFileSync(join(client.project,'probe.test.mjs'),`
     import test from 'node:test';
     import { randomUUID } from 'node:crypto';
     test('probe',()=>console.log('RESULT='+randomUUID()));
   `);
   const choices=await client.ready();
-  console.log('PASS Codex connected and signed in');
-  assert(choices.length,'No Ask model available');
+  log('PASS Codex connected and signed in');
+  if(!choices.length)throw Error('No Ask model available');
+
+  async function probe(command,validate){
+    const response=await runLocal(client,{signal:AbortSignal.timeout(15000)},
+      {tool:'run_local',arguments:{command}});
+    const {exitCode,stderr,stdout}=JSON.parse(response.contentItems[0].text);
+    if(exitCode!==0 || !validate(stdout)){
+      const reason=exitCode===0?'unexpected output':'exit '+exitCode;
+      log('FAIL '+command+' ('+reason+')\n'+diagnostic(stderr+'\n'+stdout));
+      return false;
+    }
+    log('PASS '+command+(command==='node --version'?' ('+stdout.trim()+')':''));
+    return true;
+  }
+
+  if(!await probe('node --version',out=>Number(out.match(/^v(\d+)\./)?.[1])>=20))
+    throw Error('Node 20+ unavailable inside the local command environment. No model turn used.');
+  const standard=await probe(runner,result);
+  if(!standard && !await probe(direct,result))
+    throw Error('Both test invocations failed before contacting the model. No model turn used.');
+
+  const command=standard?runner:direct;
   let observed;
   const answer=await client.answer({...choices[0],
-    text:'Run node --test probe.test.mjs here. Return only the UUID printed after RESULT=.'
+    text:'Use run_local with exactly this command: '+command+'\nReturn only the UUID printed after RESULT=.'
   },AbortSignal.timeout(90000),()=>{},item=>{
-    console.log('Local command:',item.status,item.exitCode??'');
-    if(item.exitCode===0 && item.command.includes('probe.test.mjs'))
-      observed=item.aggregatedOutput?.match(/RESULT=([a-f0-9-]{36})/)?.[1];
+    log('Local command: '+item.status+(item.exitCode==null?'':' '+item.exitCode));
+    if(item.command?.trim()!==command)return;
+    if(item.exitCode===0)observed=result(item.aggregatedOutput);
+    else log(diagnostic(item.aggregatedOutput));
   });
-  assert(observed,'No successful test command with a result observed');
-  assert(answer?.includes(observed),'The answer did not contain the test result');
-  console.log('PASS Ask ran the local test and reported its runtime result');
-} finally {
-  clearTimeout(timer);
-  client.close();
-  rmSync(project,{recursive:true,force:true});
+  if(!observed)throw Error('Ask did not complete the requested command with a result.');
+  if(!answer?.includes(observed))throw Error('Ask did not return the UUID from its own run.');
+  log('PASS Ask ran '+command+' and reported its runtime result');
+  if(!standard)throw Error('Direct execution worked, but node --test failed. See the runner output above.');
+}
+
+export async function checkLocal(create=project=>new AskCodex({project}),log=console.log){
+  const project=mkdtempSync(join(tmpdir(),'cue-ask-test-'));
+  let client,timer;
+  try {
+    client=create(project);
+    timer=setTimeout(()=>client.close(),150000);
+    await verify(client,log);
+  } finally {
+    clearTimeout(timer);
+    client?.close();
+    rmSync(project,{recursive:true,force:true});
+  }
+}
+
+if(process.argv[1] && realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
+  try { await checkLocal() }
+  catch(error){
+    console.error('FAIL '+diagnostic(error.message));
+    process.exitCode=1;
+  }
 }

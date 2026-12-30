@@ -31,7 +31,7 @@ Choose a project directory, not your home folder or the filesystem root. Command
 
 ## Checks
 
-- `sh scripts/check-ask.sh --local` uses one subscription turn and a temporary test project. It checks for a successful local test command and verifies that Ask returned the random value printed during that run.
+- `sh scripts/check-ask.sh --local` checks Node and runs a temporary test in the same restricted environment as Ask. If `node --test` fails, it also tries the file directly and reports the original failure. If either works, one subscription turn checks that Ask runs it again and returns the new random value. Failed probes show a bounded excerpt of the command output.
 
 - `npm test` runs the portable tests.
 - `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and exercises the real Ask page in a hidden native window with a synthetic PNG on macOS. It does not capture a screen.
