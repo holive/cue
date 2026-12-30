@@ -16,7 +16,7 @@ const reply = [
 let choices = [other,sol], finishLong;
 const long = 'Text\n\n'.repeat(90)+'```js\n'+'a'.repeat(200)+'\n```';
 const server = createDemoServer({desktop:true,createAsk:()=>({
-  project:'/tmp/Example Project',
+  project:'/tmp/'+'a-long-folder-name/'.repeat(8)+'Example Project',
   ready:async()=>{
     if(!choices)throw Error('Discovery failed');
     return choices;
@@ -51,6 +51,20 @@ try {
   page.on('websocket',ws=>ws.on('framesent',e=>frames.push(JSON.parse(e.payload).type)));
   await page.goto('http://127.0.0.1:'+server.address().port+'/ask.html');
   const prepare = intent => page.evaluate(i=>window.cueAsk.prepare(i),intent);
+  async function checkLayout(selectors) {
+    const overflow = await page.evaluate(list=>{
+      const bad = list.filter(selector=>{
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return !r.width || !r.height || r.left < -1 || r.right > innerWidth+1 ||
+          r.top < -1 || r.bottom > innerHeight+1;
+      });
+      if(document.documentElement.scrollWidth>innerWidth)bad.push('page width');
+      const chat = document.querySelector('#scroll');
+      if(chat.scrollWidth>chat.clientWidth)bad.push('chat width');
+      return bad;
+    },selectors);
+    assert.deepEqual(overflow,[]);
+  }
   async function capture() {
     assert((await prepare('capture')).ok);
     const result = await page.evaluate(()=>{
@@ -75,6 +89,7 @@ try {
   assert.deepEqual(frames,[]);
   await page.setViewportSize({width:420,height:400});
   await capture();
+  await checkLayout(['#end','#cancel','#clear','#surface','#full','#apply']);
   await page.click('#cancel');
   await page.waitForSelector('#idle');
   await page.setViewportSize({width:880,height:660});
@@ -89,11 +104,16 @@ try {
   await page.click('#apply');
   await page.waitForSelector('#attachment');
   assert.equal(await page.inputValue('textarea'),'Look here');
+  await page.setViewportSize({width:420,height:400});
+  await checkLayout(['#project','#attachment','#remove','textarea','select','#send']);
+  assert.equal(await page.inputValue('textarea'),'Look here');
   await capture();
   await page.click('#cancel');
   assert.deepEqual(frames,['start','end','start']);
   await page.click('#send');
   await page.waitForSelector('.answer table');
+  await checkLayout(['#reset','#end','#scroll','#project','#send']);
+  await page.setViewportSize({width:880,height:660});
   const thumbnail = await page.locator('.question img').evaluate(async img=>{
     await img.decode();
     return [img.naturalWidth,img.naturalHeight];
@@ -158,12 +178,22 @@ try {
   await page.fill('textarea','long');
   await page.click('#send');
   await page.waitForSelector('pre');
+  await page.setViewportSize({width:420,height:560});
+  await page.waitForFunction(()=>{
+    const s=document.querySelector('#scroll');
+    return s.scrollHeight-s.scrollTop-s.clientHeight<2;
+  });
+  await checkLayout(['#scroll','#project','#stop']);
+  await page.focus('#end');
   await page.evaluate(()=>{
     document.querySelector('#scroll').scrollTop=40;
     document.querySelector('pre').scrollLeft=68;
   });
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.setViewportSize({width:880,height:660});
   finishLong();
   await page.waitForSelector('#send');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'end');
   assert.deepEqual(await page.evaluate(()=>[document.querySelector('#scroll').scrollTop,
     document.querySelector('pre').scrollLeft]),[40,68]);
   assert((await prepare('open')).ok);

@@ -109,7 +109,11 @@ final class Cue: NSObject, NSApplicationDelegate {
             try Task.checkCancellation()
             guard let display = content.displays.first(where: { $0.displayID == id })
             else { throw Notice("Display disconnected. Try again.") }
-            let filter = SCContentFilter(display: display, excludingWindows: [])
+            // Also exclude Cue at capture time if a floating window is still
+            // in the compositor after orderOut (e.g. during a Space change).
+            let pid = ProcessInfo.processInfo.processIdentifier
+            let ownWindows = content.windows.filter { $0.owningApplication?.processID == pid }
+            let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
             let config = SCStreamConfiguration()
             config.width = Int((screen.frame.width * screen.backingScaleFactor).rounded())
             config.height = Int((screen.frame.height * screen.backingScaleFactor).rounded())

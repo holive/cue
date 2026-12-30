@@ -6,6 +6,9 @@ const model = document.querySelector('select');
 const scroll = $('scroll');
 const ok = {ok:true}, offline = {ok:false,code:'OFFLINE'};
 let session, capture, attachment, turn, sequence = 0;
+const nearBottom = () => scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<42;
+let following = true;
+scroll.addEventListener('scroll',()=>{ following = nearBottom(); });
 
 function update() {
   const active = !!session?.ready;
@@ -51,6 +54,7 @@ function clearChat() {
   if(turn)cancelAnimationFrame(turn.frame);
   turn = null;
   $('history').replaceChildren();
+  following = true;
   $('notice').textContent = '';
   attach(null);
   input.value = '';
@@ -184,11 +188,15 @@ function ask(event) {
   attach(null);
   input.value = '';
   resize();
+  following = true;
   scroll.scrollTop = scroll.scrollHeight;
 }
 
 function paint(job,text) {
-  const follow = scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<42;
+  // A final event often repeats the last delta. Keep any selection intact.
+  if(job.rendered===text)return;
+  job.rendered = text;
+  const follow = nearBottom();
   const offsets = Array.from(job.answer.querySelectorAll('pre,.table'),el=>el.scrollLeft);
   if(window.renderCueReply)window.renderCueReply(job.answer,text);
   else job.answer.textContent = text;
@@ -204,7 +212,7 @@ function receive(msg) {
     session.choices = msg.choices;
     const project = $('project');
     project.hidden = !msg.project;
-    project.textContent = msg.project ? 'Local commands · Read-only · '+msg.project : '';
+    $('projectPath').textContent = msg.project || '';
     project.title = msg.project ? msg.project+' · Command output may be sent to OpenAI.' : '';
     model.replaceChildren(new Option(msg.choices.length ? 'Select a model' : 'Models unavailable',''));
     msg.choices.forEach(({model:name,effort},i) => {
@@ -224,7 +232,7 @@ function receive(msg) {
       attach(recovery.file);
       resize();
     }
-    input.focus();
+    focusIfIdle();
   } else if(msg.type==='error' && !msg.id) {
     if(!session.choices)model.replaceChildren(new Option('Models unavailable',''));
     $('notice').textContent = msg.message;
@@ -261,9 +269,15 @@ function receive(msg) {
     }
     turn = null;
     resize();
-    input.focus({preventScroll:true});
+    focusIfIdle();
   }
   update();
+}
+
+// The floating window may be visible while the user works in another app.
+function focusIfIdle() {
+  if(document.hasFocus() && document.activeElement===document.body && document.getSelection()?.isCollapsed)
+    input.focus({preventScroll:true});
 }
 
 $('end').onclick = () => finish();
@@ -283,7 +297,12 @@ model.onchange = () => {
 };
 document.querySelector('form').onsubmit = ask;
 input.oninput = resize;
-window.addEventListener('resize',()=>{ if(session?.ready && !capture)resize(); });
+window.addEventListener('resize',()=>{
+  if(!session?.ready || capture)return;
+  resize();
+  // Use the state from before the width change rewrapped the conversation.
+  if(following)scroll.scrollTop = scroll.scrollHeight;
+});
 input.onkeydown = event => {
   if(event.key==='Enter' && !event.shiftKey && !event.isComposing)ask(event);
 };

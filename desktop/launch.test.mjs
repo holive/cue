@@ -58,7 +58,7 @@ test('child receives only the bound origin and the lifetime pipe closes on shutd
   assert.equal(server.shutdown.mock.callCount(), 1);
 });
 
-test('hidden WKWebView handles denial, structured preview, abort and reopen', {
+test('hidden Ask window restores pin and size, handles denial, compact preview, abort and reopen', {
   skip: (process.platform !== 'darwin' || process.env.CUE_TEST_WEBKIT !== '1') &&
     'set CUE_TEST_WEBKIT=1 on macOS 14+ with Command Line Tools'
 }, async t => {

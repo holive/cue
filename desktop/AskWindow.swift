@@ -38,12 +38,19 @@ func withDeadline<T>(_ operation: @escaping @MainActor () async throws -> T) asy
 final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
     private let page: URL
     private let web: WKWebView
-    private let window: NSWindow
+    private let defaults: UserDefaults
+    let window: NSWindow
+    let pinButton = NSButton(frame: .zero)
+    let compactButton = NSButton(frame: .zero)
+    private var compact: Bool
+    private var frameKey: String { compact ? "AskCue.frame.compact" : "AskCue.frame.regular" }
     private enum PageState { case loading, ready, failed }
     private var state: PageState = .loading
     private var expectingPage = false
 
-    init(origin: URL) {
+    init(origin: URL, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        compact = defaults.bool(forKey: "AskCue.compact")
         page = origin.appendingPathComponent("ask.html")
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -55,11 +62,121 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
         super.init()
         window.title = "Ask Cue"
         window.contentMinSize = NSSize(width: 420, height: 400)
-        window.delegate = self
+        window.hidesOnDeactivate = false
+        window.isRestorable = false
         window.contentView = web
+        installControls()
         window.center()
+        restoreFrame()
+        window.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged(_:)),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
         web.navigationDelegate = self
         load()
+    }
+
+    private func installControls() {
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.layoutAttribute = .right
+        let bar = NSView(frame: NSRect(x: 0, y: 0, width: 68, height: 22))
+        for (index, button) in [compactButton, pinButton].enumerated() {
+            button.frame = NSRect(x: CGFloat(index * 31), y: 0, width: 30, height: 22)
+            button.autoresizingMask = [.minYMargin, .maxYMargin]
+            button.isBordered = false
+            button.imagePosition = .imageOnly
+            button.setButtonType(.pushOnPushOff)
+            button.target = self
+            bar.addSubview(button)
+        }
+        compactButton.setAccessibilityLabel("Compact window")
+        compactButton.action = #selector(toggleCompact)
+        pinButton.setAccessibilityLabel("Keep on top")
+        pinButton.action = #selector(togglePin)
+        accessory.view = bar
+        window.addTitlebarAccessoryViewController(accessory)
+        setPinned(defaults.object(forKey: "AskCue.pinned") as? Bool ?? true)
+        updateCompactButton()
+    }
+
+    @objc private func togglePin() {
+        let pinned = pinButton.state == .on
+        defaults.set(pinned, forKey: "AskCue.pinned")
+        setPinned(pinned)
+    }
+
+    private func setPinned(_ pinned: Bool) {
+        window.level = pinned ? .floating : .normal
+        window.collectionBehavior = pinned ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+                                           : [.moveToActiveSpace, .fullScreenNone]
+        pinButton.state = pinned ? .on : .off
+        pinButton.toolTip = pinned ? "Unpin window" : "Keep on top"
+        pinButton.image = NSImage(systemSymbolName: pinned ? "pin.fill" : "pin", accessibilityDescription: nil)
+        pinButton.contentTintColor = pinned ? .controlAccentColor : .labelColor
+    }
+
+    private func updateCompactButton() {
+        compactButton.state = compact ? .on : .off
+        compactButton.toolTip = compact ? "Restore regular window" : "Compact window"
+        let icon = compact ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"
+        compactButton.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
+        compactButton.contentTintColor = compact ? .controlAccentColor : .labelColor
+    }
+
+    @objc private func toggleCompact() {
+        saveFrame()
+        compact.toggle()
+        defaults.set(compact, forKey: "AskCue.compact")
+        updateCompactButton()
+        restoreFrame()
+    }
+
+    private func saveFrame() {
+        defaults.set(NSStringFromRect(window.frame), forKey: frameKey)
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        if !window.inLiveResize { saveFrame() }
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if !window.inLiveResize { saveFrame() }
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) { saveFrame() }
+
+    private func restoreFrame() {
+        var target = window.frame
+        if let value = defaults.string(forKey: frameKey) {
+            target = NSRectFromString(value)
+        } else if compact, let screen = window.screen ?? NSScreen.main {
+            let size = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 420, height: 560)).size
+            target = NSRect(x: screen.visibleFrame.maxX - size.width - 16, y: target.maxY - size.height,
+                            width: size.width, height: size.height)
+        }
+        fitToDisplay(target)
+    }
+
+    @objc private func screensChanged(_ notification: Notification) {
+        fitToDisplay(window.frame)
+    }
+
+    // A saved display may have moved or disconnected. Keep the title bar and
+    // resize edges reachable without reordering the window or activating Cue.
+    private func fitToDisplay(_ target: NSRect) {
+        func overlap(_ visible: NSRect) -> CGFloat {
+            let rect = visible.intersection(target)
+            return rect.isNull ? 0 : rect.width * rect.height
+        }
+        let areas = NSScreen.screens.map { $0.visibleFrame }
+        guard let best = areas.max(by: { overlap($0) < overlap($1) }) else { return }
+        let area = overlap(best) > 0 ? best : (NSScreen.main?.visibleFrame ?? best)
+        let minimum = window.frameRect(forContentRect: NSRect(origin: .zero, size: window.contentMinSize)).size
+        let width = min(area.width, max(minimum.width, target.width))
+        let height = min(area.height, max(minimum.height, target.height))
+        let x = min(area.maxX - width, max(area.minX, target.minX))
+        let y = min(area.maxY - height, max(area.minY, target.maxY - height))
+        let frame = NSRect(x: x, y: y, width: width, height: height)
+        if window.frame != frame { window.setFrame(frame, display: true) }
     }
 
     private func load() {
@@ -164,18 +281,21 @@ final class AskWindow: NSObject, WKNavigationDelegate, NSWindowDelegate {
         }
     }
 
-    func preview(png: Data, width: Int, height: Int) async throws {
+    @discardableResult
+    func preview(png: Data, width: Int, height: Int) async throws -> Bool {
         let result = try await invoke("return await window.cueAsk.preview(frame)", [
             "frame": ["pngBase64": png.base64EncodedString(), "widthPx": width, "heightPx": height]
         ])
+        let controlsVisible = result["controls"] as? Bool == true
         if ProcessInfo.processInfo.environment["CUE_DIAGNOSTICS"] == "1" {
-            print((result["controls"] as? Bool) == true ?
+            print(controlsVisible ?
                   "Cue 3: both crop actions are in the window." :
                   "Cue 3: crop actions missing or outside the window.")
         }
         guard result["ok"] as? Bool == true else {
             throw Notice("Ask Cue couldn’t display this capture. Check the display size and try again.")
         }
+        return controlsVisible
     }
 
     func abortCapture() async {

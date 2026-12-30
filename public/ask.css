@@ -17,7 +17,7 @@ button:disabled,select:disabled{opacity:.44;cursor:default}
 .primary,.primary:hover{background:var(--blue);color:#0a1930;font-weight:bold;padding-inline:17px}
 #end{border:1px solid #383b43}
 :focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-main,#crop{min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+main,#crop{min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
 #scroll{overflow:auto;overflow-anchor:none}
 #empty,#idle{text-align:center;color:var(--muted);margin:auto;padding:24px}
 #empty{min-height:100%;display:grid;align-content:center;gap:6px}
@@ -37,7 +37,9 @@ select:disabled{opacity:.75}
 #stop{background:#303641}
 textarea::placeholder{color:#929bad}
 .command{color:var(--muted);margin-top:12px;font-size:12px}
-#project{color:var(--muted);font-size:12px;margin:0 6px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#project{display:flex;gap:.25em;color:var(--muted);font-size:12px;margin:0 6px 6px;white-space:nowrap}
+/* Keep the selected folder visible when a long path has to be clipped. */
+#project span{overflow:hidden;text-overflow:ellipsis}
 #notice:not(:empty){color:#ffce90;padding-bottom:8px;font-size:13px}
 #attachment{width:fit-content;background:#23262c;padding:6px;border-radius:10px;margin:0 0 10px 5px;font-size:13px}
 #attachment img{width:72px;height:46px;object-fit:contain}
@@ -63,8 +65,35 @@ th,td{text-align:left;padding:8px 12px;min-width:90px;border-bottom:1px solid va
 th{background:#191c22}
 tr:last-child td{border:0}
 #crop .controls{flex-wrap:wrap}
-#crop{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:16px}
+#crop{grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:16px}
 #instruction{text-align:center;font-size:14px}
 #stage{min-height:0;overflow:hidden}
 #surface{display:block;width:100%;height:100%;cursor:crosshair;user-select:none;-webkit-user-select:none}
-@media(max-width:530px){#crop{padding:10px}.controls{gap:3px}.controls button{padding:8px}#history,footer{padding-inline:14px}}
+@media(max-width:530px){
+  body{font-size:14px;line-height:1.5}
+  header{min-height:44px;padding:5px 12px;gap:6px}
+  header svg{width:22px;height:22px}
+  h1{font-size:16px}
+  nav{gap:4px}
+  nav button{padding:6px 9px}
+  #empty{padding:14px;gap:4px}
+  #empty h2{font-size:20px}
+  #history{padding-inline:14px}
+  article{padding:12px 0}
+  .question{padding:8px 12px;border-radius:13px 13px 4px}
+  .question img{max-height:84px}
+  .answer,.command{margin-top:10px}
+  .answer ul,.answer ol{padding-left:1.45em}
+  .codeBar,pre,th,td{padding-inline:9px}
+  footer{padding:5px 10px 10px}
+  form{padding:8px;border-radius:14px}
+  textarea{margin-bottom:5px}
+  #project{margin-bottom:4px}
+  #attachment{margin:0 0 6px 3px;padding:4px}
+  #attachment img{width:54px;height:34px}
+  #remove{padding:5px 9px}
+  #crop{padding:8px 10px 10px;gap:8px}
+  #instruction{font-size:13px}
+  #crop .controls{gap:5px}
+  #crop button{padding:8px 10px}
+}
