@@ -4,8 +4,8 @@ set -eu
 cd "$(dirname "$0")/.."
 case "${1:-}" in
   "") ;;
-  --codex-only) ;;
-  *) echo 'Usage: sh scripts/check-ask.sh [--codex-only]' >&2; exit 2 ;;
+  --codex-only|--local) ;;
+  *) echo 'Usage: sh scripts/check-ask.sh [--codex-only|--local]' >&2; exit 2 ;;
 esac
 
 find_node() {
@@ -21,6 +21,12 @@ find_node() {
   done
   return 1
 }
+
+if [ "${1:-}" = --local ]; then
+  runtime=$(find_node) || { echo 'Cue requires Node 20+.' >&2; exit 1; }
+  echo "Checking local commands with $runtime ($("$runtime" -v))"
+  PATH="$(dirname "$runtime"):$PATH" exec "$runtime" scripts/check-ask-local.mjs
+fi
 
 status=0
 if [ "${1:-}" = --codex-only ] || [ "${CUE_CAPTURE_ONLY:-0}" != 1 ]; then

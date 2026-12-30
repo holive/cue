@@ -27,11 +27,11 @@ CUE_ASK_PROJECT="$HOME/projects/my-app" npm run desktop
 CUE_ASK_LOCAL=0 npm run desktop
 ```
 
-Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. Tests that need writes, temporary files, sockets, other toolchains or more than three minutes may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
+Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. Tests that need writes, temporary files, sockets, other toolchains or more than 90 seconds per command or three minutes per reply may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
 
 ## Checks
 
-- `node scripts/check-ask-local.mjs` uses one subscription turn and a temporary test project. It checks for a successful local test command and verifies that Ask returned the random value printed during that run.
+- `sh scripts/check-ask.sh --local` uses one subscription turn and a temporary test project. It checks for a successful local test command and verifies that Ask returned the random value printed during that run.
 
 - `npm test` runs the portable tests.
 - `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and exercises the real Ask page in a hidden native window with a synthetic PNG on macOS. It does not capture a screen.

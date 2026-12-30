@@ -26,24 +26,29 @@ class Fake extends AskCodex {
   notify(method,params){
     this.message({method,params:{threadId:'chat',...params}});
   }
+  write({id:turnId,result}){
+    this.toolResult=result;
+    this.notify('item/agentMessage/delta',{turnId,delta:'part'});
+    this.notify('item/completed',{turnId,item:{type:'agentMessage',text:'answer'}});
+    this.notify('turn/completed',{turn:{id:turnId,status:'completed'}});
+  }
   async call(method,params){
     this.calls.push({method,params});
     if(method==='account/read')return {account:{type:'chatgpt'}};
-    if(method==='thread/start')return {thread:{id:'chat',ephemeral:true},model:params.model,modelProvider:'openai'};
+    if(method==='thread/start')return {isolatedDynamicTools:true,thread:{id:'chat',ephemeral:true},model:params.model,modelProvider:'openai'};
     if(method==='turn/interrupt'){
       this.notify('turn/completed',{turn:{id:params.turnId,status:'interrupted'}});
       return {};
     }
+    if(method==='command/exec')return {exitCode:1,stdout:'private',stderr:'error'};
     assert.equal(method,'turn/start');
     const turnId=String(this.calls.length);
     this.notify('item/agentMessage/delta',{turnId:'stale',delta:'bad'});
     this.notify('turn/completed',{turn:{id:'stale',status:'failed'}});
     if(params.input[0].text==='run tests'){
-      const item={type:'commandExecution',command:'private',aggregatedOutput:'private'};
-      this.notify('item/started',{turnId:'old',item});
-      this.notify('item/completed',{turnId,item:{type:'agentMessage',phase:'commentary',text:'Testing'}});
-      this.notify('item/started',{turnId,item:{...item,status:'inProgress'}});
-      this.notify('item/completed',{turnId,item:{...item,status:'failed',exitCode:1}});
+      this.message({method:'item/tool/call',id:turnId,params:{threadId:'chat',turnId,
+        tool:'run_local',arguments:{command:'node --test'},callId:'a'}});
+      return {turn:{id:turnId}};
     }
     this.notify('item/agentMessage/delta',{turnId,delta:'part'});
     if(params.input[0].text!=='hold'){
@@ -112,7 +117,7 @@ test('one isolated thread, image then text, model change, stale notifications an
   const threads=calls('thread/start');
   assert.equal(threads.length,1);
   assert(threads[0].ephemeral && threads[0].isolatedDynamicTools);
-  assert.deepEqual(threads[0].dynamicTools,[]);
+  assert.deepEqual(threads[0].environments,[]);
   const [first,second]=calls('turn/start');
   assert.equal(first.input[1].url,'data:image/png;base64,'+pngBase64);
   assert.equal(second.model,'other');
@@ -238,7 +243,7 @@ test('missing heartbeats and shutdown close Ask workers',async t=>{
 });
 
 test('Ask defaults to local read-only tests across turns and reset, Live stays isolated',async t=>{
-  assert.equal(new Codex().shellEnabled,false);
+  assert.deepEqual(new Codex().serverOptions,[]);
   const env={...process.env};
   t.after(()=>{process.env=env});
   process.env={...env};
@@ -262,19 +267,23 @@ test('Ask defaults to local read-only tests across turns and reset, Live stays i
     const client=clients.at(-1);
     assert(client.shellEnabled);
     const thread=client.calls.find(c=>c.method==='thread/start').params;
-    assert.equal(thread.cwd,root);
-    assert.equal(thread.sandbox,'read-only');
+    assert.deepEqual(thread.environments,[]);
+    assert(thread.isolatedDynamicTools);
+    assert.deepEqual(thread.dynamicTools.map(tool=>tool.name),['run_local']);
     assert.equal(thread.approvalPolicy,'never');
-    assert(!('environments' in thread));
-    assert.equal(thread.config.shell_environment_policy.inherit,'none');
-    assert.equal(thread.config.allow_login_shell,false);
-    const turn=client.calls.at(-1).params;
-    assert.equal(turn.cwd,root);
-    assert.equal(turn.approvalPolicy,'never');
-    assert.equal(turn.sandboxPolicy.type,'readOnly');
-    assert.equal(turn.sandboxPolicy.networkAccess,false);
-    assert.equal(turn.sandboxPolicy.access.type,'restricted');
-    assert(turn.sandboxPolicy.access.readableRoots.includes(root));
+    assert(client.serverOptions.includes('shell_environment_policy.inherit="none"'));
+    assert(client.serverOptions.includes('permissions.cue_ask_read.network.enabled=false'));
+    assert(client.serverOptions.some(arg=>arg.includes(JSON.stringify(root)+'="read"')));
+    assert(!client.serverOptions.some(arg=>arg.includes('="write"')));
+    const turn=client.calls.find(c=>c.method==='turn/start').params;
+    assert.equal(turn.sandboxPolicy,undefined);
+    const exec=client.calls.at(-1);
+    assert.equal(exec.method,'command/exec');
+    assert.equal(exec.params.cwd,root);
+    assert.equal(exec.params.permissionProfile,'cue_ask_read');
+    assert.deepEqual(exec.params.command,['/bin/sh','-c','node --test']);
+    assert.equal(client.toolResult.success,false);
+    assert.equal(JSON.parse(client.toolResult.contentItems[0].text).stdout,'private');
   }
   assert.equal(clients.length,2);
 });
@@ -298,7 +307,57 @@ test('Ask can use a selected project or disable local tools entirely',async t=>{
   assert.equal(client.shellEnabled,false);
   const thread=client.calls.find(c=>c.method==='thread/start').params;
   assert.deepEqual(thread.environments,[]);
+  assert.deepEqual(thread.dynamicTools,[]);
   assert.match(thread.baseInstructions,/Never use tools/);
   assert.equal(thread.cwd,undefined);
   assert.equal(client.calls.at(-1).params.sandboxPolicy,undefined);
+});
+
+test('Ask reports the failed RPC stage and code without disclosing raw input',async t=>{
+  for(const method of ['thread/start','turn/start']){
+    class Rejected extends Fake {
+      async call(name,params){
+        if(name===method)throw Object.assign(Error('private input'),{rpcCode:-32602});
+        return super.call(name,params);
+      }
+    }
+    const {connect}=await fixture(t,{createAsk:()=>new Rejected()});
+    const ask=await connect();
+    ask.send(start);
+    await ask.next('models');
+    ask.send(send);
+    const error=await ask.next('error');
+    assert.match(error.message,method==='thread/start'?/start the chat/:/rejected the request/);
+    assert.match(error.message,/-32602/);
+    assert.doesNotMatch(error.message,/private input/);
+  }
+});
+
+test('local commands use the server project, reject stale turns and stop on cancel',async()=>{
+  const client=new Fake({local:true,project:'test'});
+  const job=new AbortController();
+  const events=[];
+  const running=client.answer({...send,text:'hold'},job.signal,()=>{},item=>events.push(item));
+  await new Promise(resolve=>setImmediate(resolve));
+  const turnId=client.threads.get('chat').turnId;
+  const event={method:'item/tool/call',id:77,params:{threadId:'chat',turnId:'stale',tool:'run_local',
+    arguments:{command:'node --test',cwd:'/',permissionProfile:'other'}}};
+  client.write=()=>{};
+  client.message(event);
+  assert(!client.calls.some(c=>c.method==='command/exec'));
+  const call=client.call.bind(client);
+  client.call=(method,params)=>{
+    if(method!=='command/exec' && method!=='command/exec/terminate')return call(method,params);
+    client.calls.push({method,params});
+    return method==='command/exec'?new Promise(()=>{}):Promise.resolve({});
+  };
+  client.message({...event,params:{...event.params,turnId}});
+  assert.equal(events.at(-1).status,'inProgress');
+  const cmd=client.calls.at(-1).params;
+  assert.equal(cmd.cwd,client.project);
+  assert.equal(cmd.permissionProfile,'cue_ask_read');
+  job.abort();
+  await assert.rejects(running,/interrupted/);
+  const stop=client.calls.find(c=>c.method==='command/exec/terminate');
+  assert.equal(stop.params.processId,cmd.processId);
 });

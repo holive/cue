@@ -16,12 +16,14 @@ try {
     test('probe',()=>console.log('RESULT='+randomUUID()));
   `);
   const choices=await client.ready();
+  console.log('PASS Codex connected and signed in');
   assert(choices.length,'No Ask model available');
   let observed;
   const answer=await client.answer({...choices[0],
     text:'Run node --test probe.test.mjs here. Return only the UUID printed after RESULT=.'
   },AbortSignal.timeout(90000),()=>{},item=>{
-    if(item.exitCode===0 && item.command.includes('node --test probe.test.mjs'))
+    console.log('Local command:',item.status,item.exitCode??'');
+    if(item.exitCode===0 && item.command.includes('probe.test.mjs'))
       observed=item.aggregatedOutput?.match(/RESULT=([a-f0-9-]{36})/)?.[1];
   });
   assert(observed,'No successful test command with a result observed');

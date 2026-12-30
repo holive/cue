@@ -9,6 +9,19 @@ const errors={
   MODEL_UNAVAILABLE:'Choose an available image model and effort.',
   CODEX_ERROR:'Codex lost the chat. Start a New Chat.'
 };
+// Only surface known stages and numeric codes. RPC error text may contain inputs.
+function failureMessage(error){
+  const code=Number.isInteger(error?.rpcCode) ? ' ('+error.rpcCode+')' : '';
+  const hint=' Start a New Chat to retry.';
+  if(error?.stage==='thread/start')return 'Codex could not start the chat'+code+'.'+hint;
+  if(error?.stage==='turn/start')return 'Codex rejected the request'+code+'.'+hint;
+  if(error?.message==='Unexpected thread')return 'Codex did not confirm the requested isolated chat.'+hint;
+  if(error?.message==='Missing answer')return 'Codex returned no final answer.'+hint;
+  if(error?.message==='Turn failed')return 'Codex failed while generating the reply.'+hint;
+  if(error?.transient)return 'Codex became unavailable.'+hint;
+  return errors.CODEX_ERROR;
+}
+
 const allowed=new Set(['type','text','id','model','effort','pngBase64']);
 
 export class AskSession {
@@ -82,7 +95,7 @@ export class AskSession {
     const {id}=event;
     const job=this.job=new AbortController();
     job.id=id;
-    job.timer=setTimeout(()=>this.lost(job),180000);
+    job.timer=setTimeout(()=>this.lost(job,'Ask timed out after three minutes. Start a New Chat to retry.'),180000);
     let result;
     try {
       const code=event.pngBase64===undefined?null:await pngError(event.pngBase64,job.signal);
@@ -101,7 +114,7 @@ export class AskSession {
       if(this.job!==job)return;
       if(!job.signal.aborted){
         if(error.code==='MODEL_UNAVAILABLE')return this.error(error.code,id);
-        return this.lost(job);
+        return this.lost(job,failureMessage(error));
       }
     } finally {
       clearTimeout(job.timer);
@@ -113,14 +126,14 @@ export class AskSession {
     }
   }
 
-  lost(job){
+  lost(job,message){
     if(this.job!==job)return;
     this.job=null;
     clearTimeout(job.timer);
     job.abort();
     this.client.close();
     this.client=null;
-    this.error('CODEX_ERROR',job.id);
+    this.error('CODEX_ERROR',job.id,message);
   }
 
   discard(){
