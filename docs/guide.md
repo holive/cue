@@ -1,6 +1,6 @@
-# Using Cue
+# Cue Live setup and controls
 
-Start with the [local demo](../README.md#try-it-locally). Run all commands from the repository root.
+Start with the [offline Live demo](../README.md#try-it-locally). For screenshots, file attachments and chat, see the [Ask desktop guide](../desktop/README.md). Run all commands from the repository root.
 
 | What you want to try | What you need after npm setup |
 | --- | --- |
@@ -21,10 +21,13 @@ codex --version
 codex login status
 # If needed, choose ChatGPT in the login flow
 codex login
-node scripts/check.mjs
 ```
 
-The last command bypasses the automatic filter and makes one high-effort request using a synthetic correction. It prints the available model for each tier, reported tokens and the validated reply. This uses your subscription. Restart Cue after changing your login.
+Restart Cue after changing your login. If you only want Ask, [launch the Mac app](../README.md#run-the-mac-app) now.
+
+### Check Live advice
+
+Optionally run `node scripts/check.mjs` to verify Live advice. It bypasses the automatic filter and makes one high-effort request using a synthetic correction. It prints the available model for each tier, reported tokens and the validated reply. This uses your subscription.
 
 Cue checks `account/read` and `model/list` for a ChatGPT session, low effort on `gpt-6.2-sol` and high effort on `gpt-6.3-astra`. To use another listed model for both Astra tiers, run `CUE_CODEX_MODEL=gpt-6.2-astra npm start`. If either required model lacks its required effort level, automatic advice stays off. Transcription still works.
 
