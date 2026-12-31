@@ -1,40 +1,46 @@
 # <img src="docs/cue.svg" width="30" height="30" alt="" align="absmiddle"> Cue
 
-**A second opinion on what you see and what you say.**
+**You think out loud. Cue thinks quietly.**
 
-Cue lives in your Mac’s menu bar. In **Ask**, you show Cue a screenshot or file and ask a question. In **Live**, Cue listens as you talk and suggests questions you might have missed.
+I built Cue for the way I like to brainstorm. I want to finish a thought, glance at a second opinion, and keep talking. Sometimes I’m three ideas further along before I want to come back to the first one.
 
-[Run the Mac app](#run-the-mac-app) · [Try the offline Live demo](#try-it-locally)
+Cue is a Mac app that listens while you brainstorm, read aloud or talk with someone. Once you start **Live**, Cue can offer a second opinion without waiting for you to ask. It writes short suggestions on your screen so you can keep talking and read them when you’re ready.
+
+[Try the offline demo](#try-it-locally) · [Run the Mac app](#run-the-mac-app) · [Ask about your screen](#ask-about-your-screen)
+
+## Thinking out loud with Live
+
+Imagine you’re using **Solo** to think through a change to your invoicing app.
+
+> **You** — I’m thinking of cutting the free trial from 30 days to 14. Maybe people would decide faster.
+>
+> **Cue** — How many of today’s paying customers sent their first invoice after day 14?
+
+You keep talking through the rollout, then scroll back to that question when you’re ready to look at the numbers. Cue keeps your place while new suggestions come in. Choose **Latest** to catch up.
+
+In **Conversation**, you can keep your attention on the other person. When someone asks for “everything ready by Friday,” Cue might suggest a question you can use right then.
+
+![Cue’s offline demo in focus mode suggesting “What needs to be ready by Friday?”](docs/cue-focus.png)
+
+### Brief by design
+
+Cue aims to give you one point you can take in at a glance. It can stay quiet when you’ve already worked something out, or drop a suggestion if someone answers the question while Cue is writing it.
+
+You decide when to go deeper. Choose **Why?** to see what prompted a suggestion or **Alternatives** to explore another approach. Bookmark a point to revisit it in **Saved** during the session. Ending Live clears the transcript and bookmarks.
+
+[Explore Live controls](docs/guide.md#session-controls) · [See how Cue decides when to reply](docs/guide.md#when-to-reply) · [Browse scripted replays](evals/README.md)
 
 ## Ask about your screen
 
-Imagine sending Cue screenshots of two weekly reports, one before your team introduced a checklist and one after.
+Sometimes it’s easier to show what you mean. When you’re done brainstorming, choose **End** in Live. You can then send **Ask** two charts from your dashboard and ask, “Do freelancers and small businesses take the same amount of time to send their first invoice?”
 
-> **You** — Did the checklist speed up handoffs between teams?
->
-> **Cue** — Fewer people needed help. The share who finished on their own rose from 82% to 94%. But the median wait for the next team to start stayed at six hours, so I wouldn’t claim faster handoffs.
-
-1. Choose **Cue → Capture Screen** to capture the whole display.
+1. Choose **Cue → Capture Screen** in the Mac menu bar to capture the whole display.
 2. Click two opposite corners inside Cue and choose **Use crop**, or choose **Use full screen**.
 3. Click **Send** with the question blank. Once the first screenshot is in the chat, capture the second and send it with your question.
 
 The preview stays on your Mac until you click **Send**. If you crop, Cue sends only the selected area to OpenAI.
 
-You can also choose **Open Ask** to type a question or attach an image or text file with the paperclip. Keep the compact window pinned beside your work and switch conversations with **Chats**. Quitting Cue clears the chat history.
-
-## Live suggestions as you talk
-
-Live can catch the same issue while you’re still deciding what to measure. In a [scripted replay](evals/README.md), two teams want faster handoffs. They plan to track whether people can finish without asking for help. Cue offers a suggestion without waiting for a question.
-
-> **You could say**
->
-> I’d also track how long it takes for the next team to act. No one may ask for help, but we could still have the same delay.
-
-Live listens while you think out loud or talk with someone. It can suggest a follow-up, flag an assumption or stay quiet. Suggestions appear privately on your screen.
-
-![Cue’s offline Live demo in focus mode suggesting “What needs to be ready by Friday?” above the steering controls](docs/cue-focus.png)
-
-Choose **Why?** to see what prompted a suggestion or **Alternatives** to explore another approach. Exit focus mode to see the transcript alongside it.
+Choose **Open Ask** to start with a question or attach an image or text file with the paperclip. You can pin the compact window beside your work and switch conversations with **Chats**. Ask chats are separate from Live. Quitting Cue clears them.
 
 ## Run the Mac app
 
@@ -47,8 +53,8 @@ npm ci
 npm run desktop
 ```
 
+- **Live** — [Set up Whisper](docs/guide.md#local-speech-on-apple-silicon) on an Apple Silicon Mac, then choose **Open Live** to open Chrome. Choose **Solo** or **Conversation**, then **Start listening with Codex**. Get everyone’s agreement before listening. Audio stays on your Mac. With advice enabled, Cue sends transcript excerpts and [related context](docs/guide.md#privacy-and-limits) to OpenAI.
 - **Ask** — Choose **Capture Screen** or **Open Ask** in the Cue menu. By default, Ask can run [local commands](desktop/README.md#local-commands) without confirmation in a read-only sandbox. Project file contents and command output may go to OpenAI. To disable commands, launch with `CUE_ASK_LOCAL=0 npm run desktop`.
-- **Live** — [Set up Whisper](docs/guide.md#local-speech-on-apple-silicon) on an Apple Silicon Mac, then choose **Open Live** to open Chrome. Get everyone’s agreement before listening. Audio stays on your Mac. With advice enabled, Cue sends transcript excerpts and [related context](docs/guide.md#privacy-and-limits) to OpenAI.
 
 Use one mode at a time. **End Ask** keeps your chats available while you use Live. In Live, choose **End** to switch back. Pausing still holds the session.
 
