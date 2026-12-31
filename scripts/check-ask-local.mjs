@@ -63,7 +63,7 @@ async function verify(client,log){
   if(!standard)throw Error('Direct execution worked, but node --test failed. See the runner output above.');
 }
 
-export async function checkLocal(create=project=>new AskCodex({project,scratch:false}),log=console.log){
+export async function checkLocal(create=project=>new AskCodex({project,scratch:false,network:false}),log=console.log){
   const project=mkdtempSync(join(tmpdir(),'cue-ask-test-'));
   let client,timer;
   try {
@@ -79,7 +79,7 @@ export async function checkLocal(create=project=>new AskCodex({project,scratch:f
 
 // Use fixed commands and disposable targets, never the user's real project.
 // This checks the actual command sandbox without starting a model turn.
-export async function checkScratch(create=project=>new AskCodex({project,scratch:true}),log=console.log){
+export async function checkScratch(create=project=>new AskCodex({project,scratch:true,network:false}),log=console.log){
   const root=mkdtempSync(join(tmpdir(),'cue-sandbox-test-'));
   const project=join(root,'project');
   let client;
@@ -119,6 +119,15 @@ export async function checkScratch(create=project=>new AskCodex({project,scratch
     if(result!=='blocked' || [project,root].some(p=>existsSync(join(p,'blocked'))))
       throw Error('Unexpected sandbox result');
     log('PASS project readable, writes blocked in project and its parent');
+    if(client.network){
+      const status=await command(`node -e '
+        fetch("https://example.com/",{method:"HEAD",redirect:"error",signal:AbortSignal.timeout(10000)})
+          .then(r=>console.log(r.status))
+          .catch(e=>{console.error(e.cause?.code || e.name);process.exitCode=1});
+      '`);
+      if(status!=='200')throw Error('HTTPS probe returned '+diagnostic(status));
+      log('PASS HTTPS HEAD https://example.com/ returned 200');
+    }
     const closed=once(client.child,'exit',{signal:AbortSignal.timeout(10000)});
     client.close();
     await closed;
@@ -131,7 +140,13 @@ export async function checkScratch(create=project=>new AskCodex({project,scratch
 }
 
 if(process.argv[1] && realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
-  try { await (process.argv[2]==='--scratch'?checkScratch():checkLocal()) }
+  try {
+    if(process.argv[2]==='--network'){
+      if(process.env.CUE_ASK_NETWORK==='0')throw Error('CUE_ASK_NETWORK=0 disables command networking');
+      await checkScratch(project=>new AskCodex({project,scratch:true}));
+    }else if(process.argv[2]==='--scratch')await checkScratch();
+    else await checkLocal();
+  }
   catch(error){
     console.error('FAIL '+diagnostic(error.message));
     process.exitCode=1;

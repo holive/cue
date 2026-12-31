@@ -54,37 +54,44 @@ To check the floating window, send a question, then switch to another app and ty
 
 ## Local commands
 
-Ask can inspect a project and run tests by default. The folder above the composer defaults to the Cue checkout when launched with npm. Try “Run `node --test test/clock.test.mjs` and report any failures.” The reply shows the last local command’s exit code when available. Live and replay keep their shell disabled.
+Ask runs commands on your Mac **without a confirmation prompt**. By default, each chat has a writable temporary folder and network access. The selected project (the Cue checkout by default) stays read-only. The composer shows the folder and whether command networking is on. Live and replays have no shell.
 
-Choose a trusted project at launch or disable commands for all Ask chats in that launch.
+Use a trusted project. Networked commands can send data to other services and may reach local or private addresses. Cue instructs the model to use public destinations and keep project data private, but these instructions do not enforce a network boundary. File excerpts and command output may also go to OpenAI as model context. Avoid projects containing secrets.
+
+Choose settings at launch. Combine the variables as needed.
 
 ```sh
 CUE_ASK_PROJECT="$HOME/projects/my-app" npm run desktop
+CUE_ASK_NETWORK=0 npm run desktop
+CUE_ASK_SCRATCH=0 npm run desktop
 CUE_ASK_LOCAL=0 npm run desktop
 ```
 
-Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. On macOS, Ask also requests read access to `/System/Library/OpenSSL/openssl.cnf` for Node startup. Tests that need writes, temporary files, sockets, other toolchains or more than 90 seconds per command may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
+- `CUE_ASK_NETWORK=0` disables command networking while keeping temporary writes. Codex still connects to OpenAI.
+- `CUE_ASK_SCRATCH=0` disables temporary writes independently of the network setting. Set both variables to `0` for read-only commands without networking.
+- `CUE_ASK_LOCAL=0` disables the entire command tool, including networking and temporary writes.
+
+Ask uses shell commands for HTTP requests. This does not enable a separate search engine. Network availability depends on your Mac and any Codex policies. Commands run for up to 90 seconds. Install project dependencies separately.
 
 ### Temporary sandbox
 
-To reproduce a bug without editing your project, quit Cue and run these commands from the checkout. The check uses a disposable project, requires a supported signed-in Codex CLI and uses no model turn. It creates and runs a script across two commands, checks that writes to the test project and its parent fail, and verifies cleanup.
+Quit Cue and run these commands from the checkout. The check uses a disposable project and a supported Codex CLI signed in with ChatGPT. It runs a script across two commands, verifies that writes to the project and its parent fail, requests only HTTPS headers from `https://example.com/`, and checks cleanup. No model turn is used.
 
 ```sh
-sh scripts/check-ask.sh --scratch &&
-CUE_ASK_SCRATCH=1 PORT=0 npm run desktop
+sh scripts/check-ask.sh --network &&
+PORT=0 npm run desktop
 ```
 
-Look for **Temp sandbox** above the composer. Try asking “Write a small Node script in your temporary folder to reproduce this error, run it, and tell me what you observed.” To inspect another project, also set `CUE_ASK_PROJECT` on the launch command.
+Look for **Temp sandbox · Network on** above the composer. Try “Write a Node script in your temporary folder to fetch https://example.com/ and report the HTTP status. Run it and keep the script for my next question.”
 
-- Commands start in the read-only project. Each chat gets its own writable folder, available as `$CUE_SCRATCH` and `$TMPDIR`. For a test that writes relative paths, ask Cue to copy just the necessary files into that folder and run the test there.
-- Switching chats, hiding the window or choosing **End Ask** keeps the folder. Deleting the chat, losing its worker or quitting Cue triggers cleanup. A crash can leave files behind. Copy any results you need from the chat before deleting it.
-- The Codex permissions profile restricts file access and disables command networking. Commands still run on your Mac without confirmation, with a 90-second timeout and no separate CPU, memory or disk quotas. Use trusted projects. File excerpts and output may go to OpenAI.
-
-Relaunch without `CUE_ASK_SCRATCH=1` to return to read-only execution. `CUE_ASK_LOCAL=0` disables both kinds of commands. Live and replays have no shell.
+- Commands start in the read-only project. Each chat gets its own writable folder, available as `$CUE_SCRATCH` and `$TMPDIR`. For tests that write relative paths, copy the necessary files into that folder and run the tests there.
+- Switching chats, hiding the window or choosing **End Ask** keeps the folder. Deleting the chat, losing its worker or quitting Cue triggers cleanup. A crash can leave files behind. Save any results you need before deleting the chat.
+- The Codex profile also requests read access to the Node installation, platform defaults and, on macOS, `/System/Library/OpenSSL/openssl.cnf` for Node startup. There are no separate CPU, memory or disk quotas.
 
 ## Checks
 
-- `sh scripts/check-ask.sh --local` checks Node and runs a temporary test in the same restricted environment as Ask. If `node --test` fails, it also tries the file directly and reports the original failure. If either works, one subscription turn checks that Ask runs it again and returns the new random value. Failed probes show a bounded excerpt of the command output.
+- `sh scripts/check-ask.sh --scratch` checks temporary execution and cleanup with command networking off.
+- `sh scripts/check-ask.sh --local` checks Node and runs a temporary test with a read-only, network-disabled command profile. If `node --test` fails, it also tries the file directly and reports the original failure. If either works, one subscription turn checks that Ask runs it again and returns the new random value. Failed probes show a bounded excerpt of the command output.
 
 - `npm test` runs the portable tests.
 - `CUE_TEST_WEBKIT=1 node --test desktop/launch.test.mjs` compiles the app and checks pinning, both layouts, saved preferences, crop controls, chat switching and synthetic file attachments in a hidden native window on macOS. Manually check the native file chooser with the paperclip.

@@ -11,13 +11,12 @@ if(!process.send || !['codex','whisper-cli','./.local/cue-whisper'].includes(pro
 const cwd=program==='codex' ? mkdtempSync(join(tmpdir(),'cue-codex-')) : undefined;
 if(cwd){
   // Keep the worker's logs and the parent directory outside the write grant.
-  if(args.at(-2)==='--cue-ask-scratch'){
-    const project=args.pop();
-    args.pop();
+  if(args.at(-3)==='--cue-ask-scratch'){
+    const [,project,mode]=args.splice(-3);
     try{
       const scratch=join(realpathSync(cwd),'scratch');
       mkdirSync(scratch,{mode:0o700});
-      args.push(...localOptions(project,process.platform,scratch));
+      args.push(...localOptions(project,process.platform,{scratch,network:mode==='online'}));
     }catch(error){
       rmSync(cwd,{recursive:true,force:true});
       throw error;
