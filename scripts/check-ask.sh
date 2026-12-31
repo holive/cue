@@ -4,8 +4,8 @@ set -eu
 cd "$(dirname "$0")/.."
 case "${1:-}" in
   "") ;;
-  --codex-only|--local) ;;
-  *) echo 'Usage: sh scripts/check-ask.sh [--codex-only|--local]' >&2; exit 2 ;;
+  --codex-only|--local|--scratch|--network) ;;
+  *) echo 'Usage: sh scripts/check-ask.sh [--codex-only|--local|--scratch|--network]' >&2; exit 2 ;;
 esac
 
 find_node() {
@@ -22,10 +22,10 @@ find_node() {
   return 1
 }
 
-if [ "${1:-}" = --local ]; then
+if [ "${1:-}" = --local ] || [ "${1:-}" = --scratch ] || [ "${1:-}" = --network ]; then
   runtime=$(find_node) || { echo 'Cue requires Node 20+.' >&2; exit 1; }
   echo "Checking local commands with $runtime ($("$runtime" -v))"
-  PATH="$(dirname "$runtime"):$PATH" exec "$runtime" scripts/check-ask-local.mjs
+  PATH="$(dirname "$runtime"):$PATH" exec "$runtime" scripts/check-ask-local.mjs "$1"
 fi
 
 status=0

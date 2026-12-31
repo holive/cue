@@ -16,7 +16,7 @@ const reply = [
 let choices = [other,sol], finishLong;
 const long = 'Text\n\n'.repeat(90)+'```js\n'+'a'.repeat(200)+'\n```';
 const server = createDemoServer({desktop:true,createAsk:()=>({
-  project:'/tmp/'+'a-long-folder-name/'.repeat(8)+'Example Project',
+  scratch:true,network:true,project:'/tmp/'+'a-long-folder-name/'.repeat(8)+'Example Project',
   ready:async()=>{
     if(!choices)throw Error('Discovery failed');
     return choices;
@@ -100,7 +100,7 @@ try {
   await page.setViewportSize({width:880,height:660});
   assert((await prepare('open')).ok);
   await page.waitForSelector('#project');
-  assert.match(await page.textContent('#project'),/Local commands · Read-only · .*Example Project/);
+  assert.match(await page.textContent('#project'),/Temp sandbox · Network on · .*Example Project/);
   await page.fill('textarea','Look here');
   await capture();
   await corner(2500,1600);

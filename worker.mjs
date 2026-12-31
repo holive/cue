@@ -3,12 +3,27 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { localOptions } from './ask-local.mjs';
 
 const [program,...args]=process.argv.slice(2);
 if(!process.send || !['codex','whisper-cli','./.local/cue-whisper'].includes(program)) throw Error('Expected Cue parent');
 const cwd=program==='codex' ? mkdtempSync(join(tmpdir(),'cue-codex-')) : undefined;
-if(cwd)args.splice(1,0,'--log-dir',cwd);
+if(cwd){
+  // Keep the worker's logs and the parent directory outside the write grant.
+  if(args.at(-3)==='--cue-ask-scratch'){
+    const [,project,mode]=args.splice(-3);
+    try{
+      const scratch=join(realpathSync(cwd),'scratch');
+      mkdirSync(scratch,{mode:0o700});
+      args.push(...localOptions(project,process.platform,{scratch,network:mode==='online'}));
+    }catch(error){
+      rmSync(cwd,{recursive:true,force:true});
+      throw error;
+    }
+  }
+  args.splice(1,0,'--log-dir',cwd);
+}
 const child=spawn(program,args,{cwd,stdio:['pipe','pipe','ignore']});
 let stopping=false;
 function stop(){

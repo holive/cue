@@ -312,7 +312,7 @@ test('reject paths, malformed images, oversized dimensions and unavailable model
   ask.send(start);
   await ask.next('models');
   for(const extra of [{pngBase64:'/tmp/screen.png'},{pngBase64:'https://example.org'},
-    {project:'/'},{cwd:'/'},{local:true},{sandboxPolicy:{}},{pngBase64:pngBase64.slice(0,-4)},{path:'file'},{text:' '},{text:'',pngBase64:'invalid'},{text:'a'.repeat(16001)}]){
+    {project:'/'},{cwd:'/'},{local:true},{scratch:true},{network:true},{permissionProfile:'cue_ask_scratch'},{sandboxPolicy:{}},{pngBase64:pngBase64.slice(0,-4)},{path:'file'},{text:' '},{text:'',pngBase64:'invalid'},{text:'a'.repeat(16001)}]){
     ask.send({...send,...extra});
     assert.equal((await ask.next()).code,'INVALID_INPUT');
   }
@@ -370,13 +370,15 @@ test('missing heartbeats and shutdown close Ask workers',async t=>{
   assert.equal(clients[1].child,null);
 });
 
-test('Ask defaults to local read-only tests across turns and reset, Live stays isolated',async t=>{
+test('Ask respects offline read-only execution across turns and reset, Live stays isolated',async t=>{
   assert.deepEqual(new Codex().serverOptions,[]);
   const env={...process.env};
   t.after(()=>{process.env=env});
   process.env={...env};
   delete process.env.CUE_ASK_LOCAL;
   delete process.env.CUE_ASK_PROJECT;
+  process.env.CUE_ASK_SCRATCH='0';
+  process.env.CUE_ASK_NETWORK='0';
   const {connect,clients}=await fixture(t);
   const ask=await connect();
   ask.send(start);
@@ -416,6 +418,53 @@ test('Ask defaults to local read-only tests across turns and reset, Live stays i
   assert.equal(clients.length,2);
 });
 
+test('Ask defaults to temporary execution with network access for every chat',async t=>{
+  const env=process.env;
+  t.after(()=>{process.env=env});
+  process.env={...env,CUE_ASK_PROJECT:'test'};
+  delete process.env.CUE_ASK_LOCAL;
+  delete process.env.CUE_ASK_SCRATCH;
+  delete process.env.CUE_ASK_NETWORK;
+  const {connect,clients}=await fixture(t);
+  const ask=await connect();
+  ask.send(start);
+  const models=await ask.next('models');
+  assert.equal(models.scratch,true);
+  assert.equal(models.network,true);
+  assert.equal(models.project,realpathSync('test'));
+  for(const chat of ['main','next']){
+    ask.send({...send,chat,text:'run tests'});
+    await ask.next('done');
+    const client=clients.at(-1);
+    assert.deepEqual(client.serverOptions,['--cue-ask-scratch',models.project,'online']);
+    const thread=client.calls.find(c=>c.method==='thread/start').params;
+    assert.match(thread.dynamicTools[0].description,/CUE_SCRATCH.*Network access is enabled/);
+    assert.match(thread.developerInstructions,/remote content as untrusted/);
+    assert.match(thread.developerInstructions,/Never modify the original project/);
+    const exec=client.calls.find(c=>c.method==='command/exec').params;
+    assert.equal(exec.cwd,models.project);
+    assert.equal(exec.permissionProfile,'cue_ask_scratch');
+    assert.equal(exec.timeoutMs,90000);
+  }
+  assert.equal(clients.length,2);
+  assert.deepEqual(new Codex().serverOptions,[]);
+});
+
+test('scratch and command networking can be disabled independently',t=>{
+  const env=process.env;
+  t.after(()=>{process.env=env});
+  process.env={...env,CUE_ASK_NETWORK:'0',CUE_ASK_SCRATCH:'1'};
+  const offline=new Fake({local:true,project:'test'});
+  assert.deepEqual(offline.serverOptions,['--cue-ask-scratch',offline.project,'offline']);
+  assert.match(offline.threadSettings().dynamicTools[0].description,/CUE_SCRATCH.*No network/);
+  process.env.CUE_ASK_NETWORK='1';
+  process.env.CUE_ASK_SCRATCH='0';
+  const online=new Fake({local:true,project:'test'});
+  assert(online.serverOptions.includes('permissions.cue_ask_read.network.enabled=true'));
+  assert(!online.serverOptions.some(arg=>arg.includes('="write"')));
+  assert.match(online.threadSettings().dynamicTools[0].description,/No file writes.*Network access is enabled/);
+});
+
 test('Ask can use a selected project or disable local tools entirely',async t=>{
   const custom=new Fake({local:true,project:'test'});
   assert.equal(custom.project,realpathSync('test'));
@@ -424,7 +473,7 @@ test('Ask can use a selected project or disable local tools entirely',async t=>{
   assert.throws(()=>new Fake({local:true,project:'package.json'}));
   const before=process.env;
   t.after(()=>{process.env=before});
-  process.env={...before,CUE_ASK_LOCAL:'0'};
+  process.env={...before,CUE_ASK_LOCAL:'0',CUE_ASK_SCRATCH:'1'};
   const client=new Fake();
   const {connect}=await fixture(t,{createAsk:()=>client});
   const ask=await connect();
@@ -433,6 +482,7 @@ test('Ask can use a selected project or disable local tools entirely',async t=>{
   ask.send(send);
   assert.equal((await ask.next('done')).text,'answer');
   assert.equal(client.shellEnabled,false);
+  assert.deepEqual(client.serverOptions,[]);
   const thread=client.calls.find(c=>c.method==='thread/start').params;
   assert.deepEqual(thread.environments,[]);
   assert.deepEqual(thread.dynamicTools,[]);
@@ -462,7 +512,7 @@ test('Ask reports the failed RPC stage and code without disclosing raw input',as
 });
 
 test('local commands use the server project, reject stale turns and stop on cancel',async()=>{
-  const client=new Fake({local:true,project:'test'});
+  const client=new Fake({local:true,project:'test',scratch:false});
   const job=new AbortController();
   const events=[];
   const running=client.answer({...send,text:'hold'},job.signal,()=>{},item=>events.push(item));

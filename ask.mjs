@@ -58,7 +58,7 @@ export class AskSession {
       const client=this.create();
       this.clients.set('main',client);
       this.choices=await client.ready();
-      if(!this.closed)this.send({type:'models',choices:this.choices,project:client.project});
+      if(!this.closed)this.send({type:'models',choices:this.choices,project:client.project,scratch:client.scratch,network:client.network});
     } catch {
       if(!this.closed){
         this.clients.get('main')?.close();
