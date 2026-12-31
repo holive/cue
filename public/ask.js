@@ -396,8 +396,10 @@ function receive(msg) {
     session.choices = msg.choices;
     const project = $('project');
     project.hidden = !msg.project;
+    $('access').textContent = msg.scratch ? 'Temp sandbox · Read-only project ·' : 'Local commands · Read-only ·';
     $('projectPath').textContent = msg.project || '';
-    project.title = msg.project ? msg.project+' · Command output may be sent to OpenAI.' : '';
+    const scope = msg.scratch ? 'Writes allowed only in this chat’s temporary folder. ' : '';
+    project.title = msg.project ? msg.project+' · '+scope+'Command output may be sent to OpenAI.' : '';
     model.replaceChildren(new Option(msg.choices.length ? 'Select a model' : 'Models unavailable',''));
     msg.choices.forEach(({model:name,effort},i) => {
       const label = name.replace(/^gpt-([0-9.]+)-(sol|astra|luna|terra)$/,

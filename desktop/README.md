@@ -65,6 +65,23 @@ CUE_ASK_LOCAL=0 npm run desktop
 
 Choose a project directory, not your home folder or the filesystem root. Commands run without a confirmation prompt. Cue requests read-only access to the selected project, Node installation and platform defaults, with command networking disabled. On macOS, Ask also requests read access to `/System/Library/OpenSSL/openssl.cnf` for Node startup. Tests that need writes, temporary files, sockets, other toolchains or more than 90 seconds per command may fail. Install dependencies separately. File contents and command output may be sent to OpenAI as model context. Avoid projects containing secrets.
 
+### Temporary sandbox
+
+To reproduce a bug without editing your project, quit Cue and run these commands from the checkout. The check uses a disposable project, requires a supported signed-in Codex CLI and uses no model turn. It creates and runs a script across two commands, checks that writes to the test project and its parent fail, and verifies cleanup.
+
+```sh
+sh scripts/check-ask.sh --scratch &&
+CUE_ASK_SCRATCH=1 PORT=0 npm run desktop
+```
+
+Look for **Temp sandbox** above the composer. Try asking “Write a small Node script in your temporary folder to reproduce this error, run it, and tell me what you observed.” To inspect another project, also set `CUE_ASK_PROJECT` on the launch command.
+
+- Commands start in the read-only project. Each chat gets its own writable folder, available as `$CUE_SCRATCH` and `$TMPDIR`. For a test that writes relative paths, ask Cue to copy just the necessary files into that folder and run the test there.
+- Switching chats, hiding the window or choosing **End Ask** keeps the folder. Deleting the chat, losing its worker or quitting Cue triggers cleanup. A crash can leave files behind. Copy any results you need from the chat before deleting it.
+- The Codex permissions profile restricts file access and disables command networking. Commands still run on your Mac without confirmation, with a 90-second timeout and no separate CPU, memory or disk quotas. Use trusted projects. File excerpts and output may go to OpenAI.
+
+Relaunch without `CUE_ASK_SCRATCH=1` to return to read-only execution. `CUE_ASK_LOCAL=0` disables both kinds of commands. Live and replays have no shell.
+
 ## Checks
 
 - `sh scripts/check-ask.sh --local` checks Node and runs a temporary test in the same restricted environment as Ask. If `node --test` fails, it also tries the file directly and reports the original failure. If either works, one subscription turn checks that Ask runs it again and returns the new random value. Failed probes show a bounded excerpt of the command output.

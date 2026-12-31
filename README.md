@@ -54,7 +54,7 @@ npm run desktop
 ```
 
 - **Live** — [Set up Whisper](docs/guide.md#local-speech-on-apple-silicon) on an Apple Silicon Mac, then choose **Open Live** to open Chrome. Choose **Solo** or **Conversation**, then **Start listening with Codex**. Get everyone’s agreement before listening. Audio stays on your Mac. With advice enabled, Cue sends transcript excerpts and [related context](docs/guide.md#privacy-and-limits) to OpenAI.
-- **Ask** — Choose **Capture Screen** or **Open Ask** in the Cue menu. By default, Ask can run [local commands](desktop/README.md#local-commands) without confirmation in a read-only sandbox. Project file contents and command output may go to OpenAI. To disable commands, launch with `CUE_ASK_LOCAL=0 npm run desktop`.
+- **Ask** — Choose **Capture Screen** or **Open Ask** in the Cue menu. By default, Ask can run [local commands](desktop/README.md#local-commands) without confirmation in a read-only sandbox. For debugging, you can enable a [temporary sandbox per chat](desktop/README.md#temporary-sandbox) where Ask can write and run scripts. Project file contents and command output may go to OpenAI. To disable commands, launch with `CUE_ASK_LOCAL=0 npm run desktop`.
 
 Use one mode at a time. **End Ask** keeps your chats available while you use Live. In Live, choose **End** to switch back. Pausing still holds the session.
 
