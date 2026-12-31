@@ -1,8 +1,10 @@
-# Ask Cue desktop preview
+# Cue for macOS
 
-Capture a display from the menu bar and ask Codex about it. The default model is Sol 6.2 High when available. Use Open Ask to ask a text-only question.
+Choose **Open Ask** to start a chat with text, an image or a text file. **Capture Screen** brings a screenshot into Ask for you to crop and review. **Open Live** opens the [conversation assistant](../docs/guide.md) in Chrome.
 
-Use macOS 14 or later with Xcode Command Line Tools, Node 20+ and the [existing Cue setup](../docs/guide.md). Run from the repository root. The launcher starts its own server. If port 3000 is busy, use `PORT=0 npm run desktop` to choose a free port. Ask and Live share a mode lock only when running on the same server.
+Use macOS 14 or later with Xcode Command Line Tools, Node 20+ and npm. For Ask, [sign in to Codex with ChatGPT](../docs/guide.md#codex-setup). Ask defaults to Sol 6.2 High when available. Only live audio needs [Whisper](../docs/guide.md#local-speech-on-apple-silicon).
+
+Run from the repository root. The launcher starts its own server. If port 3000 is busy, use `PORT=0 npm run desktop` to choose a free port. Ask and Live share a mode lock only when running on the same server.
 
 ```sh
 npm ci
